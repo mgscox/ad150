@@ -1,0 +1,1252 @@
+{
+ "updated": "2026-12-17",
+ "sets": {
+  "test": {
+   "expected": [
+    "0000000000000000000000000000000000000000000000000000000000000000"
+   ],
+   "refused": []
+  },
+  "google": {
+   "expected": [
+    "20f31b0c08cb5521a7b463b758fe775ffce294256775ecf9609dbebc9be126c0",
+    "871a9194f4eed5b312ff40c84c1d524aed2f778bbff25f138cf81f680a7adc67",
+    "9847e5653e5e9e847516e5cb818606aa7544a19be67fd7366d506988e8d84347",
+    "c83bbda20db9e4d3791847fe0706bdad3aea150d04c9d674af514287d4dd016e",
+    "60fb4769fb4bc3aff4be773606734a185e78c62080dbc58571c723900e32a423",
+    "39d4a59900fd356261e046dc387071921ca03f0352c00f50f757a8ba77db7281",
+    "8597b539eaea2753e7aba1783748158e3a47aa6d37ecd75fe1a2cb5696597401"
+   ],
+   "refused": [
+    "908769e8d34477cc2cba0632c88605b22d7294c0840f78596d247c645b1afc0e",
+    "be1efc292835472e0d6aa183575d30fdc4dbf551f7050519a0258d6bddd6fc46",
+    "75a04802729d4485f76ea33ce48e967bbc01521d033f270d14132f6245c65f64",
+    "3b94d00c1ff06b84a446306b40bd80abd086df5ec7f4c0c38294d572ba490dae",
+    "2069d07883e36f1891f89b5e47b02451797ba55fb5f414f8c77a35e6c69904d1"
+   ]
+  },
+  "google_external": {
+   "expected": [
+    "871a9194f4eed5b312ff40c84c1d524aed2f778bbff25f138cf81f680a7adc67",
+    "9847e5653e5e9e847516e5cb818606aa7544a19be67fd7366d506988e8d84347",
+    "c83bbda20db9e4d3791847fe0706bdad3aea150d04c9d674af514287d4dd016e",
+    "60fb4769fb4bc3aff4be773606734a185e78c62080dbc58571c723900e32a423",
+    "39d4a59900fd356261e046dc387071921ca03f0352c00f50f757a8ba77db7281",
+    "8597b539eaea2753e7aba1783748158e3a47aa6d37ecd75fe1a2cb5696597401",
+    "908769e8d34477cc2cba0632c88605b22d7294c0840f78596d247c645b1afc0e"
+   ],
+   "refused": [
+    "be1efc292835472e0d6aa183575d30fdc4dbf551f7050519a0258d6bddd6fc46",
+    "75a04802729d4485f76ea33ce48e967bbc01521d033f270d14132f6245c65f64",
+    "3b94d00c1ff06b84a446306b40bd80abd086df5ec7f4c0c38294d572ba490dae",
+    "2069d07883e36f1891f89b5e47b02451797ba55fb5f414f8c77a35e6c69904d1"
+   ]
+  }
+ },
+ "hosts": {
+  "pinningtest.appspot.com": {
+   "set": "test",
+   "subdomains": true
+  },
+  "pinning-test.badssl.com": {
+   "set": "test",
+   "subdomains": true
+  },
+  "example.test": {
+   "set": "test",
+   "subdomains": true
+  },
+  "google": {
+   "set": "google",
+   "subdomains": true
+  },
+  "hangout": {
+   "set": "google",
+   "subdomains": true
+  },
+  "corp.goog": {
+   "set": "google",
+   "subdomains": true
+  },
+  "crossmediapanel.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "mfg-inspector.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "build.chromium.org": {
+   "set": "google",
+   "subdomains": true
+  },
+  "bugs.chromium.org": {
+   "set": "google",
+   "subdomains": true
+  },
+  "cdn.ampproject.org": {
+   "set": "google",
+   "subdomains": true
+  },
+  "chrome.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "codereview.chromium.org": {
+   "set": "google",
+   "subdomains": true
+  },
+  "crbug.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "crosbug.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "crrev.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "firebaseio.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "g.co": {
+   "set": "google",
+   "subdomains": false
+  },
+  "www.g.co": {
+   "set": "google",
+   "subdomains": false
+  },
+  "g4w.co": {
+   "set": "google",
+   "subdomains": true
+  },
+  "gmail.com": {
+   "set": "google",
+   "subdomains": false
+  },
+  "gmail.kz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "goo.gl": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googlecode.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googlemail.com": {
+   "set": "google",
+   "subdomains": false
+  },
+  "googleplex.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googlesource.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "gvt2.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "gvt3.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "tunnel.googlezip.net": {
+   "set": "google",
+   "subdomains": true
+  },
+  "tunnel-staging.googlezip.net": {
+   "set": "google",
+   "subdomains": true
+  },
+  "withgoogle.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "withyoutube.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "www.gmail.com": {
+   "set": "google",
+   "subdomains": false
+  },
+  "www.googlemail.com": {
+   "set": "google",
+   "subdomains": false
+  },
+  "google-analytics.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "youtube.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "ua5v.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "2mdn.net": {
+   "set": "google",
+   "subdomains": true
+  },
+  "android.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "appspot.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "blogger.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "blogspot.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "doubleclick.net": {
+   "set": "google",
+   "subdomains": true
+  },
+  "ggpht.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ac": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ad": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googleadservices.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ae": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.af": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ag": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.al": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.am": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googleapis.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.as": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.at": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.az": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ba": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.be": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.bf": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.bg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.bi": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.bj": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.bs": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.bt": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.by": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ca": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cat": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.eus": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cc": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cd": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cf": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ch": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ci": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cl": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cm": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.ao": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.bw": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.ck": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.cr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.hu": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.id": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.il": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.im": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.in": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.je": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.jp": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.ke": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.kr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.ls": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.af": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ag": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ai": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.ma": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ar": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.au": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.bd": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.bh": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.bn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.bo": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.br": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.by": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.bz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.cn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.co": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.cu": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.cy": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.do": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ec": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.eg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.et": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.fj": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ge": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.gh": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.gi": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.gr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.gt": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.hk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.iq": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.jm": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.jo": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.kh": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.kw": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.kz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.lb": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ly": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googlecommerce.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.mm": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.mt": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.mx": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.my": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.na": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.nf": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ng": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ni": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.np": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.nr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.om": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.pa": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.pe": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.pg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ph": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.pk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.pl": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.pr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.py": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.qa": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ru": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.sa": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.sb": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.sg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.sl": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.sv": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.tj": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.tn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.tr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.tw": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ua": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.uy": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.vc": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.ve": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.com.vn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.mz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.nz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.th": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.tz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.ug": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.uk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.uz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.ve": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.vi": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.za": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.zm": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.co.zw": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cv": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.cz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.de": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.dj": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.dk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.dm": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.dz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ee": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.es": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.fi": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.fm": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.fr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ga": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ge": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.gg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.gl": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.gm": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.gp": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.gr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googlegroups.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.gy": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.hk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.hn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.hr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ht": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.hu": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ie": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.im": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.info": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.iq": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.is": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.it.ao": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.it": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.je": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.jobs": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.jo": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.jp": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.kg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ki": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.kz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.la": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.li": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.lk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.lt": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.lu": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.lv": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.md": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.me": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.mg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.mk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ml": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.mn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ms": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.mu": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.mv": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.mw": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ne": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ne.jp": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.net": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.nl": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.no": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.nr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.nu": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.off.ai": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.pk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.pl": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.pn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ps": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.pt": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ro": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.rs": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ru": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.rw": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.sc": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.se": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.sh": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.si": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.sk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.sm": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.sn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.so": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.sr": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.st": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googlesyndication.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googletagmanager.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googletagservices.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.td": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.tg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.tk": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.tl": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.tm": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.tn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.to": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.tt": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googleusercontent.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ua": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.us": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.uz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.vg": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googlevideo.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.vu": {
+   "set": "google",
+   "subdomains": true
+  },
+  "googleweblight.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ws": {
+   "set": "google",
+   "subdomains": true
+  },
+  "gstatic.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "gstatic.cn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "gvt1.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "static.googleadsserving.cn": {
+   "set": "google",
+   "subdomains": true
+  },
+  "urchin.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "youtu.be": {
+   "set": "google",
+   "subdomains": true
+  },
+  "youtube-nocookie.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "youtube.com.kz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "youtube.kz": {
+   "set": "google",
+   "subdomains": true
+  },
+  "ytimg.com": {
+   "set": "google",
+   "subdomains": true
+  },
+  "gmail.co.ug": {
+   "set": "google",
+   "subdomains": true
+  },
+  "google.ug": {
+   "set": "google",
+   "subdomains": true
+  },
+  "youtube.co.ug": {
+   "set": "google",
+   "subdomains": true
+  },
+  "youtube.ug": {
+   "set": "google",
+   "subdomains": true
+  },
+  "fitbit-enterprise.withgoogle.com": {
+   "set": "google_external",
+   "subdomains": false
+  },
+  "fitbitenterprise-content.withgoogle.com": {
+   "set": "google_external",
+   "subdomains": false
+  },
+  "googlehealthenterprise.withgoogle.com": {
+   "set": "google_external",
+   "subdomains": false
+  },
+  "googlehealthenterprise-content.withgoogle.com": {
+   "set": "google_external",
+   "subdomains": false
+  },
+  "pixel-for-business.withgoogle.com": {
+   "set": "google_external",
+   "subdomains": false
+  },
+  "pixelforbusiness-content.withgoogle.com": {
+   "set": "google_external",
+   "subdomains": false
+  },
+  "url3699.jigsaw.google": {
+   "set": "google_external",
+   "subdomains": false
+  }
+ }
+}

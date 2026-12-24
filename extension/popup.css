@@ -1,0 +1,33 @@
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#1b1f24, #eceef0);
+  --soft: light-dark(#5b6470, #a5adb8);
+  --page: light-dark(#fff, #1d2024);
+  --line: light-dark(#d5d9de, #3a4048);
+  --on: light-dark(#1f7a4d, #4fbf86);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; width: 280px; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+main { display: grid; gap: 12px; padding: 16px; }
+h1 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+label { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+p { margin: 0; color: var(--soft); }
+input {
+  appearance: none; flex: none; width: 40px; height: 24px; margin: 0; padding: 3px; border-radius: 12px;
+  background: var(--soft); cursor: pointer; transition: background .15s;
+}
+input::before {
+  content: ""; display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--page); transition: translate .15s;
+}
+input:checked { background: var(--on); }
+input:checked::before { translate: 16px; }
+input:disabled { opacity: .45; cursor: default; }
+button {
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.links { display: flex; justify-content: space-between; margin: 0 -4px; }
+button.quiet { border-color: transparent; color: var(--soft); padding: 4px; }
+button.quiet:hover { color: var(--ink); text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { input, input::before { transition: none; } }

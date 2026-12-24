@@ -1,0 +1,569 @@
+[
+ {
+  "name": "abort-current-script.js",
+  "aliases": [
+   "abort-current-inline-script.js",
+   "acis.js",
+   "acs.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "set-attr.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-set-attr.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "remove-attr.js",
+  "aliases": [
+   "ra.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "trusted-create-html.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "href-sanitizer.js",
+  "aliases": [
+   "urlskip.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "proxy-apply-config.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "edit-outbound-object.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-edit-outbound-object.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "json-edit.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-json-edit.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "edit-inbound-object.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-edit-inbound-object.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "edit-this-object.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-edit-this-object.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "edit-object-on-getter.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-edit-object-on-getter.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "edit-object-on-setter.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-edit-object-on-setter.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "edit-element-object.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-edit-element-object.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "json-edit-xhr-response.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-json-edit-xhr-response.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "json-edit-xhr-request.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-json-edit-xhr-request.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "json-edit-fetch-response.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-json-edit-fetch-response.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "trusted-edit-inbound-element.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "json-edit-fetch-request.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-json-edit-fetch-request.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "jsonl-edit-xhr-response.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-jsonl-edit-xhr-response.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "jsonl-edit-fetch-response.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-jsonl-edit-fetch-response.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "abort-on-stack-trace.js",
+  "aliases": [
+   "aost.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "trusted-prune-inbound-object.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "trusted-prune-outbound-object.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "json-prune.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "json-prune-fetch-response.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "json-prune-xhr-response.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "evaldata-prune.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "noeval-if.js",
+  "aliases": [
+   "prevent-eval-if.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-addEventListener.js",
+  "aliases": [
+   "addEventListener-defuser.js",
+   "aeld.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-bab.js",
+  "aliases": [
+   "bab-defuser.js",
+   "nobab.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-clipboard-write.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "prevent-dialog.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "prevent-fetch.js",
+  "aliases": [
+   "no-fetch-if.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "trusted-prevent-fetch.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "freeze-element-property.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "prevent-innerHTML.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "prevent-navigation.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "prevent-setTimeout.js",
+  "aliases": [
+   "no-setTimeout-if.js",
+   "nostif.js",
+   "setTimeout-defuser.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-setInterval.js",
+  "aliases": [
+   "no-setInterval-if.js",
+   "nosiif.js",
+   "setInterval-defuser.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-requestAnimationFrame.js",
+  "aliases": [
+   "no-requestAnimationFrame-if.js",
+   "norafif.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "set-constant.js",
+  "aliases": [
+   "set.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "trusted-set-constant.js",
+  "aliases": [
+   "trusted-set.js"
+  ],
+  "trusted": true
+ },
+ {
+  "name": "trusted-replace-argument.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "spoof-css.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "prevent-xhr.js",
+  "aliases": [
+   "no-xhr-if.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "trusted-prevent-xhr.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "mpegdash-prune.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "set-cookie.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "set-cookie-reload.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-set-cookie.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "trusted-set-cookie-reload.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "remove-cookie.js",
+  "aliases": [
+   "cookie-remover.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "set-local-storage-item.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "set-session-storage-item.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-set-local-storage-item.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "trusted-set-session-storage-item.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "abort-on-property-read.js",
+  "aliases": [
+   "aopr.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "abort-on-property-write.js",
+  "aliases": [
+   "aopw.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "adjust-setInterval.js",
+  "aliases": [
+   "nano-setInterval-booster.js",
+   "nano-sib.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "adjust-setTimeout.js",
+  "aliases": [
+   "nano-setTimeout-booster.js",
+   "nano-stb.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-refresh.js",
+  "aliases": [
+   "refresh-defuser.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "remove-class.js",
+  "aliases": [
+   "rc.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "webrtc-if.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "prevent-window-open.js",
+  "aliases": [
+   "nowoif.js",
+   "no-window-open-if.js",
+   "window.open-defuser.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "close-window.js",
+  "aliases": [
+   "window-close-if.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "window.name-defuser.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "overlay-buster.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "alert-buster.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "nowebrtc.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "disable-newtab-links.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "xml-prune.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "m3u-prune.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "call-nothrow.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "remove-node-text.js",
+  "aliases": [
+   "rmnt.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-canvas.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "multiup.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "break-on-call.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "zee-media-video.js",
+  "aliases": [],
+  "trusted": false
+ },
+ {
+  "name": "trusted-replace-node-text.js",
+  "aliases": [
+   "trusted-rpnt.js",
+   "replace-node-text.js",
+   "rpnt.js"
+  ],
+  "trusted": true
+ },
+ {
+  "name": "trusted-replace-fetch-response.js",
+  "aliases": [
+   "trusted-rpfr.js"
+  ],
+  "trusted": true
+ },
+ {
+  "name": "trusted-replace-xhr-response.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "trusted-click-element.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "trusted-replace-outbound-text.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "trusted-suppress-native-method.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "trusted-prevent-dom-bypass.js",
+  "aliases": [],
+  "trusted": true
+ },
+ {
+  "name": "trusted-override-element-method.js",
+  "aliases": [],
+  "trusted": true
+ }
+]

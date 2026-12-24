@@ -1,0 +1,81 @@
+mod common;
+
+use common::*;
+use std::net::SocketAddr;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    sync::oneshot,
+};
+
+/// Accepts one connection, reads a request head, answers with `reply`, and
+/// hands back what it read.
+async fn origin(reply: &'static str) -> (SocketAddr, oneshot::Receiver<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (tell, seen) = oneshot::channel();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let head = read_head(&mut stream).await;
+        stream.write_all(reply.as_bytes()).await.unwrap();
+        let _ = tell.send(head);
+    });
+    (address, seen)
+}
+
+#[tokio::test]
+async fn hangs_up_on_strangers_without_a_word() {
+    let proxy = start(Settings { admit: false, ..Default::default() }).await;
+    let mut client = TcpStream::connect(proxy.address).await.unwrap();
+    let _ = client.write_all(b"CONNECT site.test:443 HTTP/1.1\r\nHost: x\r\n\r\n").await;
+    let mut reply = Vec::new();
+    // Either a clean end or a reset, depending on whether the request got there first.
+    let _ = client.read_to_end(&mut reply).await;
+    assert!(reply.is_empty());
+}
+
+#[tokio::test]
+async fn blocks_plain_http_by_host_and_by_path() {
+    let proxy = start(Settings::default()).await;
+    let mut client = TcpStream::connect(proxy.address).await.unwrap();
+    for line in ["GET http://ads.test/a.js", "GET http://ADS.test./a.js", "GET http://site.test/ads/1"] {
+        let head = ask(&mut client, line, "").await;
+        assert!(head.starts_with("HTTP/1.1 403"), "{line}: {head}");
+    }
+}
+
+#[tokio::test]
+async fn tunnels_unencrypted_bytes_untouched() {
+    let (address, seen) = origin("raw reply\r\n\r\n").await;
+    let proxy = start(Settings { sites: &[("site.test", address)], ..Default::default() }).await;
+    let mut client = connect(&proxy, "site.test").await;
+    client.write_all(b"raw bytes\r\n\r\n").await.unwrap();
+    assert_eq!(read_head(&mut client).await, "raw reply\r\n\r\n");
+    assert_eq!(seen.await.unwrap(), "raw bytes\r\n\r\n");
+}
+
+#[tokio::test]
+async fn forwards_plain_http_without_leaking_the_proxy() {
+    let (address, seen) = origin("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").await;
+    let proxy = start(Settings { sites: &[("site.test", address)], ..Default::default() }).await;
+    let mut client = TcpStream::connect(proxy.address).await.unwrap();
+    let headers = "Proxy-Authorization: x\r\nProxy-Connection: keep-alive\r\nConnection: X-Hop\r\nX-Hop: 1\r\nX-Keep: 1\r\n";
+    let head = ask(&mut client, "GET http://site.test/a?b=1", headers).await;
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    let sent = seen.await.unwrap().to_lowercase();
+    assert!(sent.starts_with("get /a?b=1 http/1.1"), "{sent}");
+    assert!(sent.contains("x-keep: 1"), "{sent}");
+    for leak in ["proxy-", "x-hop", "via:", "forwarded"] {
+        assert!(!sent.contains(leak), "{leak} in {sent}");
+    }
+}
+
+#[tokio::test]
+async fn will_not_reach_back_into_this_machine() {
+    let proxy = start(Settings::default()).await;
+    let mut client = TcpStream::connect(proxy.address).await.unwrap();
+    for host in ["127.0.0.1", "[::1]", "localhost"] {
+        let head = ask(&mut client, &format!("CONNECT {host}:80"), "").await;
+        assert!(head.starts_with("HTTP/1.1 502"), "{host}: {head}");
+    }
+}

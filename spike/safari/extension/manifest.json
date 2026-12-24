@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "ad150 Safari trial",
+  "description": "Hides ads and runs ad150's scripts on pages. A trial, not a release.",
+  "version": "0.1.0",
+  "permissions": ["nativeMessaging", "scripting", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "scripts": ["background.js"], "type": "module", "persistent": false },
+  "action": { "default_title": "ad150", "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"], "run_at": "document_start", "all_frames": true, "match_about_blank": true,
+      "world": "MAIN", "js": ["scriptlets/main.js"]
+    },
+    {
+      "matches": ["<all_urls>"], "run_at": "document_start", "all_frames": true, "match_about_blank": true,
+      "js": ["scriptlets/isolated.js", "procedural.js", "hide.js"]
+    }
+  ]
+}

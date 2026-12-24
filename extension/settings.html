@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>ad150 settings</title>
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="settings.css">
+<main>
+  <h1>ad150 settings</h1>
+  <label>
+    <span>Block browser reports</span>
+    <input type="checkbox" role="switch" id="blockReports" aria-describedby="about-reports">
+  </label>
+  <p id="about-reports">Some sites ask Chrome to send a report when something on a page is stopped or goes wrong. It includes the address of the page you were on. With this on, those reports aren’t sent, so sites hear less about their own errors.</p>
+  <label>
+    <span>Reject cookie banners</span>
+    <input type="checkbox" role="switch" id="rejectCookies" aria-describedby="about-cookies">
+  </label>
+  <p id="about-cookies">Many sites ask to use cookies for ads and tracking. With this on, ad150 presses the button that refuses, or opens the choices, turns them off and saves. It knows five common kinds of banner: OneTrust, Cookiebot, Didomi, Sourcepoint and Quantcast. If a banner’s only choices are to accept or to pay, or it just says OK, ad150 hides it without answering. Other banners stay for you to answer, as do sites where ad150 is off.</p>
+</main>
+<script type="module" src="settings.js"></script>
+</html>

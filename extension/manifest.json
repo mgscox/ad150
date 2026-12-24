@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "ad150",
+  "version": "0.3.0",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxd4LZNYJyoA3isHib9pv5LH0kSdlrwEe/+t/CK1YRRGNtLGVTV45AQoBXHsc8xFz9nYwlQOvLj2uEOoY4FGBR2kvIq1VbefCw6epLRYKyVQlMNGg7nG+RI79QfQhx1+Q6MQVigDNVGH1YY2UIn7g+J0pdDUFAVSZmLE4jKyMnKI3hBplZtplwPs/t2cP6q3glcCa0VpENACdbajGUTV+kJv8AuNYIcRaEN/NHk/6Y8Ga9W+/K0Jk4hTD/LH9uxH6dTBGwjRAzJAAmiz37hTGvKtHVBuPi3Z/ckvPb1AYSdiaKb+ph+YVHkJ0AQNn0XNUYAkZALV4mhn6KUZrBeTqiwIDAQAB",
+  "permissions": [
+    "proxy",
+    "nativeMessaging",
+    "storage",
+    "alarms",
+    "scripting"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "ad150",
+    "default_popup": "popup.html"
+  },
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "world": "MAIN",
+      "js": [
+        "scriptlets/main.js"
+      ]
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "js": [
+        "scriptlets/isolated.js",
+        "procedural.js",
+        "hide.js"
+      ]
+    }
+  ],
+  "options_ui": {
+    "page": "settings.html",
+    "open_in_tab": true
+  }
+}
