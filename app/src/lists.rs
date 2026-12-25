@@ -10,7 +10,7 @@ use crate::{
 use http_body_util::{BodyExt, Empty, Limited};
 use hyper::{Request, StatusCode, Uri, body::Bytes, client, header};
 use hyper_util::rt::TokioIo;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{
     error::Error,
     fs, io,
@@ -19,6 +19,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 use tokio::{
+    sync::Notify,
     task::spawn_blocking,
     time::{sleep, timeout},
 };
@@ -157,6 +158,16 @@ impl Store {
         self.sources.iter().filter_map(read).collect()
     }
 
+    /// When each list was last known to be current, in seconds since 1970. Null for one
+    /// that has never arrived.
+    pub fn dates(&self) -> Vec<Value> {
+        let date = |source: &Source| {
+            let modified = fs::metadata(self.path(source)).ok()?.modified().ok()?;
+            Some(modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_secs())
+        };
+        self.sources.iter().map(|source| json!({"name": source.name, "updated": date(source)})).collect()
+    }
+
     fn is_due(&self, source: &Source, now: SystemTime) -> bool {
         let path = self.path(source);
         let age = || {
@@ -203,8 +214,12 @@ impl<F: Fetch> Updater<F> {
     /// Fetches the lists that are due, and puts any changes to work at once. One
     /// that cannot be had stays as it was.
     pub async fn refresh(&self, now: SystemTime) {
+        self.fetch_those(|source| self.store.is_due(source, now)).await;
+    }
+
+    async fn fetch_those(&self, wanted: impl Fn(&Source) -> bool) {
         let mut changed = Vec::new();
-        for source in self.store.sources.iter().filter(|source| self.store.is_due(source, now)) {
+        for source in self.store.sources.iter().filter(|source| wanted(source)) {
             match self.update(source).await {
                 Ok(true) => changed.push(source.name),
                 Ok(false) => {}
@@ -223,10 +238,17 @@ impl<F: Fetch> Updater<F> {
         }
     }
 
-    pub async fn run(self) {
+    /// Looks every hour, and fetches every list when `now` is notified.
+    pub async fn run(self, now: Arc<Notify>) {
+        self.refresh(SystemTime::now()).await;
         loop {
-            self.refresh(SystemTime::now()).await;
-            sleep(LOOK_EVERY).await;
+            tokio::select! {
+                () = sleep(LOOK_EVERY) => self.refresh(SystemTime::now()).await,
+                () = now.notified() => {
+                    self.fetch_those(|_| true).await;
+                    self.events.lifecycle(json!({"event": "lists checked"}));
+                }
+            }
         }
     }
 }
@@ -378,10 +400,31 @@ mod tests {
     async fn tries_again_after_a_failure() {
         let folder = Folder::new("again");
         let (updater, mut asked) = updater(&folder, &[None, None, Some("||ads.test^")]);
-        tokio::spawn(updater.run());
+        tokio::spawn(updater.run(Arc::default()));
         let (_, first) = asked.recv().await.unwrap();
         asked.recv().await.unwrap();
         let (address, again) = asked.recv().await.unwrap();
         assert_eq!((address.as_str(), again - first), ("first", LOOK_EVERY));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn fetches_a_list_that_is_not_due_when_asked_to() {
+        let folder = Folder::new("asked");
+        fs::write(folder.0.join("one.txt"), "||old.test^").unwrap();
+        let (updater, mut asked) = updater(&folder, &[Some("||new.test^")]);
+        let (now, store) = (Arc::new(Notify::new()), updater.store.clone());
+        assert!(store.dates()[0]["updated"].as_u64().is_some());
+        let start = Instant::now();
+        now.notify_one();
+        tokio::spawn(updater.run(now));
+        let (_, at) = asked.recv().await.unwrap();
+        assert!(at - start < LOOK_EVERY);
+    }
+
+    #[test]
+    fn a_list_that_never_arrived_has_no_date() {
+        let folder = Folder::new("no-date");
+        let (updater, _asked) = updater(&folder, &[]);
+        assert_eq!(updater.store.dates(), [json!({"name": "one", "updated": null})]);
     }
 }

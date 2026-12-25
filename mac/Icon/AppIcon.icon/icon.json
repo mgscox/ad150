@@ -1,0 +1,14 @@
+{
+  "fill" : { "automatic-gradient" : "srgb:0.12000,0.48000,0.30000,1.00000" },
+  "groups" : [
+    {
+      "layers" : [
+        { "glass" : true, "image-name" : "half.svg", "name" : "half" },
+        { "glass" : true, "image-name" : "shield.svg", "name" : "shield", "opacity" : 0.45 }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : true, "value" : 0.4 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

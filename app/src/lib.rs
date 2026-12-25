@@ -3,6 +3,7 @@
 
 pub mod authority;
 pub mod callers;
+pub mod companion;
 pub mod control;
 pub mod directives;
 pub mod events;

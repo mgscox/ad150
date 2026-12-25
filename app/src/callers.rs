@@ -26,6 +26,10 @@ pub struct Pairing {
 }
 
 impl PairedBrowsers {
+    pub fn count(&self) -> usize {
+        self.0.lock().unwrap().len()
+    }
+
     /// Chrome starts the messaging host itself, so the host's parent is the
     /// browser to trust, provided it really is Chrome.
     pub fn pair(self: Arc<Self>, host: Pid) -> Option<Pairing> {
