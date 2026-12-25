@@ -1,0 +1,74 @@
+// The network extension's own code in Safari's engine, with a stand-in for macOS.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { before, describe, test } from "node:test";
+import { prepare, startBrowser } from "../safari/harness.mjs";
+import { createWorld } from "../world.mjs";
+import { blocker, provider, swift } from "./build.mjs";
+
+// Far more than any buffer on the way holds. The test site cancels requests once it has
+// some 10 MB waiting on one connection, with or without ad150, so those at once are smaller.
+const text = (kilobytes) => "0123456789abcdef".repeat(kilobytes * 64);
+const pages = {
+  "/page": { body: `<p id="promo" class="promo">ad</p><p id="news">news</p>` },
+  "/8192": { body: text(8192) },
+  "/512": { body: text(512) },
+};
+
+describe("the network extension's relay", { timeout: 60_000 }, () => {
+  let parts, stand;
+  before(() => {
+    parts = prepare();
+    stand = join(parts.browser, "../stand");
+    const here = import.meta.dirname;
+    swift(...provider("Relay.swift"), join(here, "test/main.swift"), "-o", stand, ...blocker());
+  });
+
+  const inWorld = (run) => async (t) => {
+    const world = await createWorld({ app: false, chrome: false, rules: "||ads.test^\none.test##.promo", http2: true, pages });
+    t.after(world.destroy);
+    writeFileSync(join(world.dir, "hosts.txt"), world.resolveArgs.filter((arg) => arg !== "--resolve").join("\n"));
+    writeFileSync(join(world.dir, "log-requests"), "");
+    const child = spawn(stand, [world.dir], { stdio: ["pipe", "pipe", "inherit"] });
+    t.after(() => child.kill("SIGKILL"));
+    const log = [];
+    const port = await new Promise((resolve, reject) => {
+      child.once("exit", () => reject(new Error("the stand-in did not start")));
+      createInterface({ input: child.stdout }).on("line", (line) => {
+        const entry = JSON.parse(line);
+        log.push(entry);
+        if (entry.event === "listening") resolve(entry.port);
+      });
+    });
+    const browser = await startBrowser(parts, world.dir, world.dir);
+    t.after(browser.close);
+    browser.use(port);
+    assert.equal((await browser.go(`${world.url("one.test")}page`)).event, "loaded");
+    await run({ ...world, browser, log });
+  };
+
+  test("decrypts, blocks and hides", inWorld(async ({ browser, log, url }) => {
+    const loads = (address) => browser.run(`return fetch("${address}").then(({ ok }) => ok, () => false)`);
+    assert.equal(await loads(url("ads.test")), false);
+    assert.equal(await loads(`${url("one.test")}page`), true);
+    assert.ok(log.some(({ url }) => url?.endsWith("/page")));
+    await browser.run(`return new Promise((resolve) => new ResizeObserver(([{ contentRect }]) => contentRect.width === 0 && resolve(true)).observe(document.getElementById("promo")))`);
+    assert.ok(await browser.run(`return document.getElementById("news").offsetWidth > 0`));
+  }));
+
+  test("carries large pages whole, many at once", inWorld(async ({ browser, url }) => {
+    // Two sites, so that there are several connections as well as several requests.
+    const whole = (count, kilobytes) => browser.run(`const wanted = "<!doctype html>" + "0123456789abcdef".repeat(${kilobytes * 64});
+      return Promise.all(Array.from({ length: ${count} }, (_, i) => fetch((i % 2 ? "${url("two.test")}" : "${url("one.test")}") + "${kilobytes}", { cache: "no-store" })
+        .then((page) => page.text()).then((text) => text === wanted)))`);
+    assert.deepEqual(await whole(1, 8192), [true]);
+    for (let round = 0; round < 5; round++) assert.deepEqual(await whole(24, 512), Array(24).fill(true));
+  }));
+
+  test("carries large uploads", inWorld(async ({ browser, url }) => {
+    assert.equal(await browser.run(`return fetch("${url("one.test")}page", { method: "POST", body: "x".repeat(5e6) }).then(({ status }) => status)`), 200);
+  }));
+});

@@ -10,7 +10,7 @@ const here = import.meta.dirname;
 const product = resolve(here, "../../extension");
 const id = "com.ad150.safari-trial";
 
-const plist = (value) => {
+export const plist = (value) => {
   const xml = (value) => typeof value === "string" ? `<string>${value}</string>`
     : value === true ? "<true/>"
     : Array.isArray(value) ? `<array>${value.map(xml).join("")}</array>`

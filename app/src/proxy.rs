@@ -15,7 +15,10 @@ use hyper::{
 use hyper_util::rt::TokioIo;
 use serde_json::json;
 use std::{convert::Infallible, net::SocketAddr, sync::Arc};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::{
+    io::{AsyncRead, AsyncWrite},
+    net::{TcpListener, TcpStream},
+};
 
 pub struct Proxy {
     pub filters: Arc<Filters>,
@@ -41,18 +44,23 @@ impl Proxy {
                     proxy.events.request(|| json!({"event": "refused"}));
                     return;
                 }
-                let service = service_fn(move |request| {
-                    let proxy = proxy.clone();
-                    async move { Ok::<_, Infallible>(proxy.handle(request).await) }
-                });
-                // Errors here mean the client went away.
-                let _ = server::conn::http1::Builder::new()
-                    .preserve_header_case(true)
-                    .serve_connection(TokioIo::new(stream), service)
-                    .with_upgrades()
-                    .await;
+                proxy.converse(stream).await;
             });
         }
+    }
+
+    /// Serves one connection from a caller already known to be welcome.
+    pub async fn converse(self: Arc<Self>, stream: impl AsyncRead + AsyncWrite + Send + Unpin + 'static) {
+        let service = service_fn(move |request| {
+            let proxy = self.clone();
+            async move { Ok::<_, Infallible>(proxy.handle(request).await) }
+        });
+        // Errors here mean the client went away.
+        let _ = server::conn::http1::Builder::new()
+            .preserve_header_case(true)
+            .serve_connection(TokioIo::new(stream), service)
+            .with_upgrades()
+            .await;
     }
 
     async fn admits(&self, stream: &TcpStream, from: SocketAddr) -> bool {

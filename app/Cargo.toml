@@ -26,5 +26,10 @@ libc = "0.2.192"
 libproc = "0.15.0"
 security-framework = { version = "3.7.0", features = ["macos-12"] }
 
+# The blocker as a library, for the network extension trial (spike/safari-network).
+[[example]]
+name = "network_extension"
+crate-type = ["staticlib"]
+
 [dev-dependencies]
 tokio = { version = "1.55.0", features = ["test-util"] }

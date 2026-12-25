@@ -6,7 +6,7 @@
 use crate::platform::create_private_file;
 use rcgen::{
     BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
-    KeyUsagePurpose, SerialNumber,
+    KeyUsagePurpose, PKCS_ECDSA_P256_SHA256, PublicKeyData, SerialNumber, SignatureAlgorithm, SigningKey,
 };
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 use std::{
@@ -17,13 +17,58 @@ use std::{
     time::{Duration, SystemTime},
 };
 use tokio_rustls::rustls::{ServerConfig, crypto::aws_lc_rs};
+use x509_parser::prelude::{FromDer, X509Certificate};
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// The root's key, which may be somewhere that signs but never gives it up.
+pub struct RootKey {
+    /// The public half.
+    public: Vec<u8>,
+    algorithm: &'static SignatureAlgorithm,
+    sign: Box<Sign>,
+}
+
+/// Signs a message, giving DER.
+type Sign = dyn Fn(&[u8]) -> Option<Vec<u8>> + Send + Sync;
+
+impl RootKey {
+    /// A P-256 key: `public` is an uncompressed point, and `sign` hashes with SHA-256.
+    pub fn new(public: Vec<u8>, sign: impl Fn(&[u8]) -> Option<Vec<u8>> + Send + Sync + 'static) -> Self {
+        Self { public, algorithm: &PKCS_ECDSA_P256_SHA256, sign: Box::new(sign) }
+    }
+}
+
+impl From<KeyPair> for RootKey {
+    fn from(key: KeyPair) -> Self {
+        Self {
+            public: key.der_bytes().to_vec(),
+            algorithm: key.algorithm(),
+            sign: Box::new(move |message| key.sign(message).ok()),
+        }
+    }
+}
+
+impl PublicKeyData for RootKey {
+    fn der_bytes(&self) -> &[u8] {
+        &self.public
+    }
+
+    fn algorithm(&self) -> &'static SignatureAlgorithm {
+        self.algorithm
+    }
+}
+
+impl SigningKey for RootKey {
+    fn sign(&self, message: &[u8]) -> std::result::Result<Vec<u8>, rcgen::Error> {
+        (self.sign)(message).ok_or(rcgen::Error::RemoteKeyError)
+    }
+}
+
 pub struct Authority {
-    issuer: Issuer<'static, KeyPair>,
+    issuer: Issuer<'static, RootKey>,
     root: CertificateDer<'static>,
     /// Shared by every site certificate. It never leaves this process.
     site_key: KeyPair,
@@ -43,15 +88,14 @@ fn serial() -> Result<SerialNumber> {
     Ok(SerialNumber::from_slice(&bytes))
 }
 
-fn create_root() -> Result<(String, String)> {
-    let key = KeyPair::generate()?;
+fn create_root(key: &impl SigningKey) -> Result<String> {
     let mut params = CertificateParams::default();
     params.distinguished_name.push(DnType::CommonName, "ad150 local root");
     params.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
     params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     params.serial_number = Some(serial()?);
     valid_for(&mut params, 3650);
-    Ok((params.self_signed(&key)?.pem(), key.serialize_pem()))
+    Ok(params.self_signed(key)?.pem())
 }
 
 impl Authority {
@@ -59,21 +103,43 @@ impl Authority {
     pub fn open(dir: &Path) -> Result<Self> {
         let (certificate, key) = (dir.join("root.pem"), dir.join("root-key.pem"));
         if !key.try_exists()? {
-            let (certificate_pem, key_pem) = create_root()?;
+            let new = KeyPair::generate()?;
             // The key goes last: its presence means the pair is complete.
-            fs::write(&certificate, certificate_pem)?;
+            fs::write(&certificate, create_root(&new)?)?;
             let partial = dir.join("root-key.partial");
             match fs::remove_file(&partial) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
                 _ => {}
             }
             let mut file = create_private_file(&partial)?;
-            file.write_all(key_pem.as_bytes())?;
+            file.write_all(new.serialize_pem().as_bytes())?;
             file.sync_all()?;
             fs::rename(partial, &key)?;
         }
         let key = KeyPair::from_pem(&fs::read_to_string(key)?)?;
-        let root = CertificateDer::from_pem_file(certificate)?;
+        Self::new(CertificateDer::from_pem_file(certificate)?, key.into())
+    }
+
+    /// Uses the root in `dir` that belongs to `key`, making one if there is none.
+    pub fn with_key(dir: &Path, key: RootKey) -> Result<Self> {
+        let path = dir.join("root.pem");
+        let belongs = |root: &CertificateDer| {
+            X509Certificate::from_der(root)
+                .is_ok_and(|(_, root)| *root.public_key().subject_public_key.data == key.public)
+        };
+        let root = match CertificateDer::from_pem_file(&path) {
+            Ok(root) if belongs(&root) => root,
+            _ => {
+                let partial = dir.join("root.partial");
+                fs::write(&partial, create_root(&key)?)?;
+                fs::rename(partial, &path)?;
+                CertificateDer::from_pem_file(path)?
+            }
+        };
+        Self::new(root, key)
+    }
+
+    fn new(root: CertificateDer<'static>, key: RootKey) -> Result<Self> {
         Ok(Self { issuer: Issuer::from_ca_cert_der(&root, key)?, root, site_key: KeyPair::generate()? })
     }
 
@@ -103,4 +169,29 @@ impl Authority {
 /// An IPv6 address without the brackets URLs put round it.
 pub fn bare(host: &str) -> &str {
     host.trim_start_matches('[').trim_end_matches(']')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_a_root_only_while_its_key_is_the_same() {
+        let dir = std::env::temp_dir().join(format!("ad150-authority-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let (one, two) =
+            (KeyPair::generate().unwrap().serialize_pem(), KeyPair::generate().unwrap().serialize_pem());
+        let open = |key: &str| Authority::with_key(&dir, KeyPair::from_pem(key).unwrap().into()).unwrap();
+        let first = open(&one);
+        assert_eq!(first.root, open(&one).root);
+        assert_ne!(first.root, open(&two).root);
+        assert!(!dir.join("root-key.pem").exists());
+        first.impersonate("one.test", None).unwrap();
+        let (_, root) = X509Certificate::from_der(&first.root).unwrap();
+        root.verify_signature(None).unwrap();
+
+        let locked = RootKey::new(KeyPair::from_pem(&two).unwrap().der_bytes().to_vec(), |_| None);
+        assert!(Authority::with_key(&dir, locked).unwrap().impersonate("one.test", None).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
 }
