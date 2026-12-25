@@ -18,7 +18,7 @@ Chrome's own, so it works the same way everywhere.
 | Part | Windows | Linux |
 | --- | --- | --- |
 | Which process owns a connection (`owns_connection`) | `GetExtendedTcpTable` gives the process id | `/proc/net/tcp`, then the process's open files |
-| Is it really Chrome (`is_google_chrome`) | Check the program's signature | **No signatures to check.** Best available: a program only the administrator can replace |
+| Is it really an allowed browser (`is_browser`, and its entry in `data/browsers.json`) | Check the program's signature | **No signatures to check.** Best available: a program only the administrator can replace |
 | Which browser started the messaging host (`parent`) | Chrome may start it through `cmd.exe`, so look one parent further up | Direct parent, as on a Mac |
 | Control link (`listen`, `connect`, `peer`) | A named pipe instead of a Unix socket | The same socket, in another folder |
 | Checking sites' certificates (`upstream.rs`) | Our library uses Windows' own checks | **The library does not check for revoked certificates** |

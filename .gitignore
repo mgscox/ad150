@@ -3,3 +3,5 @@ target/
 app/lists/
 spike/safari/build/
 .impeccable/
+mac/.build/
+mac/build/

@@ -207,7 +207,7 @@ async fn main() -> Result<()> {
     if let Some(store) = store {
         let fetch =
             Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
-        tokio::spawn(Updater { store, fetch, filters, events: Events { requests } }.run());
+        tokio::spawn(Updater { store, fetch, filters, events: Events { requests } }.run(Arc::default()));
     }
     proxy.serve(proxy_listener).await;
     Ok(())

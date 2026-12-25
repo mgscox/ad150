@@ -58,6 +58,8 @@ pub struct Filters {
     settings: RwLock<HashMap<u64, Settings>>,
     next_session: AtomicU64,
     counts: Mutex<HashMap<String, u64>>,
+    /// Every request blocked since the start, whatever the site.
+    blocked: AtomicU64,
 }
 
 struct Settings {
@@ -205,6 +207,7 @@ impl Filters {
             settings: RwLock::default(),
             next_session: AtomicU64::new(0),
             counts: Mutex::default(),
+            blocked: AtomicU64::default(),
         }
     }
 
@@ -216,6 +219,10 @@ impl Filters {
 
     fn rules(&self) -> Arc<Rules> {
         self.rules.read().unwrap().clone()
+    }
+
+    pub fn blocked(&self) -> u64 {
+        self.blocked.load(Relaxed)
     }
 
     pub fn session(self: Arc<Self>) -> Session {
@@ -280,6 +287,7 @@ impl Filters {
                 alias_of.is_some_and(|alias_of| self.blocks_alias(method, url, alias_of, source, &kinds))
             });
         if blocked {
+            self.blocked.fetch_add(1, Relaxed);
             let mut counts = self.counts.lock().unwrap();
             if counts.len() >= COUNTED_SITES && !counts.contains_key(&page) {
                 counts.clear();
@@ -629,6 +637,7 @@ mod tests {
         assert!(blocks("https://notsite.test/"));
         assert_eq!(scripts(&filters, "https://site.test/"), Value::Null);
         assert_eq!(session.answer(&json!({"ask": "count", "site": "notsite.test"})), json!({"blocked": 1}));
+        assert_eq!(filters.blocked(), 1);
         assert_eq!(session.answer(&json!({"ask": "count", "site": "site.test"})), json!({"blocked": 0}));
         drop(session);
         assert!(blocks("https://www.site.test/"));

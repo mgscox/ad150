@@ -24,8 +24,38 @@ that was due, and put them to work. The tests use a server on this machine.
 
 Not done: lists the user adds, and the user's own rules (the rest of A6 in the PRD).
 
+## The Mac app: done
+
+`mac/` is a native app that starts `ad150-app` and shows how it is doing: the state, how many
+requests were blocked today and in the last seven days, and the age of the filter lists. It
+lives in the status bar, and in the Dock only while it has a window open.
+
+- **It is told totals, never sites.** `ad150-app --companion` prints them, takes "update
+  lists" on standard input, and stops when that closes, so it cannot outlive the app.
+- **Pausing stops the blocker.** Chrome then goes direct, as it does whenever ad150 is not
+  running. This is separate from the extension's own pause, and the extension's popup says
+  that the app isn't running.
+- **It can open at login,** if turned on in its settings.
+- `AD150_PICTURES=folder` makes a debug build draw every view in every state, and quit.
+
+It does not set Chrome up. Until there is an installer, the everyday Chrome has neither the
+extension nor trust in ad150's certificate, and the app says it is waiting for a browser.
+
+## Which browsers
+
+`ad150-app` serves the browsers in `app/data/browsers.json`, each known by its developer's
+signature: Google Chrome and Microsoft Edge, in all their release channels. To allow another
+one built on Chromium, put a `browsers.json` of the same shape in
+`~/Library/Application Support/ad150` and start ad150 again. A file with a mistake in it is
+ignored, and `ad150-app` prints why.
+
+- **Edge has not been tried yet.** Its identifiers come from Homebrew's package and its team
+  from other Microsoft apps. The installer has to register the messaging host with Edge too.
+- **Safari works,** in [its trial](safari-trial.md) on real sites, but through a program of its
+  own (`app/examples/safari_trial.rs`). The Mac app does not run that yet.
+
 ## Still to do
 
 - [Windows and Linux](windows-and-linux.md), looked at before the installer
-- The installer, and starting at login
+- The installer
 - Recognising Safari by pairing, parked ([notes](safari-trial.md#recognising-safari-without-the-private-call))

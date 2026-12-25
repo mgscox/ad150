@@ -1,7 +1,8 @@
-//! Who may use the proxy: the Chrome that started our messaging host, and
+//! Who may use the proxy: the browser that started our messaging host, and
 //! nothing else on the machine.
 
 use crate::{
+    browsers::Browsers,
     platform::{self, Pid},
     process,
 };
@@ -15,9 +16,11 @@ pub trait Callers: Send + Sync {
     fn admit(&self, from: SocketAddrV4, to: SocketAddrV4) -> bool;
 }
 
-/// Browser process ids, one entry per live messaging host.
-#[derive(Default)]
-pub struct PairedBrowsers(Mutex<Vec<Pid>>);
+pub struct PairedBrowsers {
+    allowed: Browsers,
+    /// Browser process ids, one entry per live messaging host.
+    paired: Mutex<Vec<Pid>>,
+}
 
 /// Keeps a browser paired until dropped.
 pub struct Pairing {
@@ -26,21 +29,29 @@ pub struct Pairing {
 }
 
 impl PairedBrowsers {
-    /// Chrome starts the messaging host itself, so the host's parent is the
-    /// browser to trust, provided it really is Chrome.
+    pub fn new(allowed: Browsers) -> Self {
+        Self { allowed, paired: Mutex::default() }
+    }
+
+    pub fn count(&self) -> usize {
+        self.paired.lock().unwrap().len()
+    }
+
+    /// A browser starts the messaging host itself, so the host's parent is the
+    /// browser to trust, provided it really is one we allow.
     pub fn pair(self: Arc<Self>, host: Pid) -> Option<Pairing> {
         let browser = platform::parent(host)?;
-        if !platform::is_google_chrome(browser) {
+        if !self.allowed.include(browser) {
             return None;
         }
-        self.0.lock().unwrap().push(browser);
+        self.paired.lock().unwrap().push(browser);
         Some(Pairing { browsers: self, browser })
     }
 }
 
 impl Drop for Pairing {
     fn drop(&mut self) {
-        let mut browsers = self.browsers.0.lock().unwrap();
+        let mut browsers = self.browsers.paired.lock().unwrap();
         if let Some(index) = browsers.iter().position(|browser| *browser == self.browser) {
             browsers.swap_remove(index);
         }
@@ -49,7 +60,7 @@ impl Drop for Pairing {
 
 impl Callers for PairedBrowsers {
     fn admit(&self, from: SocketAddrV4, to: SocketAddrV4) -> bool {
-        let browsers = self.0.lock().unwrap().clone();
+        let browsers = self.paired.lock().unwrap().clone();
         browsers.into_iter().any(|browser| process::family_owns_connection(browser, from, to))
     }
 }

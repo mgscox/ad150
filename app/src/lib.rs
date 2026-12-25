@@ -2,7 +2,9 @@
 //! on the rest, plus the control link that tells the extension it is alive.
 
 pub mod authority;
+pub mod browsers;
 pub mod callers;
+pub mod companion;
 pub mod control;
 pub mod directives;
 pub mod events;

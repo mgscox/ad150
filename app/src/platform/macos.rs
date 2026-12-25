@@ -2,6 +2,7 @@
 
 pub use super::unix::*;
 
+use crate::browsers::Browser;
 use libproc::{
     bsd_info::BSDInfo,
     file_info::{ListFDs, ProcFDType, pidfdinfo},
@@ -22,9 +23,6 @@ use std::{
     net::{Ipv4Addr, SocketAddrV4},
     path::PathBuf,
 };
-
-/// The core of Chrome's own designated requirement: signed by Google's team.
-const GOOGLE_CHROME: &str = r#"(identifier "com.google.Chrome" or identifier "com.google.Chrome.beta" or identifier "com.google.Chrome.dev" or identifier "com.google.Chrome.canary") and anchor apple generic and certificate leaf[subject.OU] = "EQHXZ8M8AV""#;
 
 /// Where a program keeps its files for this user.
 pub fn data_dir() -> PathBuf {
@@ -51,8 +49,13 @@ pub fn is_signed_as(pid: Pid, requirement: &str) -> bool {
     })
 }
 
-pub fn is_google_chrome(pid: Pid) -> bool {
-    is_signed_as(pid, GOOGLE_CHROME)
+pub fn is_browser(pid: Pid, browser: &Browser) -> bool {
+    let identifiers: Vec<_> = browser.identifiers.iter().map(|id| format!("identifier \"{id}\"")).collect();
+    let (identifiers, team) = (identifiers.join(" or "), &browser.team);
+    // The core of what such browsers ask of their own updates.
+    let requirement =
+        format!("({identifiers}) and anchor apple generic and certificate leaf[subject.OU] = \"{team}\"");
+    is_signed_as(pid, &requirement)
 }
 
 /// Whether the process holds the socket at `from` that is connected to `to`.

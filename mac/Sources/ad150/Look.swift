@@ -1,0 +1,143 @@
+import Ad150Kit
+import Charts
+import SwiftUI
+
+extension Blocker.State {
+    var title: String {
+        switch self {
+        case .starting: "Starting…"
+        case .waiting: "Waiting for a browser"
+        case .blocking: "Blocking ads"
+        case .paused: "Paused"
+        case .failed: "Not blocking"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .starting: "This takes a moment."
+        case .waiting: "Open a browser with the ad150 extension to start blocking."
+        case .blocking: "Your browser is connected and ads are being filtered."
+        case .paused: "Your browser is going straight to the internet."
+        case .failed(let why): why
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .starting, .waiting: "shield"
+        case .blocking: "shield.lefthalf.filled"
+        case .paused: "shield.slash"
+        case .failed: "exclamationmark.shield"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .blocking: .brand
+        case .starting, .waiting: .calm
+        case .paused: .rest
+        case .failed: .trouble
+        }
+    }
+}
+
+extension Color {
+    /// The green of the extension's switch.
+    static let brand = Color(light: 0x1F7A4D, dark: 0x4FBF86)
+    static let calm = Color(light: 0x3D6A8A, dark: 0x86B4D4)
+    static let rest = Color(light: 0x6B6F76, dark: 0xA5ADB8)
+    static let trouble = Color(light: 0xB3462B, dark: 0xF08A6C)
+
+    init(light: Int, dark: Int) {
+        self.init(
+            nsColor: NSColor(name: nil) { appearance in
+                let value = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+                let part = { (shift: Int) in CGFloat(value >> shift & 0xFF) / 255 }
+                return NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
+            })
+    }
+}
+
+/// The shield in its rings: the state at a glance.
+struct Emblem: View {
+    var state: Blocker.State
+    var size: CGFloat = 112
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Circle().fill(state.color.opacity(0.08))
+            Circle().fill(state.color.opacity(0.12)).padding(size * 0.11)
+            Circle().fill(state.color.gradient).padding(size * 0.22)
+                .shadow(color: state.color.opacity(0.35), radius: size * 0.08, y: size * 0.03)
+            Image(systemName: state.symbol)
+                .font(.system(size: size * 0.27, weight: .semibold))
+                .foregroundStyle(Color(light: 0xFFFFFF, dark: 0x10201A))
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Today's number large, and the week beside or below it.
+struct WeekChart: View {
+    var days: [History.Day]
+    var showsDays = true
+
+    var body: some View {
+        // Never less than ten, or a single blocked request would look like a busy day.
+        let top = max(10, days.map(\.count).max() ?? 0)
+        Chart(days) { day in
+            BarMark(
+                x: .value("Day", day.date, unit: .day),
+                y: .value("Blocked", max(Double(day.count), Double(top) * 0.03)),
+                width: .ratio(0.62)
+            )
+            .clipShape(.rect(cornerRadius: 4))
+            .foregroundStyle(day.id == days.last?.id ? Color.brand : Color.brand.opacity(0.3))
+            .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide)))
+            .accessibilityValue("\(day.count) blocked")
+        }
+        .chartYScale(domain: 0...top)
+        .chartYAxis(.hidden)
+        .chartXAxis {
+            if showsDays {
+                AxisMarks(values: .stride(by: .day)) { _ in
+                    AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
+                }
+            }
+        }
+    }
+}
+
+struct Card<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(light: 0xFFFFFF, dark: 0x2A2D31), in: .rect(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5)
+            }
+    }
+}
+
+/// Runs again when the date changes, so that "today" is always today.
+struct EachDay<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var changes = 0
+
+    var body: some View {
+        content()
+            .id(changes)
+            .onReceive(
+                NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)
+            ) { _ in
+                changes += 1
+            }
+    }
+}

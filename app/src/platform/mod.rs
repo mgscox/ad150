@@ -18,7 +18,7 @@ mod adapter;
 compile_error!("no adapter for this system yet: see docs/windows-and-linux.md");
 
 /// Processes: who is who, and which of them holds a connection.
-pub use adapter::{Pid, children, is_google_chrome, kill, owns_connection, parent};
+pub use adapter::{Pid, children, is_browser, kill, owns_connection, parent};
 
 /// The control link between the app and the messaging host.
 pub use adapter::{Listener, Stream, connect, listen, peer};

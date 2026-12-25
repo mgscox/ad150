@@ -30,7 +30,7 @@ jobs:
       - run: git ls-files -z '*.js' '*.mjs' ':!vendor' | xargs -0 -n1 node --check
 
   clippy:
-    name: Clippy
+    name: Clippy and Swift formatting
     # The app only builds on macOS so far. This is the Mac mini M2, which has to be on
     # and logged in; `macos-latest` works too, but uses up Actions minutes.
     runs-on: [self-hosted, macOS, ARM64, ad150]
@@ -40,3 +40,5 @@ jobs:
       - run: rustup toolchain install "$RUST" --profile minimal --component clippy
       - run: cargo "+$RUST" clippy --locked --all-targets -- -D warnings
         working-directory: app
+      - run: swift format lint --strict --recursive Sources Tests Package.swift
+        working-directory: mac
