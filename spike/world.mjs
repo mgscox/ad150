@@ -109,15 +109,20 @@ export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ad
     const identity = { key: read("key.pem"), cert: read("site.pem") + read("site-ca.pem") };
     const secure = useHttp2 ? http2.createSecureServer(identity, answer)
       : https.createServer({ ...identity, ALPNProtocols: ["http/1.1"] }, answer);
+    // A server of its own: as a second identity on the one above, it would be sent along
+    // with "site-ca", which Chrome is told to accept.
+    const bad = https.createServer({ key: read("bad-key.pem"), cert: read("bad.pem"), ALPNProtocols: ["http/1.1"] }, answer);
     const connections = new Set();
-    secure.on("connection", (socket) => connections.add(socket.once("close", () => connections.delete(socket))));
-    secure.addContext("bad.test", { key: read("bad-key.pem"), cert: read("bad.pem") });
+    for (const server of [secure, bad]) {
+      server.on("connection", (socket) => connections.add(socket.once("close", () => connections.delete(socket))));
+    }
     cleanup.push(() => (web.closeAllConnections(), web.close()));
-    cleanup.push(() => (secure.close(), connections.forEach((socket) => socket.destroy())));
-    const ports = { http: await listen(web), https: await listen(secure) };
+    cleanup.push(() => (secure.close(), bad.close(), connections.forEach((socket) => socket.destroy())));
+    const ports = { http: await listen(web), https: await listen(secure), bad: await listen(bad) };
+    const portOf = (host) => (host === "bad.test" ? ports.bad : ports.https);
 
     writeFileSync(join(dir, "rules.txt"), rules);
-    const resolveArgs = [...hosts, "bad.test"].flatMap((host) => ["--resolve", `${host}=127.0.0.1:${ports.https}${aliases[host] ? `=${aliases[host]}` : ""}`]);
+    const resolveArgs = [...hosts, "bad.test"].flatMap((host) => ["--resolve", `${host}=127.0.0.1:${portOf(host)}${aliases[host] ? `=${aliases[host]}` : ""}`]);
     const plainArgs = ["--resolve", `plain.test=127.0.0.1:${ports.http}`];
     const launchApp = async (extra = []) => {
       const app = startApp(dir, ["--filter-list", join(dir, "rules.txt"), "--trust-root", join(dir, "site-ca.pem"), ...resolveArgs, ...plainArgs, ...appArgs, ...extra]);
@@ -127,7 +132,7 @@ export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ad
     };
     const app = withApp ? await launchApp() : null;
 
-    const url = (host) => `https://${host}:${ports.https}/`;
+    const url = (host) => `https://${host}:${portOf(host)}/`;
     // For browsers other than Chrome, and apps other than ad150's.
     if (!withChrome) return { app, dir, url, resolveArgs, destroy };
 
