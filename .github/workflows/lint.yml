@@ -31,8 +31,9 @@ jobs:
 
   clippy:
     name: Clippy
-    # The app only builds on macOS so far.
-    runs-on: macos-latest
+    # The app only builds on macOS so far. This is the Mac mini M2, which has to be on
+    # and logged in; `macos-latest` works too, but uses up Actions minutes.
+    runs-on: [self-hosted, macOS, ARM64, ad150]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
