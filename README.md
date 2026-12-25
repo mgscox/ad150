@@ -1,6 +1,6 @@
 # ad150
 
-Companion-app ad blocker for Chrome. A local proxy decrypts Chrome's traffic, blocks by
+Companion-app ad blocker for Chrome and Edge, with [a trial for Safari](docs/safari-trial.md). A local proxy decrypts the browser's traffic, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
 - Milestone 1, routing: [docs/spike-1-routing.md](docs/spike-1-routing.md)
@@ -31,7 +31,8 @@ Chrome goes straight to the internet.
 ## Run the tests
 
 Needs macOS, Rust, Node, openssl and Google Chrome. Set `CHROME` to use a beta, dev or
-canary build; the app refuses Chromium and Chrome for Testing.
+canary build; the app refuses Chromium and Chrome for Testing
+(`app/data/browsers.json` says which browsers it allows).
 Rust comes from Homebrew's `rustup`, which is not on the PATH by default:
 
     export PATH="/opt/homebrew/opt/rustup/bin:$PATH"

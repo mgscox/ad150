@@ -12,7 +12,7 @@ pub fn family_owns_connection(root: Pid, from: SocketAddrV4, to: SocketAddrV4) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::platform::{is_google_chrome, parent};
+    use crate::platform::parent;
     use std::{
         net::{SocketAddr, TcpListener, TcpStream},
         process::{Command, Stdio},
@@ -55,11 +55,5 @@ mod tests {
 
         child.kill().unwrap();
         child.wait().unwrap();
-    }
-
-    #[test]
-    fn other_programs_are_not_chrome() {
-        assert!(!is_google_chrome(me()));
-        assert!(!is_google_chrome(1));
     }
 }

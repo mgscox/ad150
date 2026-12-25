@@ -1,5 +1,6 @@
 use ad150::{
     authority::Authority,
+    browsers::Browsers,
     callers::PairedBrowsers,
     companion, control,
     events::Events,
@@ -60,7 +61,11 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     let dir = control::default_dir();
     // The control socket also stops a second copy from starting.
     let control = platform::listen(&dir).await?;
-    let browsers = Arc::new(PairedBrowsers::default());
+    let mut allowed = Browsers::built_in();
+    if let Err(why) = allowed.add_from(&dir) {
+        events.lifecycle(json!({"event": "browsers.json ignored", "why": why}));
+    }
+    let browsers = Arc::new(PairedBrowsers::new(allowed));
     let store = match lists.is_empty() {
         true => Some(Arc::new(Store::open(&dir.join("lists"), lists::defaults())?)),
         false => None,

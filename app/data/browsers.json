@@ -1,0 +1,14 @@
+{
+  "macos": [
+    {
+      "name": "Google Chrome",
+      "team": "EQHXZ8M8AV",
+      "identifiers": ["com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary"]
+    },
+    {
+      "name": "Microsoft Edge",
+      "team": "UBF8T346G9",
+      "identifiers": ["com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary"]
+    }
+  ]
+}

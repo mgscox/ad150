@@ -41,8 +41,18 @@ lives in the status bar, and in the Dock only while it has a window open.
 It does not set Chrome up. Until there is an installer, the everyday Chrome has neither the
 extension nor trust in ad150's certificate, and the app says it is waiting for a browser.
 
-The app speaks of "your browser" because ad150 is meant for any. So far `ad150-app` admits only
-Google Chrome (`is_google_chrome`); Edge and Safari are turned away until that changes.
+## Which browsers
+
+`ad150-app` serves the browsers in `app/data/browsers.json`, each known by its developer's
+signature: Google Chrome and Microsoft Edge, in all their release channels. To allow another
+one built on Chromium, put a `browsers.json` of the same shape in
+`~/Library/Application Support/ad150` and start ad150 again. A file with a mistake in it is
+ignored, and `ad150-app` prints why.
+
+- **Edge has not been tried yet.** Its identifiers come from Homebrew's package and its team
+  from other Microsoft apps. The installer has to register the messaging host with Edge too.
+- **Safari works,** in [its trial](safari-trial.md) on real sites, but through a program of its
+  own (`app/examples/safari_trial.rs`). The Mac app does not run that yet.
 
 ## Still to do
 
