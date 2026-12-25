@@ -1,0 +1,41 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned, so that a new Rust release cannot fail an unrelated change.
+  RUST: "1.100.0"
+
+jobs:
+  style:
+    name: Formatting and JavaScript syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$RUST" --profile minimal --component rustfmt
+      - run: cargo "+$RUST" fmt --check
+        working-directory: app
+      # One file at a time: `node --check` ignores all but the first.
+      - run: git ls-files -z '*.js' '*.mjs' ':!vendor' | xargs -0 -n1 node --check
+
+  clippy:
+    name: Clippy
+    # The app only builds on macOS so far.
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$RUST" --profile minimal --component clippy
+      - run: cargo "+$RUST" clippy --locked --all-targets -- -D warnings
+        working-directory: app
