@@ -1,4 +1,4 @@
-// The only module that touches the Chrome APIs most likely to change.
+// The Chrome APIs most likely to change are touched only here and in page-api.js.
 
 // "regular_only" keeps Incognito out of it; plain "regular" would be inherited.
 const scope = "regular_only";
@@ -18,14 +18,3 @@ export function openHost({ onMessage, onClose }) {
   port.onDisconnect.addListener(() => onClose(chrome.runtime.lastError?.message ?? "closed"));
   return (message) => port.postMessage(message);
 }
-
-// "USER" styles win over the page's own, and the page cannot see or remove them.
-export const addStyles = ({ tab, documentId }, css) =>
-  chrome.scripting.insertCSS({ target: { tabId: tab.id, documentIds: [documentId] }, css, origin: "USER" });
-
-export const addStylesToTop = ({ tab }, css) =>
-  chrome.scripting.insertCSS({ target: { tabId: tab.id, frameIds: [0] }, css, origin: "USER" });
-
-// Resolves once the script has run.
-export const runScript = ({ tab, documentId }, file) =>
-  chrome.scripting.executeScript({ target: { tabId: tab.id, documentIds: [documentId] }, files: [file], injectImmediately: true });

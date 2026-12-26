@@ -13,11 +13,11 @@ import { createInterface } from "node:readline";
 import { startChrome } from "./chrome.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const extension = join(root, "extension");
+const ownExtension = join(root, "extension");
 // AD150_BUILD=release measures the optimised build.
 const bin = (name) => join(root, "app/target", process.env.AD150_BUILD ?? "debug", name);
 
-const { key } = JSON.parse(readFileSync(join(extension, "manifest.json")));
+const { key } = JSON.parse(readFileSync(join(ownExtension, "manifest.json")));
 const extensionId = createHash("sha256").update(Buffer.from(key, "base64")).digest("hex")
   .slice(0, 32).replace(/./g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
 
@@ -59,7 +59,7 @@ function startApp(dir, args) {
 // Each app and Chrome is killed if the test process dies first.
 process.setMaxListeners(50);
 
-export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ads.test^\n/ads/*", pages = {}, hosts: aliases = {}, http2: useHttp2 = false, app: withApp = true, chrome: withChrome = true } = {}) {
+export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ads.test^\n/ads/*", pages = {}, hosts: aliases = {}, http2: useHttp2 = false, app: withApp = true, chrome: withChrome = true, extension = ownExtension } = {}) {
   const cleanup = [];
   const dir = mkdtempSync(join(tmpdir(), "ad150-"));
   cleanup.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));

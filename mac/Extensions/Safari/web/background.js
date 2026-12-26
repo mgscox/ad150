@@ -1,11 +1,10 @@
 // Carries questions from pages to ad150. Safari passes them to the Mac app this
 // extension came in, which is the only program an extension may talk to.
 import { ANSWERING, hidingStyles } from "./cookie-banners.js";
-import { covers, describe, settings } from "./sites.js";
+import { covers, describe, hostOf, settings } from "./sites.js";
 
 const ask = (question) => browser.runtime.sendNativeMessage("ad150", question);
 
-const hostOf = (url) => (URL.canParse(url ?? "") ? new URL(url).hostname : "");
 const hiding = (selectors) => selectors.map((selector) => `${selector}{display:none!important}`).join("\n");
 const addStyles = async ({ tab, frameId }, css) =>
   css && browser.scripting.insertCSS({ target: { tabId: tab.id, frameIds: [frameId] }, css, origin: "USER" });
