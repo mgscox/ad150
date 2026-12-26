@@ -15,6 +15,7 @@ full address, and passes on the rest. Sites on the never-decrypt list skip it en
 | `mac/` | The Mac app: a window, a system bar icon, the network extension that blocks, and the Safari extension. Swift |
 | `extension/` | Manifest V3 extension: PAC routing, hiding ads, page scripts, the popup. GPLv3 |
 | `store/` | The Chrome Web Store version: cookie banners only, sharing its code with `extension/`. [How to publish it](store/README.md) |
+| `site/` | <https://ad150.app>: the front page and the privacy policy |
 | `vendor/ublock/` | uBlock Origin 1.78.2's script library, unmodified, GPLv3 |
 | `vendor/consent-o-matic/` | The engine and rules that answer cookie banners, unmodified, MIT |
 | `tools/` | Regenerate the page scripts, the cookie banner script and the pin list |

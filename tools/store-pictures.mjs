@@ -1,4 +1,5 @@
-// Takes the Chrome Web Store's pictures, of the real extension on a made-up page:
+// Takes the pictures for the Chrome Web Store and for ad150.app, of the real extension on a
+// made-up page:
 //   node tools/store-pictures.mjs
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +29,7 @@ const world = await createWorld({ app: false, extension, pages: { "/news": news 
 try {
   const tab = await world.chrome.openPage();
   const size = (page, width, height, deviceScaleFactor = 1) => page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor, mobile: false });
+  const site = (name, data) => writeFileSync(join(import.meta.dirname, "../site", name), Buffer.from(data, "base64"));
   const picture = async (page, options = {}) => (await page.send("Page.captureScreenshot", options)).data;
   const image = (data) => `data:image/png;base64,${data}`;
   const pause = (paused) => world.worker.evaluate(`chrome.storage.local.set({ paused: ${paused} })`);
@@ -36,6 +38,7 @@ try {
   await pause(true);
   await tab.load(`${world.url("one.test")}news`);
   const before = await picture(tab);
+  site("without.webp", await picture(tab, { format: "webp", quality: 80 }));
   await pause(false);
   await tab.load(`${world.url("one.test")}news`);
   await tab.evaluate(`new Promise((resolve) => {
@@ -44,6 +47,7 @@ try {
     check();
   })`);
   const after = await picture(tab);
+  site("with.webp", await picture(tab, { format: "webp", quality: 80 }));
 
   const menu = await world.chrome.openPage();
   await size(menu, 280, 230, 3);

@@ -10,8 +10,8 @@ shared with it. The Mac app comes with this version too.
 
 ## Publishing it
 
-1. Put `privacy.html` at <https://ad150.app/privacy>. Cloudflare Pages serves it there if a folder
-   holding only that file is uploaded, and the domain is attached to the project.
+1. Done: `site/` is online at <https://ad150.app>, with the policy at `/privacy`. To change it, upload
+   the whole folder again as a new deployment of the `ad150` project in Cloudflare.
 2. Register at <https://chrome.google.com/webstore/devconsole>. There is a one-time fee, and the
    account needs 2-Step Verification.
 3. Upload `store.zip` as a new item, but do not submit it yet.
