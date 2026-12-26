@@ -3,6 +3,7 @@
 import { ACCEPT_ON } from "./cookie-banners.js";
 import { NEVER_DECRYPT } from "./never-decrypt.js";
 
+export const hostOf = (url) => (URL.canParse(url ?? "") ? new URL(url).hostname : "");
 export const covers = (site, host) => host === site || host.endsWith(`.${site}`);
 
 const saved = () => chrome.storage.local.get({ added: [], removed: [], paused: false, blockReports: true, rejectCookies: true, acceptOn: [] });

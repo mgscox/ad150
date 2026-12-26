@@ -2,11 +2,13 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { before, describe, test } from "node:test";
+import { buildStore } from "../../tools/build-store.mjs";
 import { pages as banners } from "../cookie-banner-pages.mjs";
 import { prepare, startBrowser } from "../safari/harness.mjs";
 import { createWorld } from "../world.mjs";
@@ -93,7 +95,10 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
     const { port } = spare.address();
     spare.close();
     // Only what is not for the test sites goes to the stand-in, which is not up yet.
-    const world = await createWorld({ app: false, pages, chromeArgs: [`--proxy-server=127.0.0.1:${port}`, "--proxy-bypass-list=*.test"] });
+    const extension = mkdtempSync(join(tmpdir(), "ad150-store-"));
+    t.after(() => rmSync(extension, { recursive: true, force: true }));
+    buildStore(extension, { keyed: true });
+    const world = await createWorld({ app: false, extension, pages, chromeArgs: [`--proxy-server=127.0.0.1:${port}`, "--proxy-bypass-list=*.test"] });
     t.after(world.destroy);
     // In a folder of its own, or Chrome's messaging host would find its socket.
     const dir = join(world.dir, "stand");

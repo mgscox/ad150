@@ -13,8 +13,9 @@ use std::{collections::BTreeMap, sync::Mutex, time::Instant};
 
 /// Reserved for examples (RFC 5737), so no site is ever here.
 pub const HOST: &str = "192.0.2.150";
-/// Follows from the key in the extension's manifest.
-const ORIGIN: &str = "chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl";
+/// Follow from the keys in the manifests. The Chrome Web Store gives its copy a key of its own,
+/// to be added here.
+const ORIGINS: &[&str] = &["chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl"];
 const LARGEST: usize = 1024;
 /// Far more than there are browsers to name.
 const MOST: usize = 8;
@@ -66,7 +67,10 @@ impl Extensions {
 
     pub async fn answer(&self, request: Request<Incoming>) -> hyper::Response<Body> {
         let ours = request.method() == Method::POST
-            && request.headers().get(header::ORIGIN).is_some_and(|origin| origin == ORIGIN);
+            && request
+                .headers()
+                .get(header::ORIGIN)
+                .is_some_and(|origin| ORIGINS.iter().any(|ours| origin == ours));
         if !ours {
             return empty(StatusCode::FORBIDDEN);
         }

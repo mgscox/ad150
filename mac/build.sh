@@ -72,7 +72,7 @@ extension Network com.apple.networkextension.app-proxy Provider "$here"/Extensio
 extension Safari com.apple.Safari.web-extension SafariWebExtensionHandler "$here"/Extensions/Safari/*.swift "$kit/Shared.swift"
 "$here/Extensions/Safari/web.sh" "$app/Contents/PlugIns/Safari.appex/Contents/Resources"
 # For the user to add to Chrome or Edge by hand (Installing.swift).
-ditto "$root/extension" "$app/Contents/Resources/ad150 for Chrome"
+node "$root/tools/build-store.mjs" "$app/Contents/Resources/ad150 for Chrome" --keyed
 node "$here/data.mjs" "$app/Contents/Resources" "$app/Contents/PlugIns/Network.appex/Contents/Resources"
 
 # sign PATH IDENTIFIER PROFILE ENTITLEMENTS    the last two as JSON, or nothing for no profile

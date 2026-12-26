@@ -1,8 +1,9 @@
-import { addStyles, addStylesToTop, openHost, route, runScript, unroute } from "./chrome-api.js";
-import { ANSWERING, hidingStyles } from "./cookie-banners.js";
+import { clearBanner, rejectCookies, reportHere } from "./answer-banners.js";
+import { openHost, route, unroute } from "./chrome-api.js";
 import { tellMacApp } from "./mac-app.js";
+import { addStyles } from "./page-api.js";
 import { buildPac } from "./pac.js";
-import { covers, describe, setPaused, setSite, settings } from "./sites.js";
+import { describe, hostOf, setPaused, setSite, settings } from "./sites.js";
 
 const RETRY = "reconnect-host";
 
@@ -74,30 +75,7 @@ function connect() {
   });
 }
 
-// The Mac app blocks without this extension, so it has to be told that it is here.
-const reportHere = async () => {
-  const { rejectCookies, paused } = await settings();
-  return tellMacApp({ ask: "here", on: rejectCookies && !paused });
-};
-
-const hostOf = (url) => (URL.canParse(url ?? "") ? new URL(url).hostname : "");
 const hiding = (selectors) => selectors.map((selector) => `${selector}{display:none!important}`).join("\n");
-
-async function rejectCookies(sender) {
-  if (!(await settings()).rejectCookies) return;
-  await addStyles(sender, ANSWERING);
-  await runScript(sender, "consent.js");
-}
-
-// For a banner with no free way to refuse. It can be in a frame, but what holds it is in the page.
-async function clearBanner(message, sender) {
-  const { acceptOn } = await settings();
-  if (acceptOn.some((site) => covers(site, hostOf(sender.tab.url)))) return "accept";
-  const css = hidingStyles(message);
-  if (!css) return null;
-  await addStylesToTop(sender, css);
-  return "hidden";
-}
 
 // Pages ask what to hide. Chrome vouches for `sender`; the message is only a request.
 async function answerPage(message, sender) {

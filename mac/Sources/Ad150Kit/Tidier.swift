@@ -10,7 +10,7 @@ public struct Tidier: Equatable, Sendable, Identifiable {
     public init(browser: String, state: State) { (self.browser, self.state) = (browser, state) }
 }
 
-/// What an extension last told the blocker. Chrome's says that it is there every half minute.
+/// What an extension last told the blocker. Chrome's says that it is there every minute.
 public struct Sighting: Decodable, Equatable, Sendable {
     public var browser: String
     public var on: Bool

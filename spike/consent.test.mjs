@@ -1,8 +1,11 @@
 // Answering cookie banners, against real Chrome. The Safari
 // trial's tests use the same banners.
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, test } from "node:test";
+import { buildStore } from "../tools/build-store.mjs";
 import { pages } from "./cookie-banner-pages.mjs";
 import { createWorld } from "./world.mjs";
 
@@ -18,17 +21,24 @@ const gone = (tab, selector) => tab.evaluate(`new Promise((resolve) => {
 })`);
 const says = (tab, text) => tab.event("Runtime.consoleAPICalled", ({ args }) => args[0]?.value === text);
 
+// The store's version works by itself, and the other with ad150-app.
+const store = mkdtempSync(join(tmpdir(), "ad150-store-"));
+buildStore(store, { keyed: true });
+process.once("exit", () => rmSync(store, { recursive: true, force: true }));
+
+for (const version of ["with ad150-app", "from the store"]) {
+const fromStore = version === "from the store";
 const rejecting = (on, run) => async (t) => {
-  const world = await createWorld({ pages });
+  const world = await createWorld(fromStore ? { pages, app: false, extension: store } : { pages });
   t.after(world.destroy);
-  await world.state("filtering");
+  if (!fromStore) await world.state("filtering");
   if (!on) await world.worker.evaluate("chrome.storage.local.set({ rejectCookies: false })");
   const tab = await world.chrome.openPage();
   await tab.send("Runtime.enable");
   await run(world, tab);
 };
 
-describe("cookie banners", { concurrency: 4, timeout: 50_000 }, () => {
+describe(`cookie banners, ${version}`, { concurrency: 4, timeout: 50_000 }, () => {
   for (const kind of ["onetrust", "cookiebot", "didomi", "quantcast", "sourcepoint"]) {
     test(`refuses everything on ${kind}`, rejecting(true, async ({ url }, tab) => {
       await tab.load(url("one.test") + kind);
@@ -109,7 +119,7 @@ describe("cookie banners", { concurrency: 4, timeout: 50_000 }, () => {
     return { answered: result.value !== null, looking: messages.includes("ad150 is looking for a cookie banner") };
   };
 
-  test("does nothing while the setting is off", rejecting(false, async (world, tab) => {
+  if (!fromStore) test("does nothing while the setting is off", rejecting(false, async (world, tab) => {
     assert.deepEqual(await started(world, tab), { answered: true, looking: false });
 
     const settings = await world.chrome.openPage();
@@ -132,8 +142,34 @@ describe("cookie banners", { concurrency: 4, timeout: 50_000 }, () => {
     assert.deepEqual(await choice(tab), []);
   }));
 
-  test("leaves a site alone when ad150 is off there", rejecting(true, async (world, tab) => {
+  if (!fromStore) test("leaves a site alone when ad150 is off there", rejecting(true, async (world, tab) => {
     await world.neverDecrypt("one.test");
     assert.deepEqual(await started(world, tab), { answered: false, looking: false });
   }));
+
+  if (fromStore) test("can be switched off for a site, and paused, from its menu", rejecting(true, async (world, tab) => {
+    const menu = await world.chrome.openPage();
+    const press = async (id) => {
+      await tab.load(`${world.url("one.test")}onetrust`);
+      await menu.load(`chrome-extension://${world.extensionId}/popup.html?site=one.test`);
+      await menu.evaluate(`new Promise((resolve) => {
+        const check = () => document.body.dataset.ready === "" && resolve();
+        new MutationObserver(check).observe(document.body, { attributes: true });
+        check();
+      })`);
+      // The reload button shows once the choice is saved.
+      await menu.evaluate(`new Promise((resolve) => {
+        new MutationObserver(() => resolve()).observe(document.getElementById("reload"), { attributes: true });
+        document.getElementById(${JSON.stringify(id)}).click();
+      })`);
+      return menu.text();
+    };
+    assert.match(await press("on"), /Off here/);
+    assert.equal((await started(world, tab)).looking, false);
+    await press("on");
+    assert.equal((await started(world, tab)).looking, true);
+    assert.match(await press("pause"), /Paused on every site/);
+    assert.equal((await started(world, tab)).looking, false);
+  }));
 });
+}
