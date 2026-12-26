@@ -25,6 +25,8 @@ import ServiceManagement
     private(set) var browsers: [String] = []
     private(set) var switchedOff: Set<String> = []
     private(set) var opensAtLogin = false
+    /// Whether the Safari extension is on. Nil if Safari cannot say.
+    private(set) var refusesCookies: Bool?
     /// What went wrong with a setting.
     private(set) var problem: String?
     /// Just turned on for the first time, and not yet acknowledged.
@@ -55,6 +57,7 @@ import ServiceManagement
     /// For pictures of the app: made-up contents, and nothing runs.
     init(showing state: State, lists: [FilterList], history: History, isFresh: Bool = false) {
         saves = false
+        refusesCookies = !isFresh
         (self.state, self.lists, self.history, self.isFresh) = (state, lists, history, isFresh)
         browsers = ["Safari", "Google Chrome"]
         switchedOff = ["Google Chrome"]
@@ -113,6 +116,14 @@ import ServiceManagement
     }
 
     func toggle() { isOn ? pause() : start() }
+
+    /// Checks again and again, as the user switches it in Safari.
+    func watchSafari() async {
+        while saves, !Task.isCancelled {
+            refusesCookies = await Tidying.isOn()
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
 
     func updateLists() {
         guard let connection, !isUpdatingLists else { return }

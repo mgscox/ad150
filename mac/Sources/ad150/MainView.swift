@@ -32,6 +32,7 @@ struct MainView: View {
             .ignoresSafeArea()
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: blocker.state)
+        .task { await blocker.watchSafari() }
     }
 
     private var hero: some View {
@@ -130,6 +131,18 @@ struct MainView: View {
                     }
                 }
                 Divider().padding(.leading, 36)
+                if let on = blocker.refusesCookies, blocker.covered.contains("Safari") {
+                    Row(
+                        symbol: "hand.raised", title: "Cookie banners",
+                        detail: on ? "On in Safari" : "Off in Safari"
+                    ) {
+                        if !on {
+                            Button("Turn On…") { Tidying.showSetting() }
+                                .help("Open Safari’s settings at the ad150 extension")
+                        }
+                    }
+                    Divider().padding(.leading, 36)
+                }
                 TimelineView(.everyMinute) { _ in
                     Row(symbol: "list.bullet.rectangle", title: "Filter lists", detail: listSummary) {
                         if blocker.isUpdatingLists {

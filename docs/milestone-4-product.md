@@ -43,7 +43,8 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 - **It opens at login** once turned on, unless that is switched off in its settings. macOS does
   not start the extension by itself, so without the app nothing is blocked.
 - **Settings** also choose the browsers, and take back both approvals.
-- **The Safari extension inside it** is optional. It hides what is left of ads and refuses cookie
+- **The Safari extension inside it** is optional, and only the user can switch it on, in Safari.
+  The window shows whether it is on, and opens that setting. It hides what is left of ads and refuses cookie
   banners. Chrome's extension does the same, but asks `ad150-app`, which this app no longer
   runs, so for now Chrome and Edge get blocking only.
 - `AD150_PICTURES=folder` makes a debug build draw every view in every state, and quit.
