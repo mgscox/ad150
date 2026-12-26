@@ -1,0 +1,137 @@
+name: Release
+
+# A new `version` in app/Cargo.toml, once on main, builds the apps and drafts a GitHub release.
+# A pull request that touches the build, or a run by hand, only builds.
+#
+# For ad150 Lite this shows that the build works. The App Store's copy is signed and uploaded by
+# a script of its own, so nothing here is signed. The release stays a draft, for someone to look
+# at and publish, as macOS and Safari turn away an app that is not signed.
+
+on:
+  push:
+    branches: [main]
+    paths: [app/Cargo.toml]
+  pull_request:
+    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  RUST: "1.100.0" # As in lint.yml.
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      release: ${{ steps.read.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: read
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          read_version() { sed -n 's/^version = "\([0-9A-Za-z.+-]*\)"$/\1/p' | head -1; }
+          version=$(read_version < app/Cargo.toml)
+          test -n "$version"
+          release=false
+          if [ "$EVENT" = push ]; then
+            before=$(git show "$BEFORE:app/Cargo.toml" | read_version)
+            if [ "$version" != "$before" ]; then release=true; fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version $version, release: $release" >> "$GITHUB_STEP_SUMMARY"
+
+  # Only ad150 Lite. The full version needs a system extension before it can be downloaded.
+  mac:
+    name: Mac (ad150 Lite)
+    needs: version
+    if: github.event_name != 'push' || needs.version.outputs.release == 'true'
+    # GitHub's Mac, not the Mac mini, so that nothing on that ends up in a release.
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - name: Build
+        run: |
+          mac/build.sh --lite
+          codesign --verify --deep --strict "mac/build/ad150 Lite.app"
+      - run: ditto -c -k --keepParent "mac/build/ad150 Lite.app" ad150-lite-mac-arm64-unsigned.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-mac
+          path: ad150-lite-mac-arm64-unsigned.zip
+          if-no-files-found: error
+
+  # Ready for when there is an app: put its build in, and take out `if: false`. Whatever is
+  # uploaded as `release-…` goes into the release.
+  windows:
+    name: Windows
+    needs: version
+    if: false
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST
+      - run: cargo build --locked --release --bin ad150-app
+        working-directory: app
+      - run: Compress-Archive app/target/release/ad150-app.exe ad150-windows-x64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: ad150-windows-x64.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux
+    needs: version
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - run: cargo build --locked --release --bin ad150-app
+        working-directory: app
+      - run: tar -czf ad150-linux-x64.tar.gz -C app/target/release ad150-app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: ad150-linux-x64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Draft the release
+    needs: [version, mac, windows, linux]
+    # A platform that is switched off is skipped, which is fine. One that failed is not.
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.release == 'true' && needs.mac.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: files
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          (cd files && sha256sum -- * > SHA256SUMS)
+          gh release create "v$VERSION" files/* --draft --target "$GITHUB_SHA" --title "ad150 $VERSION" --generate-notes

@@ -24,6 +24,13 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | `tools/` | Regenerate the page scripts, the cookie banner script and the pin list |
 | `spike/` | Tests that drive real Chrome with throwaway profiles |
 
+## Releasing
+
+Change `version` in `app/Cargo.toml`, run `cargo check` in `app` so that `Cargo.lock` follows, and
+merge it. [The release workflow](.github/workflows/release.yml) then builds ad150 Lite for the Mac
+and drafts a GitHub release. The build is not signed: it shows that Lite builds, and does not go to
+the App Store. Windows and Linux have their places in it, switched off, as there is no app for them yet.
+
 ## The Mac app
 
 Needs Xcode 26 or later, Rust and Node. This builds `mac/build/ad150.app` and opens it; it
