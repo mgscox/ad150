@@ -132,14 +132,14 @@ describe("Safari's engine", { concurrency: 3, timeout: 25_000 }, () => {
   }));
 
   test("refuses cookies", inWorld(async ({ browser, url }) => {
-    for (const [kind, expected] of [["onetrust", []], ["cookiebot", []], ["didomi", []], ["quantcast", []], ["sourcepoint", []], ["onetrust-refuse", "refused"], ["sourcepoint-refuse", "refused"]]) {
+    for (const [kind, expected] of [["onetrust", []], ["cookiebot", []], ["didomi", []], ["quantcast", []], ["sourcepoint", []], ["onetrust-refuse", "refused"], ["sourcepoint-refuse", "refused"], ["google-refuse", "refused"]]) {
       await browser.go(url("one.test") + kind);
       assert.deepEqual(await choice(browser), expected, kind);
     }
   }));
 
   test("hides a banner with no free way to refuse, without an answer", inWorld(async ({ browser, url }) => {
-    for (const [kind, holder] of [["onetrust-notice", "onetrust-banner-sdk"], ["didomi-subscribe", "didomi-popup"], ["pay", "sp_message_container_7"]]) {
+    for (const [kind, holder] of [["onetrust-notice", "onetrust-banner-sdk"], ["didomi-subscribe", "didomi-popup"], ["google-notice", "glue-cookie-notification-bar-1"], ["pay", "sp_message_container_7"]]) {
       await browser.go(url("one.test") + kind);
       await gone(browser, holder);
       assert.equal(await browser.run("return document.body.dataset.choice ?? null"), null, kind);

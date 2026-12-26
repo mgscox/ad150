@@ -12,6 +12,7 @@ export const ANSWERING = ".ConsentOMatic-CMP-Hider{opacity:0!important;pointer-e
 const HIDING = {
   onetrust: () => "#onetrust-banner-sdk,.onetrust-pc-dark-filter{display:none!important}",
   cookiebot: () => "#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay{display:none!important}",
+  google: () => ".glue-cookie-notification-bar{display:none!important}",
   quantcast: () => ".qc-cmp2-container{display:none!important}",
   didomi: () => `#didomi-host :is(#didomi-popup,#didomi-notice){display:none!important}
 body.didomi-popup-open:not(:has(#didomi-consent-popup)){overflow:visible!important}`,

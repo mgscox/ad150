@@ -10,13 +10,14 @@ shared with it. The Mac app comes with this version too.
 
 ## Publishing it
 
-1. Put a contact address in `privacy.html` in place of `CONTACT_EMAIL`, and host it somewhere public.
+1. Put `privacy.html` at <https://ad150.app/privacy>. Cloudflare Pages serves it there if a folder
+   holding only that file is uploaded, and the domain is attached to the project.
 2. Register at <https://chrome.google.com/webstore/devconsole>. There is a one-time fee, and the
    account needs 2-Step Verification.
 3. Upload `store.zip` as a new item, but do not submit it yet.
-4. **Give the Mac app the store's ID.** Without this, the app ignores the store's copy: it stays red
-   and its banners are not counted. Add `chrome-extension://ITEM_ID` to `ORIGINS` in
-   `app/src/extension.rs`, and release the app.
+4. Done: the Mac app knows the store's ID, `bfeppbdanakpgkkbpnhligglmhcjjnji` (`ORIGINS` in
+   `app/src/extension.rs`). An app from before that ignores the store's copy: it stays red and its
+   banners are not counted.
 5. Fill in the tabs from [listing.md](listing.md), and submit. Unlisted is a gentle start: only people
    with the link can install it.
 6. Once it is approved, have "Install Extension…" in `mac/Sources/ad150/Installing.swift` open the

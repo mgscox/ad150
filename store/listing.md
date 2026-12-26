@@ -15,7 +15,7 @@ The name and the short description come from `manifest.json`.
 > • Hides banners that only let you accept or pay, without answering
 > • Switch it off for one site, or pause it everywhere, from its menu
 >
-> It knows five common kinds of banner: OneTrust, Cookiebot, Didomi, Sourcepoint and Quantcast. Others stay for you to answer. Bank, health and government sites are left alone unless you turn it on there.
+> It knows six common kinds of banner: OneTrust, Cookiebot, Didomi, Sourcepoint, Quantcast and the one on Google’s own sites. Others stay for you to answer. Bank, health and government sites are left alone unless you turn it on there.
 >
 > Everything happens on your computer. The developer receives nothing about the sites you visit.
 >
@@ -40,7 +40,7 @@ The name and the short description come from `manifest.json`.
 
 **Data use:** tick *Website content* and *Web history*. The extension reads the page to find a banner, and its address to respect the user’s choice of sites. Chrome wants use on the user’s own device disclosed too. Then tick all three certifications: nothing is sold, used for another purpose, or used for lending.
 
-**Privacy policy:** the public address of `privacy.html`.
+**Privacy policy:** `https://ad150.app/privacy`
 
 ## Test instructions
 
