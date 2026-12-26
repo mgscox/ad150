@@ -14,9 +14,8 @@ final class Provider: NETransparentProxyProvider {
   private var verbose: Bool { testBrowser != nil }
   private let trust = OSAllocatedUnfairLock(initialState: (given: false, checked: ContinuousClock.now - .seconds(60)))
 
-  /// Never fails. While macOS is set to keep this running and it will not start, macOS
-  /// refuses every secure connection on the Mac. So if the blocker cannot start, this runs
-  /// without it and declines them all, which then go direct.
+  /// Never fails, so that a broken blocker is not started over and over. If it cannot start,
+  /// this runs without it and declines every connection, which then go direct.
   override func startProxy(options: [String: Any]?) async throws {
     let settings = NETransparentProxyNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
     do {
@@ -32,18 +31,27 @@ final class Provider: NETransparentProxyProvider {
     try await setTunnelNetworkSettings(settings)
   }
 
+  /// Reads the user's choice of browsers again, and tells the app whether the blocker is
+  /// running: 1 or 0.
+  override func handleAppMessage(_: Data) async -> Data? {
+    browsers?.switchOff(SwitchedOff.read())
+    return Data([browsers == nil ? 0 : 1])
+  }
+
   private func startBlocker() throws {
     guard let dir = Shared.folder else { throw Failure.noFolder }
     freopen(dir.appending(path: "blocker.log").path, "w", stdout)
     setvbuf(stdout, nil, _IOLBF, 0)
     neverDecrypt = try resource("never-decrypt")
-    let known: [Browsers.Browser] = try resource("browsers")
+    let known: [Browser] = try resource("browsers")
     let key = try RootKey.open()
     guard key.withUnsafeBytes({ ad150_start(dir.path, $0.bindMemory(to: UInt8.self).baseAddress, RootKey.sign) }) == 0 else { throw Failure.blocker }
     if FileManager.default.fileExists(atPath: dir.appending(path: "log-requests").path) {
       testBrowser = try Browsers([.init(name: "test", team: String(Shared.group.prefix(10)), identifiers: ["browser"])])
     }
-    browsers = try Browsers(known)
+    let browsers = try Browsers(known)
+    browsers.switchOff(SwitchedOff.read())
+    self.browsers = browsers
   }
 
   private func resource<T: Decodable>(_ name: String) throws -> T {
