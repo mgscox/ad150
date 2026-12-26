@@ -41,4 +41,6 @@ public enum Order: String, Sendable {
     /// answer means that the blocker is not running.
     case report
     case updateLists
+    /// Read the user's choice of lists again.
+    case readLists
 }

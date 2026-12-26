@@ -6,15 +6,13 @@
     /// AD150_PICTURES=folder draws every view in every state, light and dark, and quits.
     /// The contents are made up and the blocker does not run.
     enum Pictures {
-        static func take() -> Bool {
+        static func take(_ edition: Edition) -> Bool {
             guard let folder = ProcessInfo.processInfo.environment["AD150_PICTURES"] else { return false }
             Task {
-                let names = [
-                    "easylist", "easyprivacy", "urlhaus", "ublock-filters", "ublock-privacy",
-                    "ublock-unbreak",
-                    "ublock-quick-fixes", "ublock-badware", "peter-lowe",
-                ]
-                let lists = names.enumerated().map {
+                var choices = ListChoices()
+                choices.off = ["urlhaus"]
+                choices.own = [OwnList(title: "my rules"), OwnList(typed: "lists.example/annoyances.txt")!]
+                let lists = (FilterList.included + [choices.own[0].id]).enumerated().map {
                     FilterList(name: $1, updated: .now.addingTimeInterval(-7300 * Double($0 + 1)))
                 }
                 var busy = History()
@@ -25,19 +23,29 @@
                 var banners = History()
                 banners.record(total: 14)
                 let states: [(String, Blocker)] = [
-                    ("blocking", Blocker(showing: .blocking, lists: lists, history: busy, banners: banners)),
-                    ("new", Blocker(showing: .new, lists: [], history: History())),
+                    (
+                        "blocking",
+                        Blocker(
+                            edition, showing: .blocking, lists: lists, history: busy, banners: banners,
+                            choices: choices)
+                    ),
+                    ("new", Blocker(edition, showing: .new, lists: [], history: History())),
                     (
                         "asking",
                         Blocker(
-                            showing: .asking("Approve this Mac’s certificate with your password."), lists: [],
+                            edition, showing: .asking("Approve this Mac’s certificate with your password."),
+                            lists: [],
                             history: History())
                     ),
-                    ("fresh", Blocker(showing: .blocking, lists: lists, history: History(), isFresh: true)),
-                    ("paused", Blocker(showing: .paused, lists: lists, history: busy)),
+                    (
+                        "fresh",
+                        Blocker(edition, showing: .blocking, lists: lists, history: History(), isFresh: true)
+                    ),
+                    ("paused", Blocker(edition, showing: .paused, lists: lists, history: busy)),
                     (
                         "failed",
                         Blocker(
+                            edition,
                             showing: .failed(
                                 "The blocker keeps stopping. Your browsers still work, but ads aren’t blocked."
                             ),
@@ -53,7 +61,11 @@
                         let panel = StatusPanel(blocker: blocker, openWindow: {}, openSettings: {})
                         await draw(panel, "\(folder)/panel-\(name)-\(suffix).png", look)
                     }
-                    await draw(SettingsView(blocker: states[0].1), "\(folder)/settings-\(suffix).png", look)
+                    for (tab, name) in ["settings", "settings-lists"].enumerated() {
+                        let settings = SettingsTabs(states[0].1)
+                        settings.selectedTabViewItemIndex = tab
+                        await draw(settings, "\(folder)/\(name)-\(suffix).png", look)
+                    }
                 }
                 NSApp.terminate(nil)
             }
@@ -61,7 +73,13 @@
         }
 
         private static func draw(_ view: some View, _ path: String, _ look: NSAppearance.Name) async {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            await draw(NSHostingController(rootView: view), path, look)
+        }
+
+        private static func draw(_ content: NSViewController, _ path: String, _ look: NSAppearance.Name) async
+        {
+            let window = NSWindow(contentViewController: content)
+            window.toolbarStyle = .preference
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: look)
             window.orderFrontRegardless()

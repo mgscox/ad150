@@ -18,6 +18,8 @@ import Testing
     #expect(
         Report(line: #"{"event":"list not updated","list":"urlhaus","why":"x"}"#) == .listFailed("urlhaus"))
     #expect(Report(line: #"{"event":"lists checked"}"#) == .listsChecked)
+    #expect(Report(line: #"{"event":"rules left out","count":12}"#) == .rulesLeftOut(12))
+    #expect(Report(line: #"{"event":"rules refused","why":"x"}"#) == .rulesLoaded(false))
     // Here "lists" holds plain names.
     #expect(Report(line: #"{"event":"lists updated","lists":["easylist"]}"#) == nil)
     #expect(Report(line: "not JSON") == nil)
@@ -62,4 +64,34 @@ import Testing
     }
     let end = Date(timeIntervalSince1970: 39 * 86400)
     #expect(history.days(40, to: end).filter { $0.count > 0 }.count == History.kept)
+}
+
+@Test func readsTheAddressOfAList() {
+    func address(_ typed: String) -> String? { OwnList(typed: typed)?.address }
+    #expect(address(" https://a.test/x.txt\n") == "https://a.test/x.txt")
+    #expect(address("http://a.test/x.txt") == "https://a.test/x.txt")
+    #expect(address("a.test/x.txt") == "https://a.test/x.txt")
+    for typed in ["", "not one", "ftp://a.test/x", "file:///etc/hosts", "https://"] {
+        #expect(address(typed) == nil, "\(typed)")
+    }
+    #expect(OwnList(typed: "a.test/lists/ads.txt")?.title == "ads")
+    #expect(OwnList(typed: "a.test")?.title == "a.test")
+}
+
+@Test func knowsAListFromOtherFiles() {
+    func isList(_ text: String) -> Bool { ListChoices.isList(Data(text.utf8)) }
+    #expect(isList("! mine\n||ads.test^"))
+    #expect(!isList(" \n") && !isList("<!doctype html>") && !isList("a\0b"))
+    #expect(!ListChoices.isList(Data([0x89, 0x50, 0x4E, 0x47, 0xFF])))
+}
+
+@Test func writesChoicesAsTheBlockerReadsThem() throws {
+    var choices = ListChoices()
+    choices.off = ["easylist"]
+    choices.own = [OwnList(title: "x", address: "https://a.test/x")]
+    let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(choices)) as? [String: Any]
+    #expect(written?["off"] as? [String] == ["easylist"])
+    let own = try #require((written?["own"] as? [[String: Any]])?.first)
+    #expect((own["id"] as? String)?.hasPrefix("own-") == true)
+    #expect(own["address"] as? String == "https://a.test/x")
 }

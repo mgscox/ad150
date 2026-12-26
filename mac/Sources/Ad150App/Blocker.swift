@@ -1,12 +1,10 @@
 import Ad150Kit
 import AppKit
-@preconcurrency import NetworkExtension
 import Observation
 import ServiceManagement
 import UniformTypeIdentifiers
 
-/// Turns the blocker on and off, and knows how it is doing. It runs in a network extension
-/// inside this app, which macOS starts and hands the browsers' connections.
+/// Turns the blocker on and off, and knows how it is doing. The engine does the work.
 @Observable final class Blocker {
     enum State: Equatable {
         /// Never turned on, or the user has taken an approval back.
@@ -24,6 +22,11 @@ import UniformTypeIdentifiers
     private(set) var banners: History
     private(set) var isUpdatingLists = false
     private(set) var failedLists: Set<String> = []
+    private(set) var choices = ListChoices()
+    /// What went wrong with adding a list.
+    private(set) var listProblem: String?
+    /// How many rules Safari has no room for.
+    private(set) var leftOut = 0
     /// Browsers on this Mac that ad150 can filter, by name.
     private(set) var browsers: [String] = []
     private(set) var switchedOff: Set<String> = []
@@ -37,17 +40,17 @@ import UniformTypeIdentifiers
     /// Just turned on for the first time, and not yet acknowledged.
     var isFresh = false
 
-    @ObservationIgnored private var connection: NEVPNConnection?
+    @ObservationIgnored let edition: Edition
+    /// None in pictures of the app.
+    @ObservationIgnored private let engine: (any Engine)?
     /// While the user is answering macOS, what it reports is half done.
     @ObservationIgnored private var isBusy = false
-    @ObservationIgnored private var restarts = 0
-    @ObservationIgnored private var nextRestart = ContinuousClock.now
-    @ObservationIgnored private let saves: Bool
     @ObservationIgnored private var identifiers: [String: [String]] = [:]
+    @ObservationIgnored private var tellingEngine: Task<Void, Never>?
     @ObservationIgnored private var listeningSince = ContinuousClock.now
     @ObservationIgnored private var extensionsOn: [String: Bool] = [:] {
         didSet {
-            if saves, extensionsOn != oldValue {
+            if engine != nil, extensionsOn != oldValue {
                 UserDefaults.standard.set(extensionsOn, forKey: "extensionsOn")
             }
         }
@@ -62,19 +65,21 @@ import UniformTypeIdentifiers
 
     var covered: [String] { browsers.filter { !switchedOff.contains($0) } }
 
-    init() {
-        saves = true
+    init(_ engine: any Engine) {
+        (self.engine, edition) = (engine, engine.edition)
         history = Self.saved("history")
         banners = Self.saved("banners")
         extensionsOn = UserDefaults.standard.dictionary(forKey: "extensionsOn") as? [String: Bool] ?? [:]
+        engine.hasStarted = { [weak self] in self?.countFromZero() }
     }
 
     /// For pictures of the app: made-up contents, and nothing runs.
     init(
-        showing state: State, lists: [FilterList], history: History, banners: History = History(),
-        isFresh: Bool = false
+        _ edition: Edition, showing state: State, lists: [FilterList], history: History,
+        banners: History = History(), isFresh: Bool = false, choices: ListChoices = ListChoices()
     ) {
-        saves = false
+        self.choices = choices
+        (engine, self.edition) = (nil, edition)
         (self.state, self.lists, self.history, self.banners) = (state, lists, history, banners)
         self.isFresh = isFresh
         browsers = ["Safari", "Google Chrome"]
@@ -85,6 +90,9 @@ import UniformTypeIdentifiers
             Tidier(browser: "Google Chrome", state: .off),
             Tidier(browser: "Firefox", state: .unsupported),
         ]
+        guard !edition.choosesBrowsers else { return }
+        (browsers, switchedOff, unsupported) = (["Safari"], [], [])
+        tidiers.removeAll { $0.browser != "Safari" }
     }
 
     /// Starts blocking, if the user has agreed to it before, and keeps an eye on it.
@@ -93,15 +101,11 @@ import UniformTypeIdentifiers
         isBusy = true
         findBrowsers()
         switchedOff = SwitchedOff.read()
+        choices = ListChoices.read()
+        _ = copyFiles()
         opensAtLogin = SMAppService.mainApp.status == .enabled
         Task {
-            // Opening this app has macOS end the extension, then take five seconds to notice, with
-            // every new secure connection on the Mac waiting. Stopped, they go direct meanwhile.
-            let manager = try? await Filter.saved()
-            if let connection = manager?.connection, connection.status == .connected {
-                connection.stopVPNTunnel()
-            }
-            if manager != nil, Trust.given { await turnOn() } else { state = .new }
+            if await engine?.open() == true { await turnOn() }
             isBusy = false
             while true {
                 await look()
@@ -129,9 +133,9 @@ import UniformTypeIdentifiers
         isBusy = true
         defer { isBusy = false }
         do {
-            try await Filter.switchOff()
+            try await engine?.turnOff()
             state = .paused
-        } catch { state = .failed(Filter.explain(error)) }
+        } catch { state = .failed(engine?.explain(error) ?? "") }
         isUpdatingLists = false
     }
 
@@ -153,14 +157,14 @@ import UniformTypeIdentifiers
         let supported = Set(known.flatMap(\.identifiers))
         let others = installed.filter { !supported.contains(Bundle(url: $0)?.bundleIdentifier ?? "") }
             .map { $0.deletingPathExtension().lastPathComponent }
-        (browsers, unsupported) = (names, Set(others).sorted())
+        (browsers, unsupported) = (names, edition.choosesBrowsers ? Set(others).sorted() : [])
         identifiers = Dictionary(uniqueKeysWithValues: known.map { ($0.name, $0.identifiers) })
         showTidiers()
     }
 
     /// Checks again and again while a window shows it, as the user switches it in Safari.
     func watchExtensions() async {
-        guard saves else { return }
+        guard engine != nil else { return }
         findBrowsers()
         while !Task.isCancelled {
             extensionsOn["Safari"] = await Tidying.isOn() ?? false
@@ -190,10 +194,133 @@ import UniformTypeIdentifiers
     }
 
     func updateLists() {
-        guard let connection, !isUpdatingLists else { return }
+        guard let engine, !isUpdatingLists else { return }
         failedLists = []
         isUpdatingLists = true
-        Task { _ = await Filter.ask(.updateLists, connection) }
+        let hasNews = copyFiles()
+        Task {
+            if hasNews { await engine.readLists() }
+            await engine.updateLists()
+        }
+    }
+
+    // MARK: Choosing filter lists
+
+    /// Those the user can switch on and off, whether or not the blocker is running.
+    var shownLists: [FilterList] {
+        let known = Dictionary(lists.map { ($0.name, $0) }) { first, _ in first }
+        return (FilterList.included + choices.own.map(\.id)).map {
+            known[$0] ?? FilterList(name: $0, updated: nil)
+        }
+    }
+
+    func use(_ list: String, _ wanted: Bool) {
+        listProblem = nil
+        failedLists.remove(list)
+        var choices = choices
+        if wanted { choices.off.remove(list) } else { choices.off.insert(list) }
+        choose(choices)
+    }
+
+    func addList(typed: String) {
+        guard let list = OwnList(typed: typed) else {
+            listProblem = "That isn’t a web address."
+            return
+        }
+        guard !choices.own.contains(where: { $0.address == list.address }) else {
+            listProblem = "You already have that list."
+            return
+        }
+        add(list)
+    }
+
+    func addList(chosen: Result<URL, any Error>) {
+        do {
+            let url = try chosen.get()
+            let isOpen = url.startAccessingSecurityScopedResource()
+            defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
+            let options: URL.BookmarkCreationOptions = [
+                .withSecurityScope, .securityScopeAllowOnlyReadAccess,
+            ]
+            let list = OwnList(
+                title: url.deletingPathExtension().lastPathComponent,
+                file: try url.bookmarkData(options: options))
+            guard try copy(url, for: list) != nil else {
+                listProblem = "\(url.lastPathComponent) isn’t a filter list."
+                return
+            }
+            add(list)
+        } catch { listProblem = error.localizedDescription }
+    }
+
+    func removeList(_ list: OwnList) {
+        listProblem = nil
+        failedLists.remove(list.id)
+        var choices = choices
+        choices.own.removeAll { $0.id == list.id }
+        choices.off.remove(list.id)
+        choose(choices)
+    }
+
+    private func add(_ list: OwnList) {
+        listProblem = nil
+        var choices = choices
+        choices.own.append(list)
+        choose(choices)
+    }
+
+    private func choose(_ wanted: ListChoices) {
+        do {
+            try wanted.write()
+            choices = wanted
+        } catch {
+            listProblem = error.localizedDescription
+            return
+        }
+        // Reading the rules takes a while, so not once for each of several switches.
+        tellingEngine?.cancel()
+        tellingEngine = Task {
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            await engine?.readLists()
+        }
+    }
+
+    /// Whether the copy is new. Nil if it is not a list.
+    private func copy(_ url: URL, for list: OwnList) throws -> Bool? {
+        let data = try Data(contentsOf: url)
+        guard ListChoices.isList(data) else { return nil }
+        guard let copy = ListChoices.copy(of: list) else { throw CocoaError(.fileNoSuchFile) }
+        let isNew = (try? Data(contentsOf: copy)) != data
+        try FileManager.default.createDirectory(
+            at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: copy, options: .atomic)
+        return isNew
+    }
+
+    /// Reads the lists that came from files again, in case the user has changed them. Whether any
+    /// has. One that cannot be read stays as it was.
+    private func copyFiles() -> Bool {
+        var hasNews = false
+        for list in choices.own where !choices.off.contains(list.id) {
+            guard let file = list.file else { continue }
+            var isStale = false
+            guard
+                let url = try? URL(
+                    resolvingBookmarkData: file, options: [.withSecurityScope, .withoutUI],
+                    bookmarkDataIsStale: &isStale)
+            else {
+                failedLists.insert(list.id)
+                continue
+            }
+            let isOpen = url.startAccessingSecurityScopedResource()
+            defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
+            if let isNew = try? copy(url, for: list) {
+                hasNews = hasNews || isNew
+            } else {
+                failedLists.insert(list.id)
+            }
+        }
+        return hasNews
     }
 
     func cover(_ browser: String, _ wanted: Bool) {
@@ -213,11 +340,11 @@ import UniformTypeIdentifiers
         isBusy = true
         defer { isBusy = false }
         do {
-            try await Filter.remove()
+            try await engine?.remove()
             if opensAtLogin { setLogin(false) }
             UserDefaults.standard.removeObject(forKey: Self.loginChoice)
             state = .new
-        } catch { problem = Filter.explain(error) }
+        } catch { problem = engine?.explain(error) }
     }
 
     // MARK: Opening at login
@@ -237,7 +364,7 @@ import UniformTypeIdentifiers
         } catch { problem = error.localizedDescription }
         let status = SMAppService.mainApp.status
         if status == .requiresApproval {
-            problem = "Allow ad150 in System Settings › General › Login Items."
+            problem = "Allow \(edition.name) in System Settings › General › Login Items."
         }
         opensAtLogin = status == .enabled
     }
@@ -245,69 +372,33 @@ import UniformTypeIdentifiers
     // MARK: Keeping it running
 
     private func turnOn() async {
+        guard let engine else { return }
         problem = nil
+        state = .starting
         do {
-            let isFirst = try await Filter.saved() == nil || !Trust.given
-            state = isFirst ? .asking("Choose Allow, so that ad150 can filter your browsers.") : .starting
-            try await Filter.switchOn()
-            countFromZero()
-            if !Trust.given {
-                state = .asking("Approve this Mac’s certificate with your password.")
-                try await Filter.trust()
-            }
-            // Without the app open, nothing starts the extension after a restart.
+            let isFirst = try await engine.turnOn { state = .asking($0) }
+            // Without the app open, nothing starts the blocker after a restart.
             if UserDefaults.standard.object(forKey: Self.loginChoice) == nil { openAtLogin(true) }
-            restarts = 0
             if isFirst { isFresh = true }
             state = .starting
-        } catch {
-            // Otherwise it would go on by itself, half agreed to.
-            try? await Filter.switchOff()
-            state = .failed(Filter.explain(error))
-        }
+        } catch { state = .failed(engine.explain(error)) }
     }
 
     private func look() async {
-        guard !isBusy, let manager = try? await Filter.saved(), !isBusy else {
+        guard let health = await engine?.look(isBusy: { isBusy }), !isBusy else { return }
+        // What went wrong stays on show until it works again.
+        let hasFailed = if case .failed = state { true } else { false }
+        switch health {
+        case .new: if !hasFailed { state = .new }
+        case .paused: if !hasFailed { state = .paused }
+        case .starting: state = .starting
+        case .failed(let why): state = .failed(why)
+        case .running(let reports):
+            for report in reports { take(report) }
+            state = .blocking
             return
         }
-        connection = manager.connection
-        guard manager.isEnabled, Trust.given else {
-            if case .failed = state { return }
-            state = Trust.given ? .paused : .new
-            return
-        }
-        restart(manager.connection)
-        let answer = await Filter.ask(.report, manager.connection)
-        guard !isBusy else { return }
-        guard let answer else {
-            isUpdatingLists = false
-            state =
-                restarts > 4
-                ? .failed("The blocker keeps stopping. Your browsers still work, but ads aren’t blocked.")
-                : .starting
-            return
-        }
-        let reports = String(decoding: answer, as: UTF8.self).split(separator: "\n")
-            .compactMap { Report(line: String($0)) }
-        guard !reports.isEmpty else {
-            state = .failed("The blocker couldn’t start. Your browsers still work, but ads aren’t blocked.")
-            return
-        }
-        for report in reports { take(report) }
-        state = .blocking
-    }
-
-    /// Starts the extension again if it has stopped. Waits longer each time, up to a minute, in
-    /// case it cannot stay up.
-    private func restart(_ connection: NEVPNConnection) {
-        let now = ContinuousClock.now
-        if connection.status == .connected, now > nextRestart + .seconds(60) { restarts = 0 }
-        guard connection.status == .disconnected, now >= nextRestart else { return }
-        nextRestart = now + .seconds(min(1 << restarts, 60))
-        restarts = min(restarts + 1, 6)
-        countFromZero()
-        try? connection.startVPNTunnel()
+        isUpdatingLists = false
     }
 
     private static func saved(_ name: String) -> History {
@@ -324,7 +415,7 @@ import UniformTypeIdentifiers
     private func record(_ total: Int, in kept: ReferenceWritableKeyPath<Blocker, History>, _ name: String) {
         let before = self[keyPath: kept]
         self[keyPath: kept].record(total: total)
-        if saves, self[keyPath: kept] != before {
+        if engine != nil, self[keyPath: kept] != before {
             UserDefaults.standard.set(try? JSONEncoder().encode(self[keyPath: kept]), forKey: name)
         }
     }
@@ -342,6 +433,8 @@ import UniformTypeIdentifiers
             record(handled, in: \.banners, "banners")
         case .listFailed(let name): failedLists.insert(name)
         case .listsChecked: isUpdatingLists = false
+        case .rulesLeftOut(let count): leftOut = count
+        case .rulesLoaded: break  // For the engine.
         }
     }
 }

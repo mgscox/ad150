@@ -39,7 +39,7 @@ struct MainView: View {
         VStack(spacing: 16) {
             Emblem(state: blocker.state)
             VStack(spacing: 4) {
-                Text(blocker.state.title).font(.title.weight(.semibold))
+                Text(blocker.title).font(.title.weight(.semibold))
                 Text(blocker.detail)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -83,11 +83,7 @@ struct MainView: View {
     private var promises: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                promise("Blocks ads without a browser extension", "shield")
-                promise("Reads secure pages, only on this Mac", "lock.desktopcomputer")
-                promise("Skips known banking and health sites", "building.columns")
-                promise("Optional extension for cookie banners", "puzzlepiece.extension")
-                promise("macOS will ask for approval", "hand.raised")
+                ForEach(blocker.edition.promises, id: \.text) { promise($0.text, $0.symbol) }
             }
         }
     }
@@ -100,12 +96,13 @@ struct MainView: View {
     }
 
     private var numbers: some View {
+        let banners = blocker.banners.days(7)
         let days = blocker.history.days(7)
         return Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 16) {
                     total("Blocked today", days)
-                    if blocker.countsBanners { total("Cookie banners today", blocker.banners.days(7)) }
+                    if blocker.countsBanners { total("Cookie banners today", banners) }
                 }
                 WeekChart(days: days).frame(height: 96)
             }
@@ -181,13 +178,15 @@ struct MainView: View {
 
     private var listSummary: String {
         if blocker.lists.isEmpty { return blocker.isOn ? "Loading…" : "Not loaded" }
-        let arrived = blocker.lists.compactMap(\.updated)
+        let wanted = blocker.shownLists.filter { !blocker.choices.off.contains($0.name) }
+        if wanted.isEmpty { return "All switched off" }
+        let arrived = wanted.compactMap(\.updated)
         guard let newest = arrived.max() else { return "Fetching for the first time" }
         if !blocker.failedLists.isEmpty {
             return "\(blocker.failedLists.count) couldn’t be updated. The old copies stay in use."
         }
-        if arrived.count < blocker.lists.count { return "\(arrived.count) of \(blocker.lists.count) ready" }
-        return "\(arrived.count) lists, updated \(newest.ago)"
+        if arrived.count < wanted.count { return "\(arrived.count) of \(wanted.count) ready" }
+        return "\(arrived.count) \(arrived.count == 1 ? "list" : "lists"), updated \(newest.ago)"
     }
 }
 
@@ -196,7 +195,8 @@ extension Blocker {
 
     /// Once there is something to count, or something counting.
     var countsBanners: Bool {
-        tidiers.contains { $0.state == .on } || banners.days(7).contains { $0.count > 0 }
+        tidiers.contains { $0.state == .on }
+            || banners.days(7).contains { $0.count > 0 }
     }
 }
 

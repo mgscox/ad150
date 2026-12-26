@@ -22,7 +22,20 @@ All 17 addresses answered on 24 December 2026, asked for headers only. The first
 real update ran in the Safari trial that day: it fetched uBlock's quick fixes, the only list
 that was due, and put them to work. The tests use a server on this machine.
 
-Not done: lists the user adds, and the user's own rules (the rest of A6 in the PRD).
+## Choosing lists: done
+
+Both Mac apps have a switch for each list, and take lists of the user's own from a URL or a file
+(Settings, Filter Lists). The app writes the choice to `lists.json`, and the blocker reads it
+again when told to.
+
+- **From a URL:** HTTPS only, following up to five redirects, and kept up to date like the rest.
+- **From a file:** the app copies it in, and reads it again when it starts and at each Update. If the
+  file has gone, the old copy stays in use.
+- **Filters or hosts:** ad150 tells from the contents which it is.
+- **The user's own lists are not trusted** as uBlock's are, so they cannot use its trusted scripts.
+- **A list switched off** is neither used nor fetched, but its copy stays. A removed one is deleted.
+
+Not done: writing rules in the app itself (the rest of A6 in the PRD). A file does the same.
 
 ## The Mac app: done
 
@@ -59,6 +72,7 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 **Giving it to other people needs one more step.** Apple allows this kind of extension inside an
 app only in the App Store or on registered Macs. For a download it has to become a *system
 extension*, signed with a Developer ID, which the user approves in System Settings.
+[ad150 Lite](lite.md) is the version for the App Store.
 
 ## Which browsers
 

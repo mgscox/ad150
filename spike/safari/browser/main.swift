@@ -63,10 +63,15 @@ final class Browser: NSObject, WKNavigationDelegate, WKWebExtensionControllerDel
       DispatchQueue.main.async { replyHandler(answer ?? NSNull(), nil) }
     }
   }
-  // The popup has loaded. Nothing shows it, but its page runs.
+  // Nothing shows the popup, but its page runs. On a busy Mac this can come before the page does.
   func webExtensionController(_ controller: WKWebExtensionController, presentActionPopup action: WKWebExtension.Action, for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
     // Closed again afterwards: one that is open is not presented a second time.
-    run(forPopup, in: action.popupWebView!) { action.closePopup() }
+    let popup = action.popupWebView!
+    Task { @MainActor in
+      let isThere = { (try? await popup.evaluateJavaScript("typeof browser === 'object' && document.readyState === 'complete'")) as? Bool ?? false }
+      while await !isThere() { try? await Task.sleep(for: .milliseconds(20)) }
+      run(forPopup, in: popup) { action.closePopup() }
+    }
     completionHandler(nil)
   }
   func webExtensionController(_ controller: WKWebExtensionController, openWindowsFor context: WKWebExtensionContext) -> [any WKWebExtensionWindow] { [self] }

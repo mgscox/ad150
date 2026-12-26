@@ -41,10 +41,10 @@ FindProxyForURL = (url, host) => (url.startsWith("http:") ? "DIRECT" : route(url
 `);
 
 /** Builds the extension and the browser, once for any number of worlds. */
-export function prepare() {
+export function prepare(options) {
   const dir = mkdtempSync(join(tmpdir(), "ad150-safari-"));
   process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
-  const { appex } = build(dir);
+  const { appex } = build(dir, options);
   const browser = join(dir, "browser");
   execFileSync("swiftc", ["-O", join(here, "browser/main.swift"), join(here, "../../mac/Extensions/Safari/Link.swift"), "-o", browser], { stdio: "inherit" });
   return { appex, browser };
@@ -70,8 +70,8 @@ export async function startProxy(dir, args) {
 }
 
 /** Pass `link`, the proxy's folder, to load the extension. */
-export async function startBrowser({ browser, appex }, dir, link) {
-  execFileSync("openssl", ["x509", "-in", join(dir, "root.pem"), "-outform", "der", "-out", join(dir, "root.der")]);
+export async function startBrowser({ browser, appex }, dir, link, { root = "root.pem" } = {}) {
+  execFileSync("openssl", ["x509", "-in", join(dir, root), "-outform", "der", "-out", join(dir, "root.der")]);
   const replies = [];
   const app = start(browser, [join(dir, "root.der"), ...(link ? [appex, link] : [])], (message) => {
     if (message.event.endsWith("error")) return console.error(message);

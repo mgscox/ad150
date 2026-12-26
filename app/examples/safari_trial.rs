@@ -9,7 +9,7 @@ use ad150::{
     events::Events,
     filter::{Filters, List, ListKind, Session},
     link::{self, PROTOCOL},
-    lists::{self, Https, Store, Updater},
+    lists::{self, Https, InUse, Store, Updater},
     pins::Pins,
     platform::{self, Listener, Stream, is_signed_as},
     process,
@@ -209,7 +209,12 @@ async fn main() -> Result<()> {
         let fetch =
             Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
         tokio::spawn(
-            Updater { store, fetch, filters, events: Events { requests, kept: None } }.run(Arc::default()),
+            Updater {
+                lists: Arc::new(InUse::new(store, filters, true, |_, _| true)),
+                fetch,
+                events: Events { requests, kept: None },
+            }
+            .run(Arc::default()),
         );
     }
     proxy.serve(proxy_listener).await;

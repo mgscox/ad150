@@ -1,0 +1,248 @@
+[
+ {
+  "name": "set-constant",
+  "aliases": [
+   "set-constant.js",
+   "set",
+   "set.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "abort-on-property-read",
+  "aliases": [
+   "abort-on-property-read.js",
+   "aopr",
+   "aopr.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "abort-on-property-write",
+  "aliases": [
+   "abort-on-property-write.js",
+   "aopw",
+   "aopw.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "abort-current-script",
+  "aliases": [
+   "abort-current-script.js",
+   "acs",
+   "acs.js",
+   "acis",
+   "acis.js",
+   "abort-current-inline-script",
+   "abort-current-inline-script.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "abort-on-stack-trace",
+  "aliases": [
+   "abort-on-stack-trace.js",
+   "aost",
+   "aost.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-window-open",
+  "aliases": [
+   "prevent-window-open.js",
+   "nowoif",
+   "nowoif.js",
+   "no-window-open-if",
+   "no-window-open-if.js",
+   "window.open-defuser",
+   "window.open-defuser.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "remove-node-text",
+  "aliases": [
+   "remove-node-text.js",
+   "rmnt",
+   "rmnt.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "trusted-replace-node-text",
+  "aliases": [
+   "trusted-replace-node-text.js",
+   "trusted-rpnt",
+   "trusted-rpnt.js",
+   "replace-node-text",
+   "replace-node-text.js",
+   "rpnt",
+   "rpnt.js"
+  ],
+  "trusted": true
+ },
+ {
+  "name": "prevent-setTimeout",
+  "aliases": [
+   "prevent-setTimeout.js",
+   "nostif",
+   "nostif.js",
+   "no-setTimeout-if",
+   "no-setTimeout-if.js",
+   "setTimeout-defuser",
+   "setTimeout-defuser.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-setInterval",
+  "aliases": [
+   "prevent-setInterval.js",
+   "nosiif",
+   "nosiif.js",
+   "no-setInterval-if",
+   "no-setInterval-if.js",
+   "setInterval-defuser",
+   "setInterval-defuser.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "adjust-setTimeout",
+  "aliases": [
+   "adjust-setTimeout.js",
+   "nano-stb",
+   "nano-stb.js",
+   "nano-setTimeout-booster",
+   "nano-setTimeout-booster.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "adjust-setInterval",
+  "aliases": [
+   "adjust-setInterval.js",
+   "nano-sib",
+   "nano-sib.js",
+   "nano-setInterval-booster",
+   "nano-setInterval-booster.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-addEventListener",
+  "aliases": [
+   "prevent-addEventListener.js",
+   "aeld",
+   "aeld.js",
+   "addEventListener-defuser",
+   "addEventListener-defuser.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-fetch",
+  "aliases": [
+   "prevent-fetch.js",
+   "no-fetch-if",
+   "no-fetch-if.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-xhr",
+  "aliases": [
+   "prevent-xhr.js",
+   "no-xhr-if",
+   "no-xhr-if.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "prevent-eval-if",
+  "aliases": [
+   "prevent-eval-if.js",
+   "noeval-if",
+   "noeval-if.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "json-prune",
+  "aliases": [
+   "json-prune.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "json-prune-fetch-response",
+  "aliases": [
+   "json-prune-fetch-response.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "remove-attr",
+  "aliases": [
+   "remove-attr.js",
+   "ra",
+   "ra.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "remove-class",
+  "aliases": [
+   "remove-class.js",
+   "rc",
+   "rc.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "href-sanitizer",
+  "aliases": [
+   "href-sanitizer.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "remove-cookie",
+  "aliases": [
+   "remove-cookie.js",
+   "cookie-remover",
+   "cookie-remover.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "set-cookie",
+  "aliases": [
+   "set-cookie.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "set-local-storage-item",
+  "aliases": [
+   "set-local-storage-item.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "set-session-storage-item",
+  "aliases": [
+   "set-session-storage-item.js"
+  ],
+  "trusted": false
+ },
+ {
+  "name": "nowebrtc",
+  "aliases": [
+   "nowebrtc.js"
+  ],
+  "trusted": false
+ }
+]
