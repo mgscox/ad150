@@ -1,5 +1,5 @@
 // Builds the network extension trial. Installs nothing.
-//   node spike/safari-network/build.mjs
+//   node spike/safari-network/build.mjs [BROWSER...]   only these, such as Safari
 // macOS starts a network extension only if a provisioning profile allows it. Put them in
 // profiles/ as app and Network.provisionprofile. Without them the app is built, but
 // cannot be switched on.
@@ -32,7 +32,7 @@ function team() {
   return /OU ?= ?(\w{10})/.exec(execFileSync("openssl", ["x509", "-noout", "-subject"], { input: certificate, encoding: "utf8" }))[1];
 }
 
-export function build(out = join(here, "build")) {
+export function build(out = join(here, "build"), only = []) {
   const [shared, app] = [group(), join(out, "ad150 network trial.app")];
   rmSync(app, { recursive: true, force: true });
   const about = { CFBundleShortVersionString: "0.1.0", CFBundleVersion: "1", CFBundleInfoDictionaryVersion: "6.0", CFBundleDevelopmentRegion: "en", CFBundleSupportedPlatforms: ["MacOSX"], LSMinimumSystemVersion: "26.0", Ad150Group: shared };
@@ -44,17 +44,19 @@ export function build(out = join(here, "build")) {
   const inside = (name) => join(app, `Contents/PlugIns/${name}.appex`);
   const asExtension = ["-parse-as-library", "-application-extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"];
 
-  swift(join(here, "app/Setup.swift"), join(here, "app/main.swift"), ...provider("Shared.swift", "Trust.swift"), "-o", bundle(app, "trial", { CFBundleIdentifier: id, CFBundleName: "ad150 network trial", CFBundlePackageType: "APPL", NSPrincipalClass: "NSApplication" }));
+  swift(join(here, "app/Settings.swift"), join(here, "app/Setup.swift"), join(here, "app/main.swift"), ...provider("Browser.swift", "Shared.swift", "Trust.swift"), "-o", bundle(app, "trial", { CFBundleIdentifier: id, CFBundleName: "ad150 network trial", CFBundlePackageType: "APPL", NSPrincipalClass: "NSApplication" }));
 
   const network = bundle(inside("Network"), "network", {
     CFBundleIdentifier: `${id}.Network`, CFBundleName: "ad150 Network", CFBundlePackageType: "XPC!",
     NSExtension: { NSExtensionPointIdentifier: "com.apple.networkextension.app-proxy", NSExtensionPrincipalClass: "ad150_network.Provider" },
   });
-  swift(...asExtension, "-module-name", "ad150_network", ...provider("Browsers.swift", "Provider.swift", "Relay.swift", "RootKey.swift", "Shared.swift", "Trust.swift"), "-lbsm", "-o", network, ...blocker());
+  swift(...asExtension, "-module-name", "ad150_network", ...provider("Browser.swift", "Browsers.swift", "Provider.swift", "Relay.swift", "RootKey.swift", "Shared.swift", "Trust.swift"), "-lbsm", "-o", network, ...blocker());
   writeFileSync(join(inside("Network"), "Contents/Resources/never-decrypt.json"), JSON.stringify(NEVER_DECRYPT));
   // The product's list, and Safari, which needs no messaging host here.
   const { macos } = JSON.parse(readFileSync(join(root, "app/data/browsers.json"), "utf8"));
-  writeFileSync(join(inside("Network"), "Contents/Resources/browsers.json"), JSON.stringify([{ name: "Safari", team: "Apple", identifiers: ["com.apple.Safari"] }, ...macos]));
+  const browsers = JSON.stringify([{ name: "Safari", team: "Apple", identifiers: ["com.apple.Safari"] }, ...macos]
+    .filter(({ name }) => only.length === 0 || only.includes(name)));
+  for (const part of [app, inside("Network")]) writeFileSync(join(part, "Contents/Resources/browsers.json"), browsers);
 
   const safari = bundle(inside("Extension"), "extension", {
     CFBundleIdentifier: `${id}.Extension`, CFBundleName: "ad150 Extension", CFBundleDisplayName: "ad150 network trial", CFBundlePackageType: "XPC!",
@@ -82,6 +84,6 @@ export function build(out = join(here, "build")) {
 }
 
 if (import.meta.main) {
-  const { app, signed } = build();
+  const { app, signed } = build(undefined, process.argv.slice(2));
   console.log(app, signed ? "" : "(no profiles, so it cannot be switched on)");
 }

@@ -157,25 +157,40 @@ undocumented call. There is no Mac-wide proxy setting.
   - refused HTTP/3, that browser used HTTP/2. One it does not serve kept HTTP/3
   - the same browser signed by someone else, and `curl`, were never decrypted
   - Safari itself, with the certificate not trusted, was left alone
-- **Not tested:** Safari, Chrome and Edge once the certificate is trusted, the setup window's
-  two questions answered by a person, starting at login, and other Macs.
+- **Tried in Safari itself**, turned on by a person: its new connections were taken and pages
+  loaded. Connections already open stayed as they were, until Safari is opened again.
+- **Not tested:** Chrome and Edge once the certificate is trusted, macOS asking to allow the
+  filter for the first time, starting at login, and other Macs.
+- **Turning on took about 15 seconds** in that try: the first two starts failed. The cause is
+  not known.
 
 ### What a user does
 
 Open the app, click Turn On, choose Allow, and give a password for the certificate. macOS
 asks the last two itself, and neither can be skipped. A sandboxed app may ask for the trust.
 
+The app then stays in the menu bar. Quitting it turns ad150 off, so that it never blocks
+unseen. Its settings choose the browsers, show the filter lists, open it at login, and take
+back both approvals. Turning ad150 on also has it open at login, unless the user has switched that
+off: without it, nothing is blocked after a restart until the user opens the app. Then only
+the icon shows. It has not been tried across a restart.
+
 ### Starting again by itself
 
-macOS is set to keep the extension running. When it was killed, and when the app was opened
-(which has macOS end it), it was back in about a second. **Until then macOS refuses new
-secure connections, for every app.** Without this setting they would go direct, but ad150
-would stay off.
+Each time the app is opened, macOS registers it afresh and ends its extension, before any of
+the app's own code runs. It then takes five seconds to notice, and **until it does, every new
+secure connection on the Mac waits**. Two things keep that from being felt:
 
-So it must never fail to start. In one test it did, and nothing on the Mac could make a
-secure connection until it was turned off. Now, if the blocker cannot start, the extension
-runs without it and lets everything through, and the setting is made only after a first good
-start. An extension that crashes each time it starts would still cut the Mac off.
+- **The app stops the extension as soon as it opens**, so connections go direct at once, and
+  starts it again. Opened three times while on, none of 190 connections failed. Without this,
+  8 of 150 did. Browsers go unfiltered for about five seconds instead.
+- **macOS is not asked to keep the extension running** ("on demand"). That had it refuse every
+  secure connection until the extension was back, and one that could not start cut the Mac
+  off. Now the app starts it again, waiting longer each time, up to a minute.
+
+If the extension crashes by itself, connections still wait up to five seconds, once.
+
+If the blocker cannot start, the extension runs without it and lets everything through.
 
 It needs a paid developer account, this Mac registered to it, and two development profiles,
 for `com.ad150.network-trial` and the same with `.Network` added. They go in
