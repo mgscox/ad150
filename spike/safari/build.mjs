@@ -2,12 +2,12 @@
 // learns of the extension only when the app is opened.
 //   node spike/safari/build.mjs
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 const here = import.meta.dirname;
-const product = resolve(here, "../../extension");
+const safari = resolve(here, "../../mac/Extensions/Safari");
 const id = "com.ad150.safari-trial";
 
 export const plist = (value) => {
@@ -34,14 +34,12 @@ export function build(out = join(here, "build")) {
   }));
 
   const resources = join(appex, "Contents/Resources");
-  cpSync(join(here, "extension"), resources, { recursive: true });
-  const shared = ["scriptlets", "procedural.js", "hide.js", "consent.js", "cookie-banners.js", "sites.js", "never-decrypt.js", "settings.js", "popup.css", "LICENSE"];
-  for (const name of shared) cpSync(join(product, name), join(resources, name), { recursive: true });
+  execFileSync(join(safari, "web.sh"), [resources]);
 
   const swift = (...args) => execFileSync("swiftc", ["-O", "-target", `${process.arch === "arm64" ? "arm64" : "x86_64"}-apple-macos26.0`, ...args], { stdio: "inherit" });
-  swift(join(here, "app/main.swift"), join(here, "app/Link.swift"), "-o", join(app, "Contents/MacOS/trial"));
+  swift(join(here, "app/main.swift"), join(here, "app/Folder.swift"), join(safari, "Link.swift"), "-o", join(app, "Contents/MacOS/trial"));
   swift("-parse-as-library", "-application-extension", "-module-name", "ad150_extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain",
-    join(here, "app/Handler.swift"), join(here, "app/Link.swift"), "-o", join(appex, "Contents/MacOS/extension"));
+    join(here, "app/Handler.swift"), join(here, "app/Folder.swift"), join(safari, "Link.swift"), "-o", join(appex, "Contents/MacOS/extension"));
 
   // Safari only runs extensions that are sandboxed. This one may reach ad150's socket and nothing else.
   const entitlements = join(out, "entitlements.plist");

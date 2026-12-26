@@ -192,7 +192,7 @@ async fn main() -> Result<()> {
         upstream: Upstream::new(roots, Pins::chrome())?,
         callers: Arc::new(Safari { instead }),
         resolver: Resolver { overrides },
-        events: Events { requests },
+        events: Events { requests, kept: None },
     });
     let proxy_listener = TcpListener::bind(("127.0.0.1", port)).await?;
     let pac_listener = TcpListener::bind(("127.0.0.1", pac_port)).await?;
@@ -207,7 +207,9 @@ async fn main() -> Result<()> {
     if let Some(store) = store {
         let fetch =
             Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
-        tokio::spawn(Updater { store, fetch, filters, events: Events { requests } }.run(Arc::default()));
+        tokio::spawn(
+            Updater { store, fetch, filters, events: Events { requests, kept: None } }.run(Arc::default()),
+        );
     }
     proxy.serve(proxy_listener).await;
     Ok(())

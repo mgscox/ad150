@@ -1,16 +1,18 @@
 // The switched-on extension, tried from Safari's engine on real sites.
-//   "…/ad150 network trial.app/Contents/MacOS/trial" verbose, then on, then:
+// It needs mac/build/ad150.app to have been built with profiles, installed, turned on, and
+// then opened again with a file named log-requests in the shared folder. That logs the sites
+// every app on the Mac connects to, so remove it afterwards and open ad150 once more.
 //   node spike/safari-network/live.mjs
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { prepare, startBrowser } from "../safari/harness.mjs";
 import { plist } from "../safari/build.mjs";
-import { group } from "./build.mjs";
 
-// Not through the app: each time it is opened, macOS registers it afresh and stops its extension.
-const shared = join(homedir(), "Library/Group Containers", group(), "trial");
+const about = resolve(import.meta.dirname, "../../mac/build/ad150.app/Contents/Info.plist");
+const group = execFileSync("plutil", ["-extract", "Ad150Group", "raw", about], { encoding: "utf8" }).trim();
+const shared = join(homedir(), "Library/Group Containers", group, "blocker");
 const file = (name) => readFileSync(join(shared, name), "utf8");
 const log = () => file("blocker.log").split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
 const began = Date.now(), say = (...words) => console.log(((Date.now() - began) / 1000).toFixed(1), ...words);
@@ -27,7 +29,7 @@ parts.browser = browserFile;
 mkdirSync(dir);
 writeFileSync(join(dir, "root.pem"), file("root.pem"));
 // Lets the browser use the shared folder, as Safari's extension does.
-writeFileSync(join(dir, "rights.plist"), plist({ "com.apple.security.application-groups": [group()] }));
+writeFileSync(join(dir, "rights.plist"), plist({ "com.apple.security.application-groups": [group] }));
 execFileSync("codesign", ["--force", "--sign", "Apple Development", "--entitlements", join(dir, "rights.plist"), browserFile], { stdio: "ignore" });
 
 const visit = async (browser, address) => {

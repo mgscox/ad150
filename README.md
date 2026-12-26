@@ -1,6 +1,6 @@
 # ad150
 
-Companion-app ad blocker for Chrome and Edge, with [a trial for Safari](docs/safari-trial.md). A local proxy decrypts the browser's traffic, blocks by
+Ad blocker for Safari, Chrome and Edge, as a Mac app. It decrypts the browser's traffic on the Mac, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
 - Milestone 1, routing: [docs/spike-1-routing.md](docs/spike-1-routing.md)
@@ -11,8 +11,8 @@ full address, and passes on the rest. Sites on the never-decrypt list skip it en
 
 | Folder | What it is |
 | --- | --- |
-| `app/` | Rust. `ad150-app` is the proxy; `ad150-host` is the native messaging host Chrome starts |
-| `mac/` | The Mac app: a window and a status bar item around `ad150-app`. Swift |
+| `app/` | Rust. The blocker, as a library for the Mac app's network extension. Also `ad150-app`, the same as a local proxy, and `ad150-host`, the native messaging host Chrome starts for it |
+| `mac/` | The Mac app: a window, a system bar icon, the network extension that blocks, and the Safari extension. Swift |
 | `extension/` | Manifest V3 extension: PAC routing, hiding ads, page scripts, the popup. GPLv3 |
 | `vendor/ublock/` | uBlock Origin 1.78.2's script library, unmodified, GPLv3 |
 | `vendor/consent-o-matic/` | The engine and rules that answer cookie banners, unmodified, MIT |
@@ -21,12 +21,19 @@ full address, and passes on the rest. Sites on the never-decrypt list skip it en
 
 ## The Mac app
 
-Needs Xcode 26 or later. This builds `mac/build/ad150.app` and opens it; it installs nothing:
+Needs Xcode 26 or later, Rust and Node. This builds `mac/build/ad150.app` and opens it; it
+installs nothing:
 
     mac/build.sh --open
 
-Closing the window leaves ad150 in the status bar. Quitting or pausing it stops blocking, and
-Chrome goes straight to the internet.
+**To block, it has to be signed with a paid Apple developer account.** macOS runs a network
+extension only from an app with a provisioning profile that allows it. Register `com.ad150.mac`
+and `com.ad150.mac.Network` with the Network Extensions and App Groups capabilities, or use
+identifiers of your own with `AD150_ID`, and put their profiles in `mac/profiles`: the top of
+`mac/build.sh` says how. Such a build runs only on Macs registered to that account. Without
+profiles the app still builds, but cannot be turned on.
+
+[How it works, and what has been tested](docs/milestone-4-product.md#the-mac-app-done).
 
 ## Run the tests
 

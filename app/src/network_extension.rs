@@ -1,13 +1,14 @@
-//! The blocker inside a macOS network extension. A trial, not part of the product.
+//! The blocker inside a macOS network extension, which the Mac app carries.
 //!
 //! macOS hands the extension each connection along with the process that made it, so
 //! there is no port here for anyone to connect to. The extension asks for one end of a
 //! private pair of sockets instead, and speaks to it as to any proxy.
 
-use ad150::{
+use crate::{
     authority::{Authority, RootKey},
     callers::Callers,
-    events::Events,
+    companion,
+    events::{Events, Kept},
     filter::{Filters, List, ListKind, Session},
     link::PROTOCOL,
     lists::{self, Https, Store, Updater},
@@ -33,6 +34,7 @@ use std::{
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     runtime::Runtime,
+    sync::Notify,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
@@ -49,8 +51,11 @@ impl Callers for Nobody {
 struct Blocker {
     runtime: Runtime,
     proxy: Arc<Proxy>,
+    store: Option<Arc<Store>>,
+    update_lists: Arc<Notify>,
 }
 
+static KEPT: Kept = Kept::new();
 static BLOCKER: OnceLock<Blocker> = OnceLock::new();
 
 /// Answers the Safari extension.
@@ -83,7 +88,7 @@ async fn answer(mut listener: Listener, session: Arc<Session>) {
 
 fn start(dir: PathBuf, key: Option<RootKey>) -> Result<Blocker> {
     let runtime = Runtime::new()?;
-    let events = Events { requests: dir.join("log-requests").exists() };
+    let events = Events { requests: dir.join("log-requests").exists(), kept: Some(&KEPT) };
     // Tests bring their own rules, root and hosts.
     let (rules, root) = (dir.join("rules.txt"), dir.join("site-ca.pem"));
     let store = match rules.exists() {
@@ -114,12 +119,13 @@ fn start(dir: PathBuf, key: Option<RootKey>) -> Result<Blocker> {
     });
     let control = runtime.block_on(platform::listen(&dir))?;
     runtime.spawn(answer(control, Arc::new(filters.clone().session())));
-    if let Some(store) = store {
+    let update_lists = Arc::new(Notify::new());
+    if let Some(store) = store.clone() {
         let fetch =
             Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
-        runtime.spawn(Updater { store, fetch, filters, events }.run(Arc::default()));
+        runtime.spawn(Updater { store, fetch, filters, events }.run(update_lists.clone()));
     }
-    Ok(Blocker { runtime, proxy })
+    Ok(Blocker { runtime, proxy, store, update_lists })
 }
 
 /// Signs `message`, writing at most `room` bytes of DER. Returns how many, or 0.
@@ -168,4 +174,33 @@ pub extern "C" fn ad150_connect() -> c_int {
         Some(theirs.into_raw_fd())
     };
     connect().unwrap_or(-1)
+}
+
+/// Writes how the blocker is doing, a JSON object to a line, and returns the length. Nothing
+/// if it is not running or `room` is too small. The first line is the totals, and the rest is
+/// what happened since the last time. No sites are named.
+///
+/// # Safety
+/// `out` must have `room` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ad150_report(out: *mut u8, room: usize) -> usize {
+    let Some(blocker) = BLOCKER.get() else { return 0 };
+    let mut lines = companion::status(&blocker.proxy.filters, blocker.store.as_deref()).to_string();
+    for event in KEPT.take() {
+        lines.push('\n');
+        lines.push_str(&event.to_string());
+    }
+    if lines.len() > room {
+        return 0;
+    }
+    unsafe { std::ptr::copy_nonoverlapping(lines.as_ptr(), out, lines.len()) };
+    lines.len()
+}
+
+/// Fetches every filter list now, whether it is due or not.
+#[unsafe(no_mangle)]
+pub extern "C" fn ad150_update_lists() {
+    if let Some(blocker) = BLOCKER.get() {
+        blocker.update_lists.notify_one();
+    }
 }

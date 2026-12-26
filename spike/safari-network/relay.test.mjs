@@ -1,13 +1,15 @@
 // The network extension's own code in Safari's engine, with a stand-in for macOS.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { before, describe, test } from "node:test";
 import { prepare, startBrowser } from "../safari/harness.mjs";
 import { createWorld } from "../world.mjs";
-import { blocker, provider, swift } from "./build.mjs";
+
+const here = import.meta.dirname;
+const root = resolve(here, "../..");
 
 // Far more than any buffer on the way holds. The test site cancels requests once it has
 // some 10 MB waiting on one connection, with or without ad150, so those at once are smaller.
@@ -23,8 +25,11 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
   before(() => {
     parts = prepare();
     stand = join(parts.browser, "../stand");
-    const here = import.meta.dirname;
-    swift(...provider("Relay.swift"), join(here, "test/main.swift"), "-o", stand, ...blocker());
+    execFileSync("cargo", ["rustc", "--locked", "--release", "--lib", "--crate-type", "staticlib"], { cwd: join(root, "app"), stdio: ["ignore", "ignore", "inherit"] });
+    const network = join(root, "mac/Extensions/Network");
+    execFileSync("swiftc", ["-O", "-swift-version", "5", join(network, "Relay.swift"), join(here, "test/main.swift"), "-o", stand,
+      "-import-objc-header", join(network, "ad150.h"), join(root, "app/target/release/libad150.a"),
+      "-framework", "Security", "-framework", "CoreFoundation", "-framework", "SystemConfiguration"], { stdio: "inherit" });
   });
 
   const inWorld = (run) => async (t) => {

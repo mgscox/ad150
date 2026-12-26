@@ -3,14 +3,19 @@ import SwiftUI
 
 struct MainView: View {
     var blocker: Blocker
+    var close: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
             hero
             VStack(spacing: 12) {
-                EachDay { numbers }
-                connections
+                if isSettingUp {
+                    promises
+                } else {
+                    EachDay { numbers }
+                    connections
+                }
             }
             .padding([.horizontal, .bottom], 20)
         }
@@ -34,7 +39,7 @@ struct MainView: View {
             Emblem(state: blocker.state)
             VStack(spacing: 4) {
                 Text(blocker.state.title).font(.title.weight(.semibold))
-                Text(blocker.state.detail)
+                Text(blocker.detail)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     // Room for two lines, so that the window keeps its size.
@@ -49,13 +54,46 @@ struct MainView: View {
 
     @ViewBuilder private var action: some View {
         switch blocker.state {
-        case .paused:
-            Button("Resume Blocking") { blocker.start() }
-                .buttonStyle(.glassProminent).tint(.brand).controlSize(.large)
-        case .failed:
-            Button("Try Again") { blocker.start() }.buttonStyle(.glass).controlSize(.large)
-        default:
+        case .new: Button("Turn On") { blocker.start() }.buttonStyle(Primary())
+        case .paused: Button("Resume Blocking") { blocker.start() }.buttonStyle(Primary())
+        case .failed: Button("Try Again") { blocker.start() }.buttonStyle(Primary())
+        case .asking, .starting: ProgressView().controlSize(.small).frame(height: 32)
+        case .blocking where blocker.isFresh:
+            HStack(spacing: 20) {
+                Button("Pause Blocking") { blocker.pause() }.buttonStyle(.borderless)
+                Button("Done") {
+                    blocker.isFresh = false
+                    close()
+                }
+                .buttonStyle(Primary())
+            }
+        case .blocking:
             Button("Pause Blocking") { blocker.pause() }.buttonStyle(.glass).controlSize(.large)
+        }
+    }
+
+    private var isSettingUp: Bool {
+        switch blocker.state {
+        case .new, .asking: true
+        default: false
+        }
+    }
+
+    private var promises: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                promise("No browser extensions", "puzzlepiece.extension")
+                promise("Reads secure pages, only on this Mac", "lock.desktopcomputer")
+                promise("Skips known banking and health sites", "building.columns")
+                promise("macOS will ask for approval", "hand.raised")
+            }
+        }
+    }
+
+    private func promise(_ text: String, _ symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(Color.brand).frame(width: 24).accessibilityHidden(true)
+            Text(text)
         }
     }
 
@@ -85,7 +123,7 @@ struct MainView: View {
     private var connections: some View {
         Card {
             VStack(spacing: 12) {
-                Row(symbol: "globe", title: "Browser", detail: browser) {
+                Row(symbol: "globe", title: "Browsers", detail: browsers) {
                     if blocker.state == .blocking {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.brand)
                             .accessibilityHidden(true)
@@ -107,12 +145,10 @@ struct MainView: View {
         }
     }
 
-    private var browser: String {
-        switch blocker.state {
-        case .blocking: "Connected"
-        case .paused: "Not filtered while paused"
-        default: "Not connected"
-        }
+    private var browsers: String {
+        if blocker.covered.isEmpty { return "None switched on" }
+        let names = blocker.covered.formatted()
+        return blocker.state == .blocking ? names : "\(names), not filtered now"
     }
 
     private var listSummary: String {
@@ -128,7 +164,7 @@ struct MainView: View {
 }
 
 extension Blocker {
-    var canUpdateLists: Bool { (state == .blocking || state == .waiting) && !isUpdatingLists }
+    var canUpdateLists: Bool { state == .blocking && !isUpdatingLists }
 }
 
 extension Date {

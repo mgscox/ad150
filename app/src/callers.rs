@@ -33,10 +33,6 @@ impl PairedBrowsers {
         Self { allowed, paired: Mutex::default() }
     }
 
-    pub fn count(&self) -> usize {
-        self.paired.lock().unwrap().len()
-    }
-
     /// A browser starts the messaging host itself, so the host's parent is the
     /// browser to trust, provided it really is one we allow.
     pub fn pair(self: Arc<Self>, host: Pid) -> Option<Pairing> {

@@ -24,20 +24,30 @@
                 }
                 let states: [(String, Blocker)] = [
                     ("blocking", Blocker(showing: .blocking, lists: lists, history: busy)),
-                    ("waiting", Blocker(showing: .waiting, lists: lists, history: History())),
+                    ("new", Blocker(showing: .new, lists: [], history: History())),
+                    (
+                        "asking",
+                        Blocker(
+                            showing: .asking("Approve this Mac’s certificate with your password."), lists: [],
+                            history: History())
+                    ),
+                    ("fresh", Blocker(showing: .blocking, lists: lists, history: History(), isFresh: true)),
                     ("paused", Blocker(showing: .paused, lists: lists, history: busy)),
                     (
                         "failed",
                         Blocker(
                             showing: .failed(
-                                "Another copy of ad150 is already running. Quit it, then try again."),
+                                "The blocker keeps stopping. Your browsers still work, but ads aren’t blocked."
+                            ),
                             lists: [], history: busy)
                     ),
                 ]
                 for look in [NSAppearance.Name.aqua, .darkAqua] {
                     let suffix = look == .aqua ? "light" : "dark"
                     for (name, blocker) in states {
-                        await draw(MainView(blocker: blocker), "\(folder)/window-\(name)-\(suffix).png", look)
+                        await draw(
+                            MainView(blocker: blocker, close: {}), "\(folder)/window-\(name)-\(suffix).png",
+                            look)
                         let panel = StatusPanel(blocker: blocker, openWindow: {}, openSettings: {})
                         await draw(panel, "\(folder)/panel-\(name)-\(suffix).png", look)
                     }
