@@ -41,9 +41,10 @@ installs nothing. With `--lite` it builds `mac/build/ad150 Lite.app` instead:
     mac/build.sh --open
     mac/build.sh --lite --open
 
-**To block, the full version has to be signed with a paid Apple developer account.** macOS runs a network
-extension only from an app with a provisioning profile that allows it. Register `com.ad150.mac`
-and `com.ad150.mac.Network` with the Network Extensions and App Groups capabilities, or use
+**To block, the full version has to be signed with a paid Apple developer account.** macOS installs its
+system extension only from an app in Applications, with a provisioning profile that allows it. Register
+`com.ad150.mac` and `com.ad150.mac.Network` with the Network Extensions and App Groups capabilities,
+and the first with System Extension too, or use
 identifiers of your own with `AD150_ID`, and put their profiles in `mac/profiles`: the top of
 `mac/build.sh` says how. Such a build runs only on Macs registered to that account. Without
 profiles the app still builds, but cannot be turned on.

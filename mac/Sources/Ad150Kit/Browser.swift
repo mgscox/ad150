@@ -34,13 +34,3 @@ public enum SwitchedOff {
         try JSONEncoder().encode(names).write(to: file, options: .atomic)
     }
 }
-
-/// What the app asks of the network extension.
-public enum Order: String, Sendable {
-    /// Read the user's choice of browsers again, and answer with lines for `Report`. An empty
-    /// answer means that the blocker is not running.
-    case report
-    case updateLists
-    /// Read the user's choice of lists again.
-    case readLists
-}

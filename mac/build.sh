@@ -5,11 +5,14 @@
 #   mac/build.sh --open     opens it afterwards
 #   mac/build.sh --debug    without the extensions: only draws pictures of itself (Pictures.swift)
 #
-# macOS starts a network extension only if a provisioning profile allows it, which takes a
-# paid developer account. Put them in mac/profiles as app and Network.provisionprofile, for
-# com.ad150.mac and com.ad150.mac.Network. Without them the app is built, but cannot block.
+# The full version blocks from a system extension. macOS installs one only if provisioning profiles
+# allow it, which takes a paid developer account, and only from an app in Applications. Put them in
+# mac/profiles as app and Network.provisionprofile, for com.ad150.mac, with the System Extension
+# capability, and com.ad150.mac.Network, both with Network Extensions and App Groups. Without them
+# the app is built, but cannot block.
 # ad150 Lite has no network extension, and needs none to run on this Mac.
 #   AD150_ID, AD150_PROFILES    another identity, and where its profiles are
+#   SIGN_IDENTITY               another certificate, such as "Developer ID Application" for a download
 set -euo pipefail
 here=${0:A:h}
 root=${here:h}
@@ -66,35 +69,42 @@ fi
 group="$team.com.ad150${lite:+.lite}"
 plutil -replace Ad150Group -string "$group" "$app/Contents/Info.plist"
 
-# extension NAME POINT CLASS ARGUMENTS...    compiles one and writes its Info.plist
-extension() {
-  local contents="$app/Contents/PlugIns/$1.appex/Contents" module="ad150_${1:l}"
+# part NAME BUNDLE TYPE ARGUMENTS...    compiles a program inside the app and writes its Info.plist
+part() {
+  local contents="$app/Contents/$2/Contents" module="ad150_${1:l}"
   mkdir -p "$contents/MacOS" "$contents/Resources"
-  swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos26.0" -parse-as-library -application-extension \
-    -module-name "$module" -Xlinker -e -Xlinker _NSExtensionMain -o "$contents/MacOS/$module" "${@:4}"
+  swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos26.0" -parse-as-library \
+    -module-name "$module" -o "$contents/MacOS/$module" "${@:4}"
   local plist="$contents/Info.plist"
   cp "$app/Contents/Info.plist" "$plist"
   for key in CFBundleIconFile CFBundleIconName LSApplicationCategoryType NSPrincipalClass; do plutil -remove $key "$plist"; done
   for key in CFBundleName CFBundleDisplayName; do plutil -replace $key -string "$name" "$plist"; done
   plutil -replace CFBundleIdentifier -string "$id.$1" "$plist"
   plutil -replace CFBundleExecutable -string "$module" "$plist"
-  plutil -replace CFBundlePackageType -string 'XPC!' "$plist"
+  plutil -replace CFBundlePackageType -string "$3" "$plist"
   plutil -replace Ad150Group -string "$group" "$plist"
-  plutil -insert NSExtension -json "{\"NSExtensionPointIdentifier\": \"$2\", \"NSExtensionPrincipalClass\": \"$module.$3\"}" "$plist"
 }
 kit="$here/Sources/Ad150Kit"
+network="Library/SystemExtensions/$id.Network.systemextension"
 if [[ -z $lite ]]; then
-  extension Network com.apple.networkextension.app-proxy Provider "$here"/Extensions/Network/*.swift \
-    "$kit"/{Browser,Shared,Trust}.swift -import-objc-header "$here/Sources/CAd150/include/ad150.h" \
+  part Network "$network" SYSX "$here"/Extensions/Network/*.swift "$here/Extensions/Safari/Link.swift" \
+    "$kit"/{Browser,ListChoices,Shared,Wire}.swift -import-objc-header "$here/Sources/CAd150/include/ad150.h" \
     "$root/app/target/release/libad150.a" -lbsm -framework Security -framework CoreFoundation -framework SystemConfiguration
+  # The service is how the app and the Safari extension reach it (Wire.swift).
+  plutil -insert NetworkExtension -json "{\"NEMachServiceName\": \"$group.blocker\", \"NEProviderClasses\":
+    {\"com.apple.networkextension.app-proxy\": \"ad150_network.Provider\"}}" "$app/Contents/$network/Contents/Info.plist"
 fi
-extension Safari com.apple.Safari.web-extension SafariWebExtensionHandler "$here"/Extensions/Safari/*.swift "$kit/Shared.swift"
+part Safari PlugIns/Safari.appex 'XPC!' "$here"/Extensions/Safari/*.swift \
+  "$here/Extensions/Safari/${${lite:+lite}:-full}/Asking.swift" "$kit"/{ListChoices,Shared,Wire}.swift \
+  -application-extension -Xlinker -e -Xlinker _NSExtensionMain
+plutil -insert NSExtension -json '{"NSExtensionPointIdentifier": "com.apple.Safari.web-extension",
+  "NSExtensionPrincipalClass": "ad150_safari.SafariWebExtensionHandler"}' "$app/Contents/PlugIns/Safari.appex/Contents/Info.plist"
 "$here/Extensions/Safari/web.sh" "$app/Contents/PlugIns/Safari.appex/Contents/Resources" ${lite:+--lite}
 sed -i '' "s/\"version\": \"[^\"]*\"/\"version\": \"$version\"/" "$app/Contents/PlugIns/Safari.appex/Contents/Resources/manifest.json"
 if [[ -n $lite ]]; then
   node "$here/data.mjs" "$app/Contents/Resources"
 else
-  node "$here/data.mjs" "$app/Contents/Resources" "$app/Contents/PlugIns/Network.appex/Contents/Resources"
+  node "$here/data.mjs" "$app/Contents/Resources" "$app/Contents/$network/Contents/Resources"
 fi
 
 # sign PATH IDENTIFIER PROFILE ENTITLEMENTS    the last two as JSON, or nothing for no profile
@@ -106,6 +116,8 @@ sign() {
     plutil -insert 'com\.apple\.application-identifier' -string "$team.$2" "$rights"
     plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" "$rights"
   fi
+  # What Apple asks for before it notarises a download.
+  [[ $identity == "Developer ID"* ]] && entitlements+=(--options runtime --timestamp)
   codesign --force --sign "$identity" $entitlements "$1"
 }
 # For filter lists that the user picks, which the app reads again later.
@@ -116,16 +128,18 @@ if [[ -n $lite ]]; then
   # The network is for fetching the lists.
   sign "$app" "$id" "" "{$box, $files, \"com.apple.security.network.client\": true}"
 elif [[ $identity == - ]]; then
-  for part in PlugIns/Safari.appex PlugIns/Network.appex; do sign "$app/Contents/$part" "" "" '{"com.apple.security.app-sandbox": true}'; done
+  for bundle in PlugIns/Safari.appex $network; do sign "$app/Contents/$bundle" "" "" '{"com.apple.security.app-sandbox": true}'; done
   sign "$app" "" "" '{"com.apple.security.app-sandbox": true}'
   echo "Built without profiles, so it cannot block (see the top of mac/build.sh)." >&2
 else
   box="\"com.apple.security.app-sandbox\": true, \"com.apple.security.application-groups\": [\"$group\"]"
-  filter='"com.apple.developer.networking.networkextension": ["app-proxy-provider"]'
+  # A Developer ID profile has its own word for the same right.
+  kind=app-proxy-provider
+  [[ $identity == "Developer ID"* ]] && kind+=-systemextension
+  filter="\"com.apple.developer.networking.networkextension\": [\"$kind\"]"
   sign "$app/Contents/PlugIns/Safari.appex" "$id.Safari" "" "{$box}"
-  sign "$app/Contents/PlugIns/Network.appex" "$id.Network" Network \
-    "{$box, $filter, \"com.apple.security.network.client\": true, \"keychain-access-groups\": [\"$team.$id.Network\"]}"
-  sign "$app" "$id" app "{$box, $files, $filter}"
+  sign "$app/Contents/$network" "$id.Network" Network "{$box, $filter, \"com.apple.security.network.client\": true}"
+  sign "$app" "$id" app "{$box, $files, $filter, \"com.apple.developer.system-extension.install\": true}"
 fi
 echo "$app"
 [[ " $* " == *" --open "* ]] && open "$app" || true

@@ -39,14 +39,19 @@ Not done: writing rules in the app itself (the rest of A6 in the PRD). A file do
 
 ## The Mac app: done
 
-`mac/` is a native app that carries the blocker in a network extension. macOS offers the
+`mac/` is a native app that carries the blocker in a network extension, which macOS installs from
+it as a *system extension*. macOS offers the
 extension every new secure connection. It takes those of the browsers it knows and lets the
 rest go direct. No browser extension, open port or Mac-wide proxy setting is needed. How that was
 arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 
-- **Turning it on** takes one button. macOS then asks two things itself: to allow the filter,
-  and for a password to trust this Mac's certificate. The certificate's key is made in the
-  Secure Enclave and cannot be copied.
+- **Turning it on** takes one button. macOS then asks three things itself: to allow ad150 in System
+  Settings, to allow the filter, and for a password to trust this Mac's certificate. The app has to
+  be in Applications. The certificate's key is made in the Secure Enclave and cannot be copied.
+- **The extension runs as root, for every user**, and sees nothing of theirs. The app tells it the
+  user's choices, and whether they trust the certificate, over a line that only ad150's own programs
+  may use (`mac/Sources/Ad150Kit/Wire.swift`). It takes only the browsers of users whose app is
+  running and who trust it. The Safari extension asks it over the same line.
 - **The window** shows the state, how many requests were blocked and cookie banners handled
   today and in the last seven days, the browsers, and the age of the filter lists. It lives in the system bar, and in the
   Dock only while it has a window open.
@@ -69,9 +74,12 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
   while ad150 is off. After two minutes' silence from an open Chrome, the window shows it as off.
 - `AD150_PICTURES=folder` makes a debug build draw every view in every state, and quit.
 
-**Giving it to other people needs one more step.** Apple allows this kind of extension inside an
-app only in the App Store or on registered Macs. For a download it has to become a *system
-extension*, signed with a Developer ID, which the user approves in System Settings.
+**Not tried yet as a system extension.** It builds, and its line to the app is tested without macOS's
+part (`spike/safari-network/wire.test.mjs`). To run it, `com.ad150.mac` needs the System Extension
+capability and a new profile. To give it to other people, both programs need Developer ID profiles,
+and the app has to be notarised. Two things to look at first: whether the Secure Enclave signs for a
+program that runs as root before anyone has logged in, and what macOS does with the setup of the
+older kind of extension, whose certificate this replaces.
 [ad150 Lite](lite.md) is the version for the App Store.
 
 ## Which browsers
@@ -91,6 +99,6 @@ ignored, and `ad150-app` prints why.
 ## Still to do
 
 - [Windows and Linux](windows-and-linux.md), looked at before the installer
-- The network extension as a system extension, so that the app can be downloaded
+- Developer ID signing and notarising, so that the app can be downloaded
 - The installer
 - Hiding and page scripts in Chrome and Edge through the Mac app
