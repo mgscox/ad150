@@ -1,5 +1,5 @@
 import Ad150Kit
-import Foundation
+import SwiftUI
 
 /// What does the blocking. Each version of ad150 has its own, and the rest of the app is the same.
 public protocol Engine: AnyObject {
@@ -39,6 +39,14 @@ public struct Edition: Sendable {
         public init(_ text: String, _ symbol: String) { (self.text, self.symbol) = (text, symbol) }
     }
 
+    /// Where a promo shows.
+    public enum Place: Sendable {
+        /// Below everything else, once ad150 is set up.
+        case window
+        /// At the end of the General tab.
+        case settings
+    }
+
     var name: String
     /// Before it is first turned on.
     var promises: [Promise]
@@ -51,11 +59,15 @@ public struct Edition: Sendable {
     /// Whether there is anything to take back before the app is deleted.
     var isRemovable: Bool
     var stopsOnQuit: Bool
+    /// Something the version would like the user to know of.
+    var promo: (@MainActor @Sendable (Place) -> AnyView)?
 
     public init(
         name: String, promises: [Promise], approver: String, whilePaused: String, withoutLogin: String,
-        choosesBrowsers: Bool, isRemovable: Bool, stopsOnQuit: Bool
+        choosesBrowsers: Bool, isRemovable: Bool, stopsOnQuit: Bool,
+        promo: (@MainActor @Sendable (Place) -> AnyView)? = nil
     ) {
+        self.promo = promo
         (self.name, self.promises) = (name, promises)
         (self.approver, self.whilePaused) = (approver, whilePaused)
         self.withoutLogin = withoutLogin

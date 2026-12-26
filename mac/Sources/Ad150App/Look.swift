@@ -131,10 +131,12 @@ struct WeekChart: View {
     }
 }
 
-struct Card<Content: View>: View {
-    @ViewBuilder var content: Content
+public struct Card<Content: View>: View {
+    var content: Content
 
-    var body: some View {
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    public var body: some View {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -15,6 +15,7 @@ struct MainView: View {
                 } else {
                     EachDay { numbers }
                     connections
+                    if let promo = blocker.edition.promo, !blocker.isFresh { promo(.window) }
                 }
             }
             .padding([.horizontal, .bottom], 20)
