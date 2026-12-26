@@ -5,12 +5,12 @@ import Testing
 
 @Test func readsWhatTheBlockerPrints() {
     let status =
-        #"{"event":"status","blocked":3,"browsers":1,"lists":[{"name":"easylist","updated":60},{"name":"x","updated":null}]}"#
+        #"{"event":"status","blocked":3,"lists":[{"name":"easylist","updated":60},{"name":"x","updated":null}]}"#
     let lists = [
         FilterList(name: "easylist", updated: Date(timeIntervalSince1970: 60)),
         FilterList(name: "x", updated: nil),
     ]
-    #expect(Report(line: status) == .status(blocked: 3, browsers: 1, lists: lists))
+    #expect(Report(line: status) == .status(blocked: 3, lists: lists))
     #expect(
         Report(line: #"{"event":"list not updated","list":"urlhaus","why":"x"}"#) == .listFailed("urlhaus"))
     #expect(Report(line: #"{"event":"lists checked"}"#) == .listsChecked)
@@ -42,18 +42,4 @@ import Testing
     }
     let end = Date(timeIntervalSince1970: 39 * 86400)
     #expect(history.days(40, to: end).filter { $0.count > 0 }.count == History.kept)
-}
-
-@Test(.timeLimit(.minutes(1))) func readsOnePipeWhileAnotherIsQuiet() async {
-    let (quiet, busy) = (Pipe(), Pipe())
-    let waiting = Task { for await _ in quiet.fileHandleForReading.linesAsTheyCome() {} }
-    var lines = busy.fileHandleForReading.linesAsTheyCome().makeAsyncIterator()
-    busy.fileHandleForWriting.write(Data("one\ntw".utf8))
-    #expect(await lines.next() == "one")
-    busy.fileHandleForWriting.write(Data("o\n".utf8))
-    #expect(await lines.next() == "two")
-    try? busy.fileHandleForWriting.close()
-    #expect(await lines.next() == nil)
-    try? quiet.fileHandleForWriting.close()
-    await waiting.value
 }

@@ -1,11 +1,18 @@
 import Ad150Kit
-import Foundation
+import AppKit
+@preconcurrency import NetworkExtension
 import Observation
+import ServiceManagement
 
-/// Runs the blocker, a separate program inside this app, and knows how it is doing.
+/// Turns the blocker on and off, and knows how it is doing. It runs in a network extension
+/// inside this app, which macOS starts and hands the browsers' connections.
 @Observable final class Blocker {
     enum State: Equatable {
-        case starting, waiting, blocking, paused
+        /// Never turned on, or the user has taken an approval back.
+        case new
+        /// Waiting for the user to answer macOS.
+        case asking(String)
+        case starting, blocking, paused
         case failed(String)
     }
 
@@ -14,18 +21,30 @@ import Observation
     private(set) var history: History
     private(set) var isUpdatingLists = false
     private(set) var failedLists: Set<String> = []
+    /// Browsers on this Mac that ad150 can filter, by name.
+    private(set) var browsers: [String] = []
+    private(set) var switchedOff: Set<String> = []
+    private(set) var opensAtLogin = false
+    /// What went wrong with a setting.
+    private(set) var problem: String?
+    /// Just turned on for the first time, and not yet acknowledged.
+    var isFresh = false
 
-    @ObservationIgnored private var process: Process?
-    @ObservationIgnored private var orders: FileHandle?
-    @ObservationIgnored private var recentCrashes: [Date] = []
+    @ObservationIgnored private var connection: NEVPNConnection?
+    /// While the user is answering macOS, what it reports is half done.
+    @ObservationIgnored private var isBusy = false
+    @ObservationIgnored private var restarts = 0
+    @ObservationIgnored private var nextRestart = ContinuousClock.now
     @ObservationIgnored private let saves: Bool
 
     var isOn: Bool {
         switch state {
-        case .paused, .failed: false
-        default: true
+        case .asking, .starting, .blocking: true
+        case .new, .paused, .failed: false
         }
     }
+
+    var covered: [String] { browsers.filter { !switchedOff.contains($0) } }
 
     init() {
         saves = true
@@ -34,103 +53,203 @@ import Observation
     }
 
     /// For pictures of the app: made-up contents, and nothing runs.
-    init(showing state: State, lists: [FilterList], history: History) {
+    init(showing state: State, lists: [FilterList], history: History, isFresh: Bool = false) {
         saves = false
-        (self.state, self.lists, self.history) = (state, lists, history)
+        (self.state, self.lists, self.history, self.isFresh) = (state, lists, history, isFresh)
+        browsers = ["Safari", "Google Chrome"]
+        switchedOff = ["Google Chrome"]
+    }
+
+    /// Starts blocking, if the user has agreed to it before, and keeps an eye on it.
+    func open() {
+        state = .starting
+        isBusy = true
+        browsers = ((try? Browser.all()) ?? []).filter { browser in
+            browser.identifiers.contains {
+                NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil
+            }
+        }.map(\.name)
+        switchedOff = SwitchedOff.read()
+        opensAtLogin = SMAppService.mainApp.status == .enabled
+        Task {
+            // Opening this app has macOS end the extension, then take five seconds to notice, with
+            // every new secure connection on the Mac waiting. Stopped, they go direct meanwhile.
+            let manager = try? await Filter.saved()
+            if let connection = manager?.connection, connection.status == .connected {
+                connection.stopVPNTunnel()
+            }
+            if manager != nil, Trust.given { await turnOn() } else { state = .new }
+            isBusy = false
+            while true {
+                await look()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     func start() {
-        guard process == nil else { return }
-        state = .starting
-        guard let program = Bundle.main.url(forAuxiliaryExecutable: "ad150-app") else {
-            state = .failed("Part of the app is missing. Install ad150 again.")
-            return
-        }
-        let process = Process()
-        let (input, output, errors) = (Pipe(), Pipe(), Pipe())
-        process.executableURL = program
-        process.arguments = ["--companion"]
-        (process.standardInput, process.standardOutput, process.standardError) = (input, output, errors)
-        do { try process.run() } catch {
-            state = .failed(error.localizedDescription)
-            return
-        }
-        self.process = process
-        orders = input.fileHandleForWriting
-        history.blockerStarted()
-
-        let problem = Task { () -> String in
-            var last = ""
-            for await line in errors.fileHandleForReading.linesAsTheyCome() { last = line }
-            return last
-        }
+        guard !isBusy else { return }
+        isBusy = true
         Task {
-            for await line in output.fileHandleForReading.linesAsTheyCome() {
-                if self.process === process, let report = Report(line: line) { take(report) }
-            }
-            // The output closes when the program ends, whatever the reason.
-            let why = await problem.value
-            if self.process === process { ended(why) }
+            await turnOn()
+            isBusy = false
         }
     }
 
-    /// The browser goes straight to the internet as soon as the blocker is gone.
+    /// Browsers then go straight to the internet.
     func pause() {
-        stop()
-        state = .paused
+        guard !isBusy else { return }
+        Task { await stop() }
     }
 
-    func stop() {
-        process?.terminate()
-        forget()
+    func stop() async {
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await Filter.switchOff()
+            state = .paused
+        } catch { state = .failed(Filter.explain(error)) }
+        isUpdatingLists = false
     }
 
     func toggle() { isOn ? pause() : start() }
 
     func updateLists() {
-        guard let orders, !isUpdatingLists else { return }
+        guard let connection, !isUpdatingLists else { return }
         failedLists = []
         isUpdatingLists = true
-        try? orders.write(contentsOf: Data("update lists\n".utf8))
+        Task { _ = await Filter.ask(.updateLists, connection) }
     }
 
-    private func forget() {
-        (process, orders) = (nil, nil)
-        isUpdatingLists = false
+    func cover(_ browser: String, _ wanted: Bool) {
+        problem = nil
+        let names = wanted ? switchedOff.subtracting([browser]) : switchedOff.union([browser])
+        // The extension reads it when next asked for a report.
+        do {
+            try SwitchedOff.write(names)
+            switchedOff = names
+        } catch { problem = error.localizedDescription }
+    }
+
+    /// Takes everything back that the user agreed to.
+    func removeAll() async {
+        guard !isBusy else { return }
+        problem = nil
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await Filter.remove()
+            if opensAtLogin { setLogin(false) }
+            UserDefaults.standard.removeObject(forKey: Self.loginChoice)
+            state = .new
+        } catch { problem = Filter.explain(error) }
+    }
+
+    // MARK: Opening at login
+
+    private static let loginChoice = "opensAtLogin"
+
+    /// The user's own choice, which turning ad150 on then leaves alone.
+    func openAtLogin(_ wanted: Bool) {
+        UserDefaults.standard.set(wanted, forKey: Self.loginChoice)
+        setLogin(wanted)
+    }
+
+    private func setLogin(_ wanted: Bool) {
+        problem = nil
+        do {
+            if wanted { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch { problem = error.localizedDescription }
+        let status = SMAppService.mainApp.status
+        if status == .requiresApproval {
+            problem = "Allow ad150 in System Settings › General › Login Items."
+        }
+        opensAtLogin = status == .enabled
+    }
+
+    // MARK: Keeping it running
+
+    private func turnOn() async {
+        problem = nil
+        do {
+            let isFirst = try await Filter.saved() == nil || !Trust.given
+            state = isFirst ? .asking("Choose Allow, so that ad150 can filter your browsers.") : .starting
+            try await Filter.switchOn()
+            history.blockerStarted()
+            if !Trust.given {
+                state = .asking("Approve this Mac’s certificate with your password.")
+                try await Filter.trust()
+            }
+            // Without the app open, nothing starts the extension after a restart.
+            if UserDefaults.standard.object(forKey: Self.loginChoice) == nil { openAtLogin(true) }
+            restarts = 0
+            if isFirst { isFresh = true }
+            state = .starting
+        } catch {
+            // Otherwise it would go on by itself, half agreed to.
+            try? await Filter.switchOff()
+            state = .failed(Filter.explain(error))
+        }
+    }
+
+    private func look() async {
+        guard !isBusy, let manager = try? await Filter.saved(), !isBusy else {
+            return
+        }
+        connection = manager.connection
+        guard manager.isEnabled, Trust.given else {
+            if case .failed = state { return }
+            state = Trust.given ? .paused : .new
+            return
+        }
+        restart(manager.connection)
+        let answer = await Filter.ask(.report, manager.connection)
+        guard !isBusy else { return }
+        guard let answer else {
+            isUpdatingLists = false
+            state =
+                restarts > 4
+                ? .failed("The blocker keeps stopping. Your browsers still work, but ads aren’t blocked.")
+                : .starting
+            return
+        }
+        let reports = String(decoding: answer, as: UTF8.self).split(separator: "\n")
+            .compactMap { Report(line: String($0)) }
+        guard !reports.isEmpty else {
+            state = .failed("The blocker couldn’t start. Your browsers still work, but ads aren’t blocked.")
+            return
+        }
+        for report in reports { take(report) }
+        state = .blocking
+    }
+
+    /// Starts the extension again if it has stopped. Waits longer each time, up to a minute, in
+    /// case it cannot stay up.
+    private func restart(_ connection: NEVPNConnection) {
+        let now = ContinuousClock.now
+        if connection.status == .connected, now > nextRestart + .seconds(60) { restarts = 0 }
+        guard connection.status == .disconnected, now >= nextRestart else { return }
+        nextRestart = now + .seconds(min(1 << restarts, 60))
+        restarts = min(restarts + 1, 6)
+        history.blockerStarted()
+        try? connection.startVPNTunnel()
     }
 
     private func take(_ report: Report) {
         switch report {
-        case .status(let blocked, let browsers, let lists):
-            state = browsers > 0 ? .blocking : .waiting
+        case .status(let blocked, let lists):
             // A list that arrives makes up for failing before.
             for list in lists where list.updated != self.lists.first(where: { $0.id == list.id })?.updated {
                 failedLists.remove(list.name)
             }
-            self.lists = lists
+            if self.lists != lists { self.lists = lists }
+            let before = history
             history.record(total: blocked)
-            if saves { UserDefaults.standard.set(try? JSONEncoder().encode(history), forKey: "history") }
+            if saves, history != before {
+                UserDefaults.standard.set(try? JSONEncoder().encode(history), forKey: "history")
+            }
         case .listFailed(let name): failedLists.insert(name)
         case .listsChecked: isUpdatingLists = false
-        }
-    }
-
-    private func ended(_ why: String) {
-        forget()
-        if why.contains("AddrInUse") {
-            state = .failed("Another copy of ad150 is already running. Quit it, then try again.")
-            return
-        }
-        recentCrashes = recentCrashes.filter { $0.timeIntervalSinceNow > -60 } + [.now]
-        guard recentCrashes.count <= 3 else {
-            recentCrashes = []
-            state = .failed("The blocker keeps stopping. Your browser still works, but ads aren’t blocked.")
-            return
-        }
-        state = .starting
-        Task {
-            try? await Task.sleep(for: .seconds(1))
-            if state == .starting { start() }
         }
     }
 }

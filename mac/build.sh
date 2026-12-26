@@ -1,33 +1,100 @@
 #!/bin/zsh
 # Builds mac/build/ad150.app, with the blocker inside it. Installs nothing.
 #   mac/build.sh            for use
-#   mac/build.sh --debug    quicker, and can draw pictures of itself (Pictures.swift)
 #   mac/build.sh --open     opens it afterwards
+#   mac/build.sh --debug    without the extensions: only draws pictures of itself (Pictures.swift)
+#
+# macOS starts a network extension only if a provisioning profile allows it, which takes a
+# paid developer account. Put them in mac/profiles as app and Network.provisionprofile, for
+# com.ad150.mac and com.ad150.mac.Network. Without them the app is built, but cannot block.
+#   AD150_ID, AD150_PROFILES    another identity, and where its profiles are
 set -euo pipefail
 here=${0:A:h}
-config=release cargo=(--release)
-[[ " $* " == *" --debug "* ]] && config=debug cargo=()
+root=${here:h}
+id=${AD150_ID:-com.ad150.mac}
+profiles=${AD150_PROFILES:-$here/profiles}
+config=release
+[[ " $* " == *" --debug "* ]] && config=debug
 
-(cd "$here/../app" && cargo build --locked --bins $cargo)
 swift build -c $config --package-path "$here"
 swift_bin=$(swift build -c $config --package-path "$here" --show-bin-path)
 
 app="$here/build/ad150.app"
-rm -rf "$app"
+rm -rf "${app:?}"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$here/Info.plist" "$app/Contents/"
-cp "$swift_bin/ad150" "$here/../app/target/$config/"{ad150-app,ad150-host} "$app/Contents/MacOS/"
+cp "$swift_bin/ad150" "$app/Contents/MacOS/"
+plutil -replace CFBundleIdentifier -string "$id" "$app/Contents/Info.plist"
 
 # actool can write nothing and still say it went well, so the copy below is the check.
-icon=$(mktemp -d)
-trap 'rm -rf "$icon"' EXIT
-xcrun actool "$here/Icon/AppIcon.icon" --compile "$icon" --platform macosx --minimum-deployment-target 26.0 \
-  --app-icon AppIcon --output-partial-info-plist "$icon/partial.plist" --errors --warnings \
-  --output-format human-readable-text >"$icon/log" 2>&1 || { cat "$icon/log"; exit 1; }
-cp "$icon/Assets.car" "$icon/AppIcon.icns" "$app/Contents/Resources/"
+xcrun actool "$here/Icon/AppIcon.icon" --compile "$work" --platform macosx --minimum-deployment-target 26.0 \
+  --app-icon AppIcon --output-partial-info-plist "$work/partial.plist" --errors --warnings \
+  --output-format human-readable-text >"$work/log" 2>&1 || { cat "$work/log"; exit 1; }
+cp "$work/Assets.car" "$work/AppIcon.icns" "$app/Contents/Resources/"
 
-# "-" signs with no identity, which is enough for the Mac it was built on.
-for part in MacOS/ad150-app MacOS/ad150-host; do codesign --force --sign "${SIGN_IDENTITY:--}" "$app/Contents/$part"; done
-codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
+if [[ $config == debug ]]; then
+  codesign --force --sign - "$app"
+  echo "$app"
+  exit
+fi
+
+identity=-
+team=unsigned
+if [[ -f $profiles/app.provisionprofile && -f $profiles/Network.provisionprofile ]]; then
+  identity=${SIGN_IDENTITY:-Apple Development}
+  team=$(security cms -D -i "$profiles/app.provisionprofile" 2>/dev/null | plutil -extract TeamIdentifier.0 raw -)
+fi
+group="$team.com.ad150"
+plutil -replace Ad150Group -string "$group" "$app/Contents/Info.plist"
+
+# extension NAME POINT CLASS ARGUMENTS...    compiles one and writes its Info.plist
+extension() {
+  local contents="$app/Contents/PlugIns/$1.appex/Contents" module="ad150_${1:l}"
+  mkdir -p "$contents/MacOS" "$contents/Resources"
+  swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos26.0" -parse-as-library -application-extension \
+    -module-name "$module" -Xlinker -e -Xlinker _NSExtensionMain -o "$contents/MacOS/$module" "${@:4}"
+  local plist="$contents/Info.plist"
+  cp "$here/Info.plist" "$plist"
+  for key in CFBundleIconFile CFBundleIconName LSApplicationCategoryType NSPrincipalClass; do plutil -remove $key "$plist"; done
+  plutil -replace CFBundleIdentifier -string "$id.$1" "$plist"
+  plutil -replace CFBundleExecutable -string "$module" "$plist"
+  plutil -replace CFBundlePackageType -string 'XPC!' "$plist"
+  plutil -replace Ad150Group -string "$group" "$plist"
+  plutil -insert NSExtension -json "{\"NSExtensionPointIdentifier\": \"$2\", \"NSExtensionPrincipalClass\": \"$module.$3\"}" "$plist"
+}
+kit="$here/Sources/Ad150Kit"
+(cd "$root/app" && cargo rustc --locked --release --lib --crate-type staticlib)
+extension Network com.apple.networkextension.app-proxy Provider "$here"/Extensions/Network/*.swift \
+  "$kit"/{Browser,Shared,Trust}.swift -import-objc-header "$here/Extensions/Network/ad150.h" \
+  "$root/app/target/release/libad150.a" -lbsm -framework Security -framework CoreFoundation -framework SystemConfiguration
+extension Safari com.apple.Safari.web-extension SafariWebExtensionHandler "$here"/Extensions/Safari/*.swift "$kit/Shared.swift"
+"$here/Extensions/Safari/web.sh" "$app/Contents/PlugIns/Safari.appex/Contents/Resources"
+node "$here/data.mjs" "$app/Contents/Resources" "$app/Contents/PlugIns/Network.appex/Contents/Resources"
+
+# sign PATH IDENTIFIER PROFILE ENTITLEMENTS    the last two as JSON, or nothing for no profile
+sign() {
+  local rights="$work/rights.plist" entitlements=(--entitlements "$work/rights.plist")
+  print -r -- "$4" | plutil -convert xml1 -o "$rights" -
+  if [[ $identity != - && -n $3 ]]; then
+    cp "$profiles/$3.provisionprofile" "$1/Contents/embedded.provisionprofile"
+    plutil -insert 'com\.apple\.application-identifier' -string "$team.$2" "$rights"
+    plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" "$rights"
+  fi
+  codesign --force --sign "$identity" $entitlements "$1"
+}
+if [[ $identity == - ]]; then
+  for part in PlugIns/Safari.appex PlugIns/Network.appex; do sign "$app/Contents/$part" "" "" '{"com.apple.security.app-sandbox": true}'; done
+  sign "$app" "" "" '{"com.apple.security.app-sandbox": true}'
+  echo "Built without profiles, so it cannot block (see the top of mac/build.sh)." >&2
+else
+  box="\"com.apple.security.app-sandbox\": true, \"com.apple.security.application-groups\": [\"$group\"]"
+  filter='"com.apple.developer.networking.networkextension": ["app-proxy-provider"]'
+  sign "$app/Contents/PlugIns/Safari.appex" "$id.Safari" "" "{$box}"
+  sign "$app/Contents/PlugIns/Network.appex" "$id.Network" Network \
+    "{$box, $filter, \"com.apple.security.network.client\": true, \"keychain-access-groups\": [\"$team.$id.Network\"]}"
+  sign "$app" "$id" app "{$box, $filter}"
+fi
 echo "$app"
 [[ " $* " == *" --open "* ]] && open "$app" || true

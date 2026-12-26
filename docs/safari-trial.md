@@ -119,8 +119,8 @@ Sources: [entitlement](https://developer.apple.com/documentation/bundleresources
   ad150 could not tell Safari from other apps, paired or not. It also refused to write
   where Chrome looks for its messaging host.
 - **A network extension gets round that, on paper.** It is told the process behind each
-  connection, which it can check by its signature. A trial in `spike/safari-network` does
-  this under macOS: see below.
+  connection, which it can check by its signature. The Mac app does
+  this: see below.
 - **Review is the larger doubt.** Asked in June 2026 about
   [exactly this kind of app](https://developer.apple.com/forums/thread/835982), one Apple
   engineer did not expect it to be allowed. Another said network extensions can be, but
@@ -134,12 +134,15 @@ Sources: [entitlement](https://developer.apple.com/documentation/bundleresources
 
 A signed and notarised download has none of these limits.
 
-## The network extension trial
+## The network extension
 
-`spike/safari-network` holds an app with two extensions, both sandboxed. macOS offers one
-of them every new web connection. It takes those of the browsers it knows and declines the
-rest, which go direct. The blocker runs inside it with no port open, and it uses no
-undocumented call. There is no Mac-wide proxy setting.
+**Now part of [the Mac app](milestone-4-product.md#the-mac-app-done)**, in
+`mac/Extensions/Network`. It began as a trial, and what that found is here.
+
+Both extensions in the app are sandboxed. macOS offers one of them every new web connection. It
+takes those of the browsers it knows and declines the rest, which go direct. The blocker runs
+inside it with no port open, and it uses no undocumented call. There is no Mac-wide proxy
+setting.
 
 - **No pairing is needed.** macOS names the browser itself as the source of its pages: seen
   for Safari and Chrome on this Mac, on 25 December 2026. So ad150 goes by the browser's
@@ -159,21 +162,13 @@ undocumented call. There is no Mac-wide proxy setting.
   - Safari itself, with the certificate not trusted, was left alone
 - **Tried in Safari itself**, turned on by a person: its new connections were taken and pages
   loaded. Connections already open stayed as they were, until Safari is opened again.
-- **Not tested:** Chrome and Edge once the certificate is trusted, macOS asking to allow the
-  filter for the first time, starting at login, and other Macs.
+- **In the Mac app,** the test browser gave the same results, and Safari's requests were blocked
+  and counted. Pausing, resuming, quitting and updating the lists worked, and a killed extension
+  came back.
+- **Not tested:** Chrome and Edge once the certificate is trusted, turning the Mac app itself on
+  for the first time, removing it, a restart of the Mac, and other Macs.
 - **Turning on took about 15 seconds** in that try: the first two starts failed. The cause is
   not known.
-
-### What a user does
-
-Open the app, click Turn On, choose Allow, and give a password for the certificate. macOS
-asks the last two itself, and neither can be skipped. A sandboxed app may ask for the trust.
-
-The app then stays in the menu bar. Quitting it turns ad150 off, so that it never blocks
-unseen. Its settings choose the browsers, show the filter lists, open it at login, and take
-back both approvals. Turning ad150 on also has it open at login, unless the user has switched that
-off: without it, nothing is blocked after a restart until the user opens the app. Then only
-the icon shows. It has not been tried across a restart.
 
 ### Starting again by itself
 
@@ -182,8 +177,9 @@ the app's own code runs. It then takes five seconds to notice, and **until it do
 secure connection on the Mac waits**. Two things keep that from being felt:
 
 - **The app stops the extension as soon as it opens**, so connections go direct at once, and
-  starts it again. Opened three times while on, none of 190 connections failed. Without this,
-  8 of 150 did. Browsers go unfiltered for about five seconds instead.
+  starts it again. Opened three times while on, none of 190 connections failed,
+  nor of 140 in the Mac app. Without this, 8 of 150 did. Browsers go unfiltered for about five
+  seconds instead.
 - **macOS is not asked to keep the extension running** ("on demand"). That had it refuse every
   secure connection until the extension was back, and one that could not start cut the Mac
   off. Now the app starts it again, waiting longer each time, up to a minute.
@@ -192,23 +188,22 @@ If the extension crashes by itself, connections still wait up to five seconds, o
 
 If the blocker cannot start, the extension runs without it and lets everything through.
 
-It needs a paid developer account, this Mac registered to it, and two development profiles,
-for `com.ad150.network-trial` and the same with `.Network` added. They go in
-`spike/safari-network/profiles`, which git ignores.
+**Do not change the app's identifier in place.** macOS remembers an extension's identifier by its
+path. After the trial's app was replaced by one with another identifier at the same path, macOS
+started the new extension but looked for it under the old name, so it never came on. Registering
+the app again did not help. Moving it to another folder did.
+
+### Testing it
 
       node --test spike/safari-network/relay.test.mjs
-      node spike/safari-network/build.mjs
-      "spike/safari-network/build/ad150 network trial.app/Contents/MacOS/trial" verbose
-      "spike/safari-network/build/ad150 network trial.app/Contents/MacOS/trial" on
       node spike/safari-network/live.mjs
-      "spike/safari-network/build/ad150 network trial.app/Contents/MacOS/trial" off
 
-`verbose` logs the sites every app on the Mac connects to, so it is only for tests.
+The first needs nothing switched on. The second tries the installed app from Safari's engine;
+the top of the file says what it needs.
 
 ## Keeping the certificate's key in the Secure Enclave
 
-**The network extension trial does this.** The ad150 app and the first trial still keep it in
-a file. The enclave is the T2 chip on later Intel Macs and part of the processor on Apple
+**The Mac app does this.** `ad150-app` and the first trial still keep it in a file. The enclave is the T2 chip on later Intel Macs and part of the processor on Apple
 silicon. Checked on an M4 Pro:
 
 - the key is made in the chip and cannot be read out. A signature takes about 5 ms, once for

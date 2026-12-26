@@ -13,4 +13,6 @@
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
+<!-- The folder the app and its extensions share. build.sh puts the developer team first. -->
+<key>Ad150Group</key><string>com.ad150</string>
 </dict></plist>

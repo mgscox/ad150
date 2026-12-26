@@ -1,5 +1,4 @@
 import Ad150Kit
-import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
@@ -7,17 +6,26 @@ struct SettingsView: View {
 
     var blocker: Blocker
     @AppStorage(showsStatusItem) private var showsStatusItem = true
-    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
-    @State private var loginProblem: String?
+    @State private var isRemoving = false
 
     var body: some View {
         Form {
             Section {
-                Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: setOpensAtLogin))
-                if let loginProblem { Text(loginProblem).font(.callout).foregroundStyle(Color.trouble) }
+                Toggle(isOn: Binding(get: { blocker.opensAtLogin }, set: blocker.openAtLogin)) {
+                    Text("Open at login")
+                    Text("Without this, blocking stops when the Mac restarts, until you open ad150.")
+                }
                 Toggle(isOn: $showsStatusItem) {
-                    Text("Show in the status bar")
-                    Text("When you close the window, ad150 stays in the status bar and leaves the Dock.")
+                    Text("Show in the system bar")
+                    Text("When you close the window, ad150 stays in the system bar and leaves the Dock.")
+                }
+            }
+            Section("Browsers") {
+                ForEach(blocker.browsers, id: \.self) { name in
+                    Toggle(
+                        name,
+                        isOn: Binding(
+                            get: { !blocker.switchedOff.contains(name) }, set: { blocker.cover(name, $0) }))
                 }
             }
             Section("Filter lists") {
@@ -35,22 +43,27 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section {
+                LabeledContent {
+                    Button("Remove…", role: .destructive) { isRemoving = true }
+                } label: {
+                    Text("Remove ad150 from this Mac")
+                    Text("Takes away its filter and its certificate. Then you can delete the app.")
+                }
+                if let problem = blocker.problem {
+                    Label(problem, systemImage: "exclamationmark.triangle").font(.callout)
+                        .foregroundStyle(Color.trouble)
+                }
+            }
+        }
+        .confirmationDialog("Remove ad150 from this Mac?", isPresented: $isRemoving) {
+            Button("Remove", role: .destructive) { Task { await blocker.removeAll() } }
+        } message: {
+            Text("Ads will come back. macOS may ask for your password.")
         }
         .formStyle(.grouped)
         .tint(.brand)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func setOpensAtLogin(_ on: Bool) {
-        loginProblem = nil
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch { loginProblem = error.localizedDescription }
-        let status = SMAppService.mainApp.status
-        if status == .requiresApproval {
-            loginProblem = "Allow ad150 in System Settings › General › Login Items."
-        }
-        opensAtLogin = status == .enabled
     }
 }

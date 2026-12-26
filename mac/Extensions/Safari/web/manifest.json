@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "ad150 Safari trial",
-  "description": "Hides ads and runs ad150's scripts on pages. A trial, not a release.",
+  "name": "ad150",
+  "description": "Hides what is left of ads, and answers cookie banners. Needs the ad150 app.",
   "version": "0.1.0",
   "permissions": ["nativeMessaging", "scripting", "storage"],
   "host_permissions": ["<all_urls>"],

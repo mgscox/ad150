@@ -90,7 +90,7 @@ pub async fn start(settings: Settings<'_>) -> Running {
                 .map(|(host, to)| (host.to_string(), Found { addresses: vec![*to], alias_of: None }))
                 .collect(),
         },
-        events: Events { requests: false },
+        events: Events::default(),
     };
     tokio::spawn(Arc::new(proxy).serve(listener));
     Running { address, folder }

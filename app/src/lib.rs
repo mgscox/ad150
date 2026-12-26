@@ -13,6 +13,8 @@ pub mod http;
 pub mod intercept;
 pub mod link;
 pub mod lists;
+#[cfg(target_os = "macos")]
+pub mod network_extension;
 pub mod pins;
 pub mod platform;
 pub mod process;

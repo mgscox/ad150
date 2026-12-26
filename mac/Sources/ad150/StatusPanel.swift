@@ -6,18 +6,24 @@ struct StatusPanel: View {
     var openWindow: () -> Void
     var openSettings: () -> Void
 
+    /// The first time, the window says what macOS is about to ask.
+    private func toggle() {
+        if blocker.state == .new { openWindow() }
+        blocker.toggle()
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 Emblem(state: blocker.state, size: 48)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(blocker.state.title).font(.headline)
-                    Text(blocker.state.detail).font(.callout).foregroundStyle(.secondary)
+                    Text(blocker.detail).font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
-                Toggle("Block ads", isOn: Binding(get: { blocker.isOn }, set: { _ in blocker.toggle() }))
+                Toggle("Block ads", isOn: Binding(get: { blocker.isOn }, set: { _ in toggle() }))
                     .toggleStyle(.switch).labelsHidden().tint(.brand)
                     .help(blocker.isOn ? "Pause blocking" : "Resume blocking")
             }

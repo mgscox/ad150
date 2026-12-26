@@ -303,7 +303,7 @@ mod tests {
         let (asked, heard) = mpsc::unbounded_channel();
         let fetch = Script { answers: Mutex::new(answers.to_vec()), asked };
         let filters = Arc::new(Filters::new(store.load()));
-        (Updater { store, fetch, filters, events: Events { requests: false } }, heard)
+        (Updater { store, fetch, filters, events: Events::default() }, heard)
     }
 
     fn blocks(filters: &Filters, host: &str) -> bool {

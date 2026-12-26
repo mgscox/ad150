@@ -7,7 +7,9 @@ import SwiftUI
     private let blocker = Blocker()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
-    private lazy var window = makeWindow(title: "ad150", MainView(blocker: blocker), isPlain: true)
+    private lazy var window: NSWindow = makeWindow(
+        title: "ad150", MainView(blocker: blocker, close: { [weak self] in self?.window.performClose(nil) }),
+        isPlain: true)
     private lazy var settings = makeWindow(title: "Settings", SettingsView(blocker: blocker), isPlain: false)
 
     static func main() {
@@ -43,7 +45,7 @@ import SwiftUI
         panel.sizingOptions = .preferredContentSize
         popover.contentViewController = panel
 
-        blocker.start()
+        blocker.open()
         updateStatusItem()
         NotificationCenter.default.addObserver(
             self, selector: #selector(settingsChanged), name: UserDefaults.didChangeNotification, object: nil)
@@ -64,7 +66,19 @@ import SwiftUI
         #endif
     }
 
-    func applicationWillTerminate(_ notification: Notification) { blocker.stop() }
+    /// macOS runs the extension, so it outlives this app unless it is turned off. ad150 never
+    /// blocks with nothing on screen to say so, unless the Mac is shutting down or the user is
+    /// logging out.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let why = NSAppleEventManager.shared().currentAppleEvent?
+            .attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))
+        if !blocker.isOn || why != nil { return .terminateNow }
+        Task {
+            await blocker.stop()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -167,7 +181,9 @@ import SwiftUI
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
-        case #selector(toggleBlocking): item.title = blocker.isOn ? "Pause Blocking" : "Resume Blocking"
+        case #selector(toggleBlocking):
+            item.title =
+                blocker.isOn ? "Pause Blocking" : blocker.state == .new ? "Turn On" : "Resume Blocking"
         case #selector(updateLists): return blocker.canUpdateLists
         default: break
         }

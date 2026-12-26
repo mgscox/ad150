@@ -46,7 +46,7 @@ export function prepare() {
   process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
   const { appex } = build(dir);
   const browser = join(dir, "browser");
-  execFileSync("swiftc", ["-O", join(here, "browser/main.swift"), join(here, "app/Link.swift"), "-o", browser], { stdio: "inherit" });
+  execFileSync("swiftc", ["-O", join(here, "browser/main.swift"), join(here, "../../mac/Extensions/Safari/Link.swift"), "-o", browser], { stdio: "inherit" });
   return { appex, browser };
 }
 

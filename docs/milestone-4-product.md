@@ -26,20 +26,31 @@ Not done: lists the user adds, and the user's own rules (the rest of A6 in the P
 
 ## The Mac app: done
 
-`mac/` is a native app that starts `ad150-app` and shows how it is doing: the state, how many
-requests were blocked today and in the last seven days, and the age of the filter lists. It
-lives in the status bar, and in the Dock only while it has a window open.
+`mac/` is a native app that carries the blocker in a network extension. macOS offers the
+extension every new secure connection. It takes those of the browsers it knows and lets the
+rest go direct. No browser extension, open port or Mac-wide proxy setting is needed. How that was
+arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 
-- **It is told totals, never sites.** `ad150-app --companion` prints them, takes "update
-  lists" on standard input, and stops when that closes, so it cannot outlive the app.
-- **Pausing stops the blocker.** Chrome then goes direct, as it does whenever ad150 is not
-  running. This is separate from the extension's own pause, and the extension's popup says
-  that the app isn't running.
-- **It can open at login,** if turned on in its settings.
+- **Turning it on** takes one button. macOS then asks two things itself: to allow the filter,
+  and for a password to trust this Mac's certificate. The certificate's key is made in the
+  Secure Enclave and cannot be copied.
+- **The window** shows the state, how many requests were blocked today and in the last seven
+  days, the browsers, and the age of the filter lists. It lives in the system bar, and in the
+  Dock only while it has a window open.
+- **It is told totals, never sites.** The extension answers with them when asked, once a second.
+- **Pausing or quitting stops the extension**, and browsers go direct. At a restart or logout it
+  is left on, to carry on afterwards.
+- **It opens at login** once turned on, unless that is switched off in its settings. macOS does
+  not start the extension by itself, so without the app nothing is blocked.
+- **Settings** also choose the browsers, and take back both approvals.
+- **The Safari extension inside it** is optional. It hides what is left of ads and refuses cookie
+  banners. Chrome's extension does the same, but asks `ad150-app`, which this app no longer
+  runs, so for now Chrome and Edge get blocking only.
 - `AD150_PICTURES=folder` makes a debug build draw every view in every state, and quit.
 
-It does not set Chrome up. Until there is an installer, the everyday Chrome has neither the
-extension nor trust in ad150's certificate, and the app says it is waiting for a browser.
+**Giving it to other people needs one more step.** Apple allows this kind of extension inside an
+app only in the App Store or on registered Macs. For a download it has to become a *system
+extension*, signed with a Developer ID, which the user approves in System Settings.
 
 ## Which browsers
 
@@ -49,13 +60,14 @@ one built on Chromium, put a `browsers.json` of the same shape in
 `~/Library/Application Support/ad150` and start ad150 again. A file with a mistake in it is
 ignored, and `ad150-app` prints why.
 
-- **Edge has not been tried yet.** Its identifiers come from Homebrew's package and its team
-  from other Microsoft apps. The installer has to register the messaging host with Edge too.
-- **Safari works,** in [its trial](safari-trial.md) on real sites, but through a program of its
-  own (`app/examples/safari_trial.rs`). The Mac app does not run that yet.
+- **The Mac app has the same list, and Safari.** It does not read `browsers.json` from that
+  folder.
+- **Chrome and Edge have not been tried in the Mac app** with its certificate trusted. Edge's
+  identifiers come from Homebrew's package and its team from other Microsoft apps.
 
 ## Still to do
 
 - [Windows and Linux](windows-and-linux.md), looked at before the installer
+- The network extension as a system extension, so that the app can be downloaded
 - The installer
-- Recognising Safari by pairing, parked ([notes](safari-trial.md#recognising-safari-without-the-private-call))
+- Hiding and page scripts in Chrome and Edge through the Mac app
