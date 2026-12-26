@@ -1,5 +1,6 @@
 import { addStyles, addStylesToTop, openHost, route, runScript, unroute } from "./chrome-api.js";
 import { ANSWERING, hidingStyles } from "./cookie-banners.js";
+import { tellMacApp } from "./mac-app.js";
 import { buildPac } from "./pac.js";
 import { covers, describe, setPaused, setSite, settings } from "./sites.js";
 
@@ -67,10 +68,17 @@ function connect() {
       console.warn("messaging host closed:", reason);
       send = null;
       setApp(null);
+      reportHere();
       chrome.alarms.create(RETRY, { delayInMinutes: 0.5 });
     },
   });
 }
+
+// The Mac app blocks without this extension, so it has to be told that it is here.
+const reportHere = async () => {
+  const { rejectCookies, paused } = await settings();
+  return tellMacApp({ ask: "here", on: rejectCookies && !paused });
+};
 
 const hostOf = (url) => (URL.canParse(url ?? "") ? new URL(url).hostname : "");
 const hiding = (selectors) => selectors.map((selector) => `${selector}{display:none!important}`).join("\n");
@@ -93,6 +101,7 @@ async function clearBanner(message, sender) {
 
 // Pages ask what to hide. Chrome vouches for `sender`; the message is only a request.
 async function answerPage(message, sender) {
+  if (message.ask === "handled") return app ? {} : tellMacApp({ ask: "handled" }); // Only that there was one, not where.
   // A frame with no address of its own belongs to the page that made it.
   const url = /^https?:/.test(sender.url) ? sender.url : `${sender.origin}/`;
   const [page, top] = await Promise.all([describe(hostOf(url)), describe(hostOf(sender.tab.url))]);
@@ -100,10 +109,9 @@ async function answerPage(message, sender) {
 
   if (message.ask === "page") {
     const found = await ask({ ask: "page", url });
-    if (!found) return null;
-    if (found.hide.length) await addStyles(sender, hiding(found.hide));
+    if (found?.hide.length) await addStyles(sender, hiding(found.hide));
     await rejectCookies(sender).catch((error) => console.warn("cookie banners:", error)); // Hiding ads must go on.
-    return { procedural: found.procedural, exceptions: found.exceptions, generic: found.generic };
+    return found && { procedural: found.procedural, exceptions: found.exceptions, generic: found.generic };
   }
   if (message.ask === "names") {
     const { classes, ids, exceptions } = message;
@@ -122,7 +130,7 @@ async function answerPopup({ ask: question, host, on, paused }) {
   if (question !== "state") await apply();
   await firstWord;
   const count = host ? await ask({ ask: "count", site: host }) : null;
-  return { running: Boolean(app), blocked: count?.blocked ?? 0, ...(await describe(host)) };
+  return { running: Boolean(app), blocked: count?.blocked ?? 0, rejectCookies: (await settings()).rejectCookies, ...(await describe(host)) };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
@@ -134,6 +142,6 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 });
 chrome.alarms.onAlarm.addListener(({ name }) => name === RETRY && connect());
 chrome.runtime.onStartup.addListener(() => {}); // Wakes this worker when Chrome starts.
-chrome.storage.local.onChanged.addListener(apply);
+chrome.storage.local.onChanged.addListener(() => (apply(), app || reportHere()));
 connect();
 console.info("ad150 worker started");

@@ -5,7 +5,7 @@ import { NEVER_DECRYPT } from "./never-decrypt.js";
 
 export const covers = (site, host) => host === site || host.endsWith(`.${site}`);
 
-const saved = () => chrome.storage.local.get({ added: [], removed: [], paused: false, blockReports: true, rejectCookies: false, acceptOn: [] });
+const saved = () => chrome.storage.local.get({ added: [], removed: [], paused: false, blockReports: true, rejectCookies: true, acceptOn: [] });
 
 export async function settings() {
   const { added, removed, paused, blockReports, rejectCookies, acceptOn } = await saved();

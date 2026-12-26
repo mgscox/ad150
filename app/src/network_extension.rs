@@ -9,6 +9,7 @@ use crate::{
     callers::Callers,
     companion,
     events::{Events, Kept},
+    extension::Extensions,
     filter::{Filters, List, ListKind, Session},
     link::PROTOCOL,
     lists::{self, Https, Store, Updater},
@@ -29,10 +30,7 @@ use std::{
     os::fd::IntoRawFd,
     os::unix::net::UnixStream,
     path::PathBuf,
-    sync::{
-        Arc, OnceLock,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::{Arc, OnceLock},
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -56,21 +54,20 @@ struct Blocker {
     proxy: Arc<Proxy>,
     store: Option<Arc<Store>>,
     update_lists: Arc<Notify>,
+    extensions: Arc<Extensions>,
 }
 
-/// Cookie banners the Safari extension has dealt with.
-static BANNERS: AtomicU64 = AtomicU64::new(0);
 static KEPT: Kept = Kept::new();
 static BLOCKER: OnceLock<Blocker> = OnceLock::new();
 
 /// Answers the Safari extension.
-async fn answer(mut listener: Listener, session: Arc<Session>) {
+async fn answer(mut listener: Listener, session: Arc<Session>, extensions: Arc<Extensions>) {
     loop {
         let Ok(stream) = listener.accept().await else {
             tokio::task::yield_now().await;
             continue;
         };
-        let session = session.clone();
+        let (session, extensions) = (session.clone(), extensions.clone());
         tokio::spawn(async move {
             let (read, mut write) = tokio::io::split(stream);
             let hello = json!({"type": "hello", "protocol": PROTOCOL});
@@ -81,7 +78,7 @@ async fn answer(mut listener: Listener, session: Arc<Session>) {
                 let answer = match question["ask"].as_str() {
                     Some("page" | "names") => json!(session.answer(&question)),
                     Some("handled") => {
-                        BANNERS.fetch_add(1, Ordering::Relaxed);
+                        extensions.handled();
                         json!({})
                     }
                     _ => Value::Null,
@@ -115,6 +112,7 @@ fn start(dir: PathBuf, key: Option<RootKey>) -> Result<Blocker> {
         overrides.insert(host.to_owned(), Found { addresses: vec![address.parse()?], alias_of: None });
     }
     let filters = Arc::new(Filters::new(lists));
+    let extensions = Arc::new(Extensions::default());
     let proxy = Arc::new(Proxy {
         filters: filters.clone(),
         authority: match key {
@@ -125,16 +123,17 @@ fn start(dir: PathBuf, key: Option<RootKey>) -> Result<Blocker> {
         callers: Arc::new(Nobody),
         resolver: Resolver { overrides },
         events,
+        extensions: Some(extensions.clone()),
     });
     let control = runtime.block_on(platform::listen(&dir))?;
-    runtime.spawn(answer(control, Arc::new(filters.clone().session())));
+    runtime.spawn(answer(control, Arc::new(filters.clone().session()), extensions.clone()));
     let update_lists = Arc::new(Notify::new());
     if let Some(store) = store.clone() {
         let fetch =
             Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
         runtime.spawn(Updater { store, fetch, filters, events }.run(update_lists.clone()));
     }
-    Ok(Blocker { runtime, proxy, store, update_lists })
+    Ok(Blocker { runtime, proxy, store, update_lists, extensions })
 }
 
 /// Signs `message`, writing at most `room` bytes of DER. Returns how many, or 0.
@@ -195,8 +194,7 @@ pub extern "C" fn ad150_connect() -> c_int {
 pub unsafe extern "C" fn ad150_report(out: *mut u8, room: usize) -> usize {
     let Some(blocker) = BLOCKER.get() else { return 0 };
     let mut lines =
-        companion::status(&blocker.proxy.filters, BANNERS.load(Ordering::Relaxed), blocker.store.as_deref())
-            .to_string();
+        companion::status(&blocker.proxy.filters, &blocker.extensions, blocker.store.as_deref()).to_string();
     for event in KEPT.take() {
         lines.push('\n');
         lines.push_str(&event.to_string());

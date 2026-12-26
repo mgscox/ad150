@@ -8,6 +8,7 @@
 
 use crate::{
     authority::Authority,
+    extension::Extensions,
     http::{Body, address, empty, normalise, strip_hop_by_hop},
     proxy::Proxy,
     tape::Tape,
@@ -105,11 +106,17 @@ pub async fn run(
     relay(proxy, client, server, Address { host, port, alias_of }, h2).await.map_err(io::Error::other)
 }
 
-/// Answers for a host that the network hides, turning down every request.
+/// Answers in place of a site: for the address that `extensions` use to reach ad150, or for a
+/// host that the network hides, turning down every request.
 ///
 /// Refusing the connection would be simpler, but Safari would then try without the
 /// proxy, and can spend minutes waiting for a server at 0.0.0.0.
-pub async fn refuse(authority: &Authority, client: Upgraded, host: &str) -> io::Result<()> {
+pub async fn stand_in(
+    authority: &Authority,
+    client: Upgraded,
+    host: &str,
+    extensions: Option<Arc<Extensions>>,
+) -> io::Result<()> {
     let hello = LazyConfigAcceptor::new(Acceptor::default(), TokioIo::new(client)).await?;
     let alpn = {
         let offered: Vec<_> = hello.client_hello().alpn().into_iter().flatten().collect();
@@ -118,7 +125,15 @@ pub async fn refuse(authority: &Authority, client: Upgraded, host: &str) -> io::
     let h2 = alpn.as_deref() == Some(H2);
     let config = authority.impersonate(host, alpn).map_err(io::Error::other)?;
     let client = TokioIo::new(hello.into_stream(Arc::new(config)).await?);
-    let service = service_fn(async |_| Ok::<_, Infallible>(empty(StatusCode::FORBIDDEN)));
+    let service = service_fn(move |request| {
+        let extensions = extensions.clone();
+        async move {
+            Ok::<_, Infallible>(match extensions {
+                Some(extensions) => extensions.answer(request).await,
+                None => empty(StatusCode::FORBIDDEN),
+            })
+        }
+    });
     if h2 {
         server::conn::http2::Builder::new(TokioExecutor::new()).serve_connection(client, service).await
     } else {

@@ -126,11 +126,11 @@ the settings page, which the popup links to.
 
 ## Cookie banners
 
-"Reject cookie banners" on the settings page is off by default, except in Safari, where
-switching on the extension is the choice. With it on, the extension
+"Reject cookie banners" on the settings page is on by default, as adding the extension is the
+choice. With it on, the extension
 runs Consent-O-Matic's engine in each page and refuses every kind of consent. It has rules
 for OneTrust, Cookiebot, Didomi, Sourcepoint and Quantcast. With it off, none of that code
-is loaded. It never runs on a site where ad150 is off, or while the app is not running.
+is loaded. It never runs on a site where ad150 is off. In Chrome it works without the app too.
 
 Where a banner has a button that refuses everything, ad150 presses that first. It does not
 if the button mentions paying or logging in: 20 Minutes, in France, calls "refuse and

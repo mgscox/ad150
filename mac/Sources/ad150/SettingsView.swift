@@ -21,29 +21,32 @@ struct SettingsView: View {
                 }
             }
             Section("Browsers") {
-                ForEach(blocker.browsers, id: \.self) { name in
-                    Toggle(
-                        name,
-                        isOn: Binding(
-                            get: { !blocker.switchedOff.contains(name) }, set: { blocker.cover(name, $0) }))
-                }
-            }
-            if let on = blocker.refusesCookies {
-                Section("Cookie banners") {
-                    LabeledContent {
-                        if on {
-                            Button("Show in Safari…") { Tidying.showSetting() }
-                        } else {
-                            InstallExtension()
+                ForEach(blocker.browsers + blocker.unsupported, id: \.self) { name in
+                    if blocker.unsupported.contains(name) {
+                        LabeledContent(name) {
+                            TidierState(tidier: Tidier(browser: name, state: .unsupported))
                         }
-                    } label: {
-                        Text("Safari extension")
-                        Text(
-                            on
-                                ? "On. Refuses cookies where it can, and hides banners that only accept."
-                                : "In Safari, tick ad150, then choose Always Allow on Every Website.")
+                    } else {
+                        Toggle(
+                            name,
+                            isOn: Binding(
+                                get: { !blocker.switchedOff.contains(name) }, set: { blocker.cover(name, $0) }
+                            ))
                     }
                 }
+            }
+            Section {
+                ForEach(blocker.tidiers) { tidier in
+                    LabeledContent(tidier.browser) { TidierState(tidier: tidier, showsSafari: true) }
+                }
+            } header: {
+                Text("Cookie banners")
+            } footer: {
+                Text(
+                    "Refuses cookies where it can, and hides banners that only accept. Needs ad150’s extension in each browser."
+                )
+                .font(.callout).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Section("Filter lists") {
                 if blocker.lists.isEmpty {
@@ -79,7 +82,7 @@ struct SettingsView: View {
             Text("Ads will come back. macOS may ask for your password.")
         }
         .formStyle(.grouped)
-        .task { await blocker.watchSafari() }
+        .task { await blocker.watchExtensions() }
         .tint(.brand)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)

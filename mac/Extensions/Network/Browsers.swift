@@ -29,6 +29,9 @@ final class Browsers {
 
     func switchOff(_ names: Set<String>) { lock.withLock { off = names } }
 
+    /// Whether it is one, even if switched off.
+    func know(_ token: Data) -> Bool { name(token) != nil }
+
     func include(_ token: Data) -> Bool {
         guard let name = name(token) else { return false }
         return lock.withLock { !off.contains(name) }

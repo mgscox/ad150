@@ -1,0 +1,102 @@
+//! What Chrome's extension tells the Mac app.
+//!
+//! Chrome lets an extension speak only to programs set up in a folder that a sandboxed app
+//! cannot write to. The Mac app is handed Chrome's connections, though, so the extension sends
+//! a request to an address where nobody is, and ad150 answers it. Any page can try the same,
+//! so only requests that Chrome says are the extension's count.
+
+use crate::http::{Body, empty};
+use http_body_util::{BodyExt, Limited};
+use hyper::{Method, Request, StatusCode, body::Incoming, header};
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, sync::Mutex, time::Instant};
+
+/// Reserved for examples (RFC 5737), so no site is ever here.
+pub const HOST: &str = "192.0.2.150";
+/// Follows from the key in the extension's manifest.
+const ORIGIN: &str = "chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl";
+const LARGEST: usize = 1024;
+/// Far more than there are browsers to name.
+const MOST: usize = 8;
+
+/// What the extensions have said. Never which sites they were on.
+#[derive(Default)]
+pub struct Extensions(Mutex<Heard>);
+
+#[derive(Default)]
+struct Heard {
+    banners: u64,
+    browsers: BTreeMap<String, (Instant, bool)>,
+}
+
+impl Extensions {
+    /// A cookie banner was refused or hidden.
+    pub fn handled(&self) {
+        self.0.lock().unwrap().banners += 1;
+    }
+
+    pub fn banners(&self) -> u64 {
+        self.0.lock().unwrap().banners
+    }
+
+    /// When each browser's extension last spoke, and whether it was refusing cookies.
+    pub fn browsers(&self) -> Vec<Value> {
+        let heard = self.0.lock().unwrap();
+        let entry = |(name, (when, on)): (&String, &(Instant, bool))| json!({"browser": name, "on": on, "ago": when.elapsed().as_secs()});
+        heard.browsers.iter().map(entry).collect()
+    }
+
+    fn hear(&self, message: &Value) -> bool {
+        match message["ask"].as_str() {
+            Some("handled") => self.handled(),
+            Some("here") => {
+                let (Some(browser), Some(on)) = (message["browser"].as_str(), message["on"].as_bool()) else {
+                    return false;
+                };
+                let browsers = &mut self.0.lock().unwrap().browsers;
+                if browsers.len() == MOST && !browsers.contains_key(browser) {
+                    return false;
+                }
+                browsers.insert(browser.to_owned(), (Instant::now(), on));
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    pub async fn answer(&self, request: Request<Incoming>) -> hyper::Response<Body> {
+        let ours = request.method() == Method::POST
+            && request.headers().get(header::ORIGIN).is_some_and(|origin| origin == ORIGIN);
+        if !ours {
+            return empty(StatusCode::FORBIDDEN);
+        }
+        let Ok(body) = Limited::new(request.into_body(), LARGEST).collect().await else {
+            return empty(StatusCode::BAD_REQUEST);
+        };
+        match serde_json::from_slice(&body.to_bytes()) {
+            Ok(message) if self.hear(&message) => empty(StatusCode::OK),
+            _ => empty(StatusCode::BAD_REQUEST),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hears_only_what_it_knows() {
+        let extensions = Extensions::default();
+        assert!(extensions.hear(&json!({"ask": "here", "browser": "Google Chrome", "on": true})));
+        assert!(extensions.hear(&json!({"ask": "here", "browser": "Google Chrome", "on": false})));
+        assert!(extensions.hear(&json!({"ask": "handled", "browser": "Google Chrome"})));
+        assert!(!extensions.hear(&json!({"ask": "here", "browser": "Google Chrome"})));
+        assert!(!extensions.hear(&json!({"ask": "page", "url": "https://site.test/"})));
+        assert_eq!(extensions.banners(), 1);
+        assert_eq!(extensions.browsers(), [json!({"browser": "Google Chrome", "on": false, "ago": 0})]);
+        for number in 0..20 {
+            extensions.hear(&json!({"ask": "here", "browser": number.to_string(), "on": true}));
+        }
+        assert_eq!(extensions.browsers().len(), MOST);
+    }
+}

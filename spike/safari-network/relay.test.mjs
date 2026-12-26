@@ -1,7 +1,9 @@
 // The network extension's own code in Safari's engine, with a stand-in for macOS.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { before, describe, test } from "node:test";
@@ -34,12 +36,10 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
       "-framework", "Security", "-framework", "CoreFoundation", "-framework", "SystemConfiguration"], { stdio: "inherit" });
   });
 
-  const inWorld = (run) => async (t) => {
-    const world = await createWorld({ app: false, chrome: false, rules: "||ads.test^\none.test##.promo", http2: true, pages });
-    t.after(world.destroy);
-    writeFileSync(join(world.dir, "hosts.txt"), world.resolveArgs.filter((arg) => arg !== "--resolve").join("\n"));
+  const startStand = async (t, world, ...args) => {
+    writeFileSync(join(world.dir, "hosts.txt"), (world.resolveArgs ?? []).filter((arg) => arg !== "--resolve").join("\n"));
     writeFileSync(join(world.dir, "log-requests"), "");
-    const child = spawn(stand, [world.dir], { stdio: ["pipe", "pipe", "inherit"] });
+    const child = spawn(stand, [world.dir, ...args], { stdio: ["pipe", "pipe", "inherit"] });
     t.after(() => child.kill("SIGKILL"));
     const log = [], asked = [];
     const port = await new Promise((resolve, reject) => {
@@ -51,11 +51,18 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
         if (entry.event === "status") asked.shift()?.(entry);
       });
     });
+    const report = () => new Promise((resolve) => (asked.push(resolve), child.stdin.write("report\n")));
+    return { port, log, report };
+  };
+
+  const inWorld = (run) => async (t) => {
+    const world = await createWorld({ app: false, chrome: false, rules: "||ads.test^\none.test##.promo", http2: true, pages });
+    t.after(world.destroy);
+    const { port, log, report } = await startStand(t, world);
     const browser = await startBrowser(parts, world.dir, world.dir);
     t.after(browser.close);
     browser.use(port);
     assert.equal((await browser.go(`${world.url("one.test")}page`)).event, "loaded");
-    const report = () => new Promise((resolve) => (asked.push(resolve), child.stdin.write("report\n")));
     await run({ ...world, browser, log, report });
   };
 
@@ -79,6 +86,42 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
       assert.equal((await report()).banners, expected, kind);
     }
   }));
+
+  test("hears from Chrome's extension, and from nobody else", async (t) => {
+    const spare = createServer().listen(0, "127.0.0.1");
+    await once(spare, "listening");
+    const { port } = spare.address();
+    spare.close();
+    // Only what is not for the test sites goes to the stand-in, which is not up yet.
+    const world = await createWorld({ app: false, pages, chromeArgs: [`--proxy-server=127.0.0.1:${port}`, "--proxy-bypass-list=*.test"] });
+    t.after(world.destroy);
+    // In a folder of its own, or Chrome's messaging host would find its socket.
+    const dir = join(world.dir, "stand");
+    mkdirSync(dir);
+    for (const name of ["root.pem", "root-key.pem", "rules.txt"]) copyFileSync(join(world.dir, name), join(dir, name));
+    const { report } = await startStand(t, { dir }, String(port));
+    const until = async (condition) => {
+      for (let tries = 0; tries < 50; tries++) {
+        const heard = await report();
+        if (condition(heard)) return heard;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      assert.fail(JSON.stringify(await report()));
+    };
+    const choose = (on) => world.worker.evaluate(`chrome.storage.local.set({ rejectCookies: ${on} })`);
+    const said = (on) => ({ extensions: [entry] }) => entry?.browser === "Google Chrome" && entry.on === on;
+    await choose(false);
+    await until(said(false));
+    await choose(true);
+    await until(said(true));
+
+    const tab = await world.chrome.openPage();
+    await tab.load(`${world.url("one.test")}onetrust-refuse`);
+    await until(({ banners }) => banners === 1);
+    // A page cannot pass for the extension.
+    await tab.evaluate(`fetch("https://192.0.2.150/", { method: "POST", mode: "no-cors", body: '{"ask":"handled"}' }).catch(() => {})`);
+    assert.equal((await report()).banners, 1);
+  });
 
   test("carries large pages whole, many at once", inWorld(async ({ browser, url }) => {
     // Two sites, so that there are several connections as well as several requests.

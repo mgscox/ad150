@@ -2,7 +2,7 @@ import Foundation
 
 /// One line of what the blocker (`app/src/network_extension.rs`) reports.
 public enum Report: Equatable, Sendable {
-    case status(blocked: Int, banners: Int, lists: [FilterList])
+    case status(blocked: Int, banners: Int, extensions: [Sighting], lists: [FilterList])
     case listFailed(String)
     case listsChecked
 
@@ -12,6 +12,7 @@ public enum Report: Equatable, Sendable {
             var event: String
             var blocked: Int?
             var banners: Int?
+            var extensions: [Sighting]?
             var lists: [FilterList]?
             var list: String?
         }
@@ -24,7 +25,9 @@ public enum Report: Equatable, Sendable {
         else { return nil }
         switch line.event {
         case "status":
-            self = .status(blocked: line.blocked ?? 0, banners: line.banners ?? 0, lists: line.lists ?? [])
+            self = .status(
+                blocked: line.blocked ?? 0, banners: line.banners ?? 0, extensions: line.extensions ?? [],
+                lists: line.lists ?? [])
         case "list not updated": self = .listFailed(line.list ?? "")
         default: self = .listsChecked
         }

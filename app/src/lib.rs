@@ -8,6 +8,7 @@ pub mod companion;
 pub mod control;
 pub mod directives;
 pub mod events;
+pub mod extension;
 pub mod filter;
 pub mod http;
 pub mod intercept;

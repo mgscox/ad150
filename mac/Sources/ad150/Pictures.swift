@@ -53,6 +53,7 @@
                         let panel = StatusPanel(blocker: blocker, openWindow: {}, openSettings: {})
                         await draw(panel, "\(folder)/panel-\(name)-\(suffix).png", look)
                     }
+                    await draw(InstallSteps(browser: "Google Chrome"), "\(folder)/steps-\(suffix).png", look)
                     await draw(SettingsView(blocker: states[0].1), "\(folder)/settings-\(suffix).png", look)
                 }
                 NSApp.terminate(nil)
