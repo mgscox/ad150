@@ -39,8 +39,8 @@ Open a few sites you know. Check that pages load, ads are gone, and you can stil
 and play video. If something breaks, turn off the proxy (step 1 below) and try again: if
 it then works, ad150 was the cause.
 
-To have cookie banners refused, click ad150's button in Safari's toolbar and turn on "Reject
-cookie banners". It is off to begin with.
+Cookie banners are refused too. To leave them alone, click ad150's button in Safari's toolbar
+and turn off "Reject cookie banners".
 
 ## After ad150 changes
 

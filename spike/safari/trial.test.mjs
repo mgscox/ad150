@@ -91,7 +91,7 @@ describe("Safari's engine", { concurrency: 3, timeout: 25_000 }, () => {
     assert.equal(await proxy.exited, 1);
   }));
 
-  const rejectCookies = (browser) => browser.inPopup(`
+  const flipSwitch = (browser) => browser.inPopup(`
     await new Promise((resolve) => {
       const check = () => document.body.dataset.ready === "" && resolve();
       new MutationObserver(check).observe(document.body, { attributes: true });
@@ -100,7 +100,7 @@ describe("Safari's engine", { concurrency: 3, timeout: 25_000 }, () => {
     const box = document.getElementById("rejectCookies");
     const before = box.checked;
     await new Promise((resolve) => {
-      browser.storage.local.onChanged.addListener(({ rejectCookies }) => rejectCookies?.newValue && resolve());
+      browser.storage.local.onChanged.addListener(({ rejectCookies }) => rejectCookies?.newValue === !before && resolve());
       box.click();
     });
     return before;`);
@@ -118,12 +118,13 @@ describe("Safari's engine", { concurrency: 3, timeout: 25_000 }, () => {
     return await browser.run(`return getComputedStyle(document.getElementById("held")).opacity`) === "0";
   };
 
-  test("leaves cookie banners alone until the switch is turned on", inWorld(async ({ browser, url }) => {
-    await browser.go(`${url("one.test")}onetrust`);
-    assert.equal(await answering(browser), false);
-    assert.equal(await rejectCookies(browser), false);
+  test("refuses cookies from the start, and not once the switch is turned off", inWorld(async ({ browser, url }) => {
     await browser.go(`${url("one.test")}onetrust`);
     assert.equal(await answering(browser), true);
+    assert.equal(await flipSwitch(browser), true);
+    await browser.go(`${url("one.test")}onetrust`);
+    assert.equal(await answering(browser), false);
+    assert.equal(await flipSwitch(browser), false);
     // Nor on sites that ad150 never decrypts.
     await browser.inPopup(`await browser.storage.local.set({ added: ["one.test"] })`);
     await browser.go(`${url("one.test")}onetrust`);
@@ -131,7 +132,6 @@ describe("Safari's engine", { concurrency: 3, timeout: 25_000 }, () => {
   }));
 
   test("refuses cookies", inWorld(async ({ browser, url }) => {
-    await rejectCookies(browser);
     for (const [kind, expected] of [["onetrust", []], ["cookiebot", []], ["didomi", []], ["quantcast", []], ["sourcepoint", []], ["onetrust-refuse", "refused"], ["sourcepoint-refuse", "refused"]]) {
       await browser.go(url("one.test") + kind);
       assert.deepEqual(await choice(browser), expected, kind);
@@ -139,7 +139,6 @@ describe("Safari's engine", { concurrency: 3, timeout: 25_000 }, () => {
   }));
 
   test("hides a banner with no free way to refuse, without an answer", inWorld(async ({ browser, url }) => {
-    await rejectCookies(browser);
     for (const [kind, holder] of [["onetrust-notice", "onetrust-banner-sdk"], ["didomi-subscribe", "didomi-popup"], ["pay", "sp_message_container_7"]]) {
       await browser.go(url("one.test") + kind);
       await gone(browser, holder);

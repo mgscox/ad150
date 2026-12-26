@@ -10,8 +10,13 @@ const hiding = (selectors) => selectors.map((selector) => `${selector}{display:n
 const addStyles = async ({ tab, frameId }, css) =>
   css && browser.scripting.insertCSS({ target: { tabId: tab.id, frameIds: [frameId] }, css, origin: "USER" });
 
+// Switching this extension on is the user's yes to refusing cookies, unless they chose otherwise in its menu.
+const chosen = browser.storage.local.get("rejectCookies").then(
+  (saved) => "rejectCookies" in saved || browser.storage.local.set({ rejectCookies: true }));
+
 // Not on sites that ad150 never decrypts.
 async function rejectCookies(sender, url) {
+  await chosen;
   const [page, top] = await Promise.all([describe(hostOf(url)), describe(hostOf(sender.tab.url))]);
   if (!page.on || !top.on || !(await settings()).rejectCookies) return;
   await addStyles(sender, ANSWERING);

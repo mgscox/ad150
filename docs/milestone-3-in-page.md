@@ -126,7 +126,8 @@ the settings page, which the popup links to.
 
 ## Cookie banners
 
-"Reject cookie banners" on the settings page is off by default. With it on, the extension
+"Reject cookie banners" on the settings page is off by default, except in Safari, where
+switching on the extension is the choice. With it on, the extension
 runs Consent-O-Matic's engine in each page and refuses every kind of consent. It has rules
 for OneTrust, Cookiebot, Didomi, Sourcepoint and Quantcast. With it off, none of that code
 is loaded. It never runs on a site where ad150 is off, or while the app is not running.
