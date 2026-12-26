@@ -34,8 +34,8 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 - **Turning it on** takes one button. macOS then asks two things itself: to allow the filter,
   and for a password to trust this Mac's certificate. The certificate's key is made in the
   Secure Enclave and cannot be copied.
-- **The window** shows the state, how many requests were blocked today and in the last seven
-  days, the browsers, and the age of the filter lists. It lives in the system bar, and in the
+- **The window** shows the state, how many requests were blocked and cookie banners handled
+  today and in the last seven days, the browsers, and the age of the filter lists. It lives in the system bar, and in the
   Dock only while it has a window open.
 - **It is told totals, never sites.** The extension answers with them when asked, once a second.
 - **Pausing or quitting stops the extension**, and browsers go direct. At a restart or logout it

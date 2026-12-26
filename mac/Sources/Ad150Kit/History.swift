@@ -1,6 +1,6 @@
 import Foundation
 
-/// How many requests were blocked on each day. Numbers only, never sites.
+/// How many requests were blocked, or cookie banners handled, on each day. Numbers only, never sites.
 public struct History: Codable, Equatable, Sendable {
     public struct Day: Identifiable, Equatable, Sendable {
         public var date: Date

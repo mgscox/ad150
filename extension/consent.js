@@ -2232,6 +2232,14 @@ function withoutRefusal() {
   return { kind, accept, options };
 }
 
+// Tells ad150 that a banner was dealt with, for its totals. Once a page.
+let counted = false;
+function count() {
+  if (counted) return;
+  counted = true;
+  chrome.runtime.sendMessage({ ask: "handled" }).catch(() => {});
+}
+
 // The worker hides such a banner, or says to accept it, which happens the next time the
 // engine looks: by then a banner still being built may have grown a way to refuse.
 let verdict;
@@ -2241,7 +2249,9 @@ function clear({ kind, accept, options }) {
     const id = new URLSearchParams(location.search).get("message_id"); // Sourcepoint's.
     chrome.runtime.sendMessage({ ask: "banner", kind, id }).catch(() => null).then((answer) => {
       verdict = answer;
-      if (answer === "hidden") console.info("ad150 hid a cookie banner with no free way to refuse");
+      if (answer !== "hidden") return;
+      console.info("ad150 hid a cookie banner with no free way to refuse");
+      count();
     });
   } else if (verdict === "accept") {
     verdict = "accepted";
@@ -2249,6 +2259,7 @@ function clear({ kind, accept, options }) {
     if (options) return opened("yes") && options.click();
     accept?.click();
     console.info("ad150 accepted a cookie banner with no free way to refuse");
+    count();
   }
 }
 
@@ -2258,7 +2269,10 @@ const findCMP = ConsentEngine.prototype.findCMP;
 ConsentEngine.prototype.findCMP = function () {
   const button = [...document.querySelectorAll(REFUSES)].find((each) => shown(each) && !pays(each));
   button?.click(); // Again if it is still there next time: the page may not have been ready.
-  if (button && !refused) console.info("ad150 refused a cookie banner");
+  if (button && !refused) {
+    console.info("ad150 refused a cookie banner");
+    count();
+  }
   refused ||= Boolean(button);
   if (refused) return [];
   const banner = withoutRefusal();
@@ -2277,6 +2291,7 @@ function acceptOnlyWhatIsRequired() {
     observer.disconnect();
     save.click();
     console.info("ad150 accepted only the cookies this site insists on");
+    count();
   }).observe(save, { attributes: true, attributeFilter: ["disabled"] });
   for (const pair of document.querySelectorAll(".pur-buttons-container")) {
     const [accept, refuse] = pair.querySelectorAll("button");
@@ -2289,8 +2304,9 @@ function start() {
     // The engine only shows again what its last rule hid.
     document.querySelectorAll(".ConsentOMatic-CMP-Hider").forEach((element) => element.classList.remove("ConsentOMatic-CMP-Hider"));
     acceptOnlyWhatIsRequired();
-    if (handled) console.info(`ad150 finished with the ${cmpName} cookie banner`);
-    else console.debug("ad150 stopped looking for a cookie banner");
+    if (!handled) return console.debug("ad150 stopped looking for a cookie banner");
+    console.info(`ad150 finished with the ${cmpName} cookie banner`);
+    count();
   });
 }
 if (document.contentType === "text/html") {

@@ -22,8 +22,10 @@
                     busy.blockerStarted()
                     busy.record(total: count, at: .now.addingTimeInterval(-86400 * Double(ago)))
                 }
+                var banners = History()
+                banners.record(total: 14)
                 let states: [(String, Blocker)] = [
-                    ("blocking", Blocker(showing: .blocking, lists: lists, history: busy)),
+                    ("blocking", Blocker(showing: .blocking, lists: lists, history: busy, banners: banners)),
                     ("new", Blocker(showing: .new, lists: [], history: History())),
                     (
                         "asking",

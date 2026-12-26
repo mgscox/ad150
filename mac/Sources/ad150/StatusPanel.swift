@@ -34,6 +34,10 @@ struct StatusPanel: View {
                         Text(days.last?.count ?? 0, format: .number)
                             .font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
                         Text("blocked today").font(.callout).foregroundStyle(.secondary)
+                        if blocker.countsBanners {
+                            Text("\(blocker.banners.days(1).last?.count ?? 0) cookie banners")
+                                .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                        }
                     }
                     Spacer()
                     WeekChart(days: days, showsDays: false).frame(width: 128, height: 44)

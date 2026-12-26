@@ -33,5 +33,12 @@ listener.newConnectionHandler = { connection in
 }
 listener.stateUpdateHandler = { if $0 == .ready { print(#"{"event":"listening","port":\#(listener.port!.rawValue)}"#) } }
 listener.start(queue: .main)
-DispatchQueue.global().async { while readLine() != nil {}; exit(0) }
+DispatchQueue.global().async {
+  while readLine() != nil {
+    var room = [UInt8](repeating: 0, count: 65536)
+    let length = ad150_report(&room, room.count)
+    print(String(decoding: room.prefix(length), as: UTF8.self))
+  }
+  exit(0)
+}
 dispatchMain()

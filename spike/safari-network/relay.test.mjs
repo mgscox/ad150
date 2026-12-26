@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { before, describe, test } from "node:test";
+import { pages as banners } from "../cookie-banner-pages.mjs";
 import { prepare, startBrowser } from "../safari/harness.mjs";
 import { createWorld } from "../world.mjs";
 
@@ -15,6 +16,7 @@ const root = resolve(here, "../..");
 // some 10 MB waiting on one connection, with or without ad150, so those at once are smaller.
 const text = (kilobytes) => "0123456789abcdef".repeat(kilobytes * 64);
 const pages = {
+  ...banners,
   "/page": { body: `<p id="promo" class="promo">ad</p><p id="news">news</p>` },
   "/8192": { body: text(8192) },
   "/512": { body: text(512) },
@@ -39,20 +41,22 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
     writeFileSync(join(world.dir, "log-requests"), "");
     const child = spawn(stand, [world.dir], { stdio: ["pipe", "pipe", "inherit"] });
     t.after(() => child.kill("SIGKILL"));
-    const log = [];
+    const log = [], asked = [];
     const port = await new Promise((resolve, reject) => {
       child.once("exit", () => reject(new Error("the stand-in did not start")));
       createInterface({ input: child.stdout }).on("line", (line) => {
         const entry = JSON.parse(line);
         log.push(entry);
         if (entry.event === "listening") resolve(entry.port);
+        if (entry.event === "status") asked.shift()?.(entry);
       });
     });
     const browser = await startBrowser(parts, world.dir, world.dir);
     t.after(browser.close);
     browser.use(port);
     assert.equal((await browser.go(`${world.url("one.test")}page`)).event, "loaded");
-    await run({ ...world, browser, log });
+    const report = () => new Promise((resolve) => (asked.push(resolve), child.stdin.write("report\n")));
+    await run({ ...world, browser, log, report });
   };
 
   test("decrypts, blocks and hides", inWorld(async ({ browser, log, url }) => {
@@ -62,6 +66,18 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
     assert.ok(log.some(({ url }) => url?.endsWith("/page")));
     await browser.run(`return new Promise((resolve) => new ResizeObserver(([{ contentRect }]) => contentRect.width === 0 && resolve(true)).observe(document.getElementById("promo")))`);
     assert.ok(await browser.run(`return document.getElementById("news").offsetWidth > 0`));
+  }));
+
+  test("counts the cookie banners it deals with, and not pages without one", inWorld(async ({ browser, report, url }) => {
+    assert.equal((await report()).banners, 0);
+    let expected = 0;
+    // One refused by its button, one through its choices, and one hidden.
+    for (const kind of ["onetrust-refuse", "sourcepoint", "onetrust-notice"]) {
+      await browser.go(url("one.test") + kind);
+      expected++;
+      for (let tries = 0; tries < 40 && (await report()).banners < expected; tries++) await new Promise((resolve) => setTimeout(resolve, 200));
+      assert.equal((await report()).banners, expected, kind);
+    }
   }));
 
   test("carries large pages whole, many at once", inWorld(async ({ browser, url }) => {

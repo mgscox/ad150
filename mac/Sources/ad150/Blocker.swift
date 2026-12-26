@@ -19,6 +19,8 @@ import ServiceManagement
     private(set) var state = State.paused
     private(set) var lists: [FilterList] = []
     private(set) var history: History
+    /// Cookie banners the Safari extension has refused or hidden.
+    private(set) var banners: History
     private(set) var isUpdatingLists = false
     private(set) var failedLists: Set<String> = []
     /// Browsers on this Mac that ad150 can filter, by name.
@@ -50,15 +52,19 @@ import ServiceManagement
 
     init() {
         saves = true
-        let saved = UserDefaults.standard.data(forKey: "history")
-        history = saved.flatMap { try? JSONDecoder().decode(History.self, from: $0) } ?? History()
+        history = Self.saved("history")
+        banners = Self.saved("banners")
     }
 
     /// For pictures of the app: made-up contents, and nothing runs.
-    init(showing state: State, lists: [FilterList], history: History, isFresh: Bool = false) {
+    init(
+        showing state: State, lists: [FilterList], history: History, banners: History = History(),
+        isFresh: Bool = false
+    ) {
         saves = false
         refusesCookies = !isFresh
-        (self.state, self.lists, self.history, self.isFresh) = (state, lists, history, isFresh)
+        (self.state, self.lists, self.history, self.banners) = (state, lists, history, banners)
+        self.isFresh = isFresh
         browsers = ["Safari", "Google Chrome"]
         switchedOff = ["Google Chrome"]
     }
@@ -186,7 +192,7 @@ import ServiceManagement
             let isFirst = try await Filter.saved() == nil || !Trust.given
             state = isFirst ? .asking("Choose Allow, so that ad150 can filter your browsers.") : .starting
             try await Filter.switchOn()
-            history.blockerStarted()
+            countFromZero()
             if !Trust.given {
                 state = .asking("Approve this Mac’s certificate with your password.")
                 try await Filter.trust()
@@ -242,23 +248,38 @@ import ServiceManagement
         guard connection.status == .disconnected, now >= nextRestart else { return }
         nextRestart = now + .seconds(min(1 << restarts, 60))
         restarts = min(restarts + 1, 6)
-        history.blockerStarted()
+        countFromZero()
         try? connection.startVPNTunnel()
+    }
+
+    private static func saved(_ name: String) -> History {
+        let data = UserDefaults.standard.data(forKey: name)
+        return data.flatMap { try? JSONDecoder().decode(History.self, from: $0) } ?? History()
+    }
+
+    private func countFromZero() {
+        history.blockerStarted()
+        banners.blockerStarted()
+    }
+
+    private func record(_ total: Int, in kept: ReferenceWritableKeyPath<Blocker, History>, _ name: String) {
+        let before = self[keyPath: kept]
+        self[keyPath: kept].record(total: total)
+        if saves, self[keyPath: kept] != before {
+            UserDefaults.standard.set(try? JSONEncoder().encode(self[keyPath: kept]), forKey: name)
+        }
     }
 
     private func take(_ report: Report) {
         switch report {
-        case .status(let blocked, let lists):
+        case .status(let blocked, let handled, let lists):
             // A list that arrives makes up for failing before.
             for list in lists where list.updated != self.lists.first(where: { $0.id == list.id })?.updated {
                 failedLists.remove(list.name)
             }
             if self.lists != lists { self.lists = lists }
-            let before = history
-            history.record(total: blocked)
-            if saves, history != before {
-                UserDefaults.standard.set(try? JSONEncoder().encode(history), forKey: "history")
-            }
+            record(blocked, in: \.history, "history")
+            record(handled, in: \.banners, "banners")
         case .listFailed(let name): failedLists.insert(name)
         case .listsChecked: isUpdatingLists = false
         }

@@ -100,6 +100,7 @@ import SwiftUI
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.isMovableByWindowBackground = true
+            addSettingsButton(to: window)
         }
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -108,6 +109,18 @@ import SwiftUI
         if !window.setFrameUsingName(title) { window.center() }
         window.setFrameAutosaveName(title)
         return window
+    }
+
+    private func addSettingsButton(to window: NSWindow) {
+        let button = NSHostingView(
+            rootView: Button("Settings", systemImage: "gearshape") { [weak self] in self?.showSettings(nil) }
+                .labelStyle(.iconOnly).buttonStyle(.borderless).help("Settings")
+                .padding(.horizontal, 12))
+        button.frame.size = button.fittingSize
+        let holder = NSTitlebarAccessoryViewController()
+        holder.view = button
+        holder.layoutAttribute = .trailing
+        window.addTitlebarAccessoryViewController(holder)
     }
 
     private func show(_ window: NSWindow) {

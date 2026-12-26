@@ -5,12 +5,12 @@ import Testing
 
 @Test func readsWhatTheBlockerPrints() {
     let status =
-        #"{"event":"status","blocked":3,"lists":[{"name":"easylist","updated":60},{"name":"x","updated":null}]}"#
+        #"{"event":"status","blocked":3,"banners":2,"lists":[{"name":"easylist","updated":60},{"name":"x","updated":null}]}"#
     let lists = [
         FilterList(name: "easylist", updated: Date(timeIntervalSince1970: 60)),
         FilterList(name: "x", updated: nil),
     ]
-    #expect(Report(line: status) == .status(blocked: 3, lists: lists))
+    #expect(Report(line: status) == .status(blocked: 3, banners: 2, lists: lists))
     #expect(
         Report(line: #"{"event":"list not updated","list":"urlhaus","why":"x"}"#) == .listFailed("urlhaus"))
     #expect(Report(line: #"{"event":"lists checked"}"#) == .listsChecked)

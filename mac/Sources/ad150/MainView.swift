@@ -83,9 +83,10 @@ struct MainView: View {
     private var promises: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                promise("No browser extensions", "puzzlepiece.extension")
+                promise("Blocks ads without a browser extension", "shield")
                 promise("Reads secure pages, only on this Mac", "lock.desktopcomputer")
                 promise("Skips known banking and health sites", "building.columns")
+                promise("Optional Safari extension for cookie banners", "puzzlepiece.extension")
                 promise("macOS will ask for approval", "hand.raised")
             }
         }
@@ -100,25 +101,32 @@ struct MainView: View {
 
     private var numbers: some View {
         let days = blocker.history.days(7)
-        let today = days.last?.count ?? 0
-        let week = days.reduce(0) { $0 + $1.count }
         return Card {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Blocked today").foregroundStyle(.secondary)
-                        Text(today, format: .number)
-                            .font(.system(size: 40, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .contentTransition(reduceMotion ? .identity : .numericText(value: Double(today)))
-                            .animation(reduceMotion ? nil : .snappy, value: today)
-                    }
-                    Spacer()
-                    Text("\(week, format: .number) in 7 days").foregroundStyle(.secondary).monospacedDigit()
+                HStack(alignment: .top, spacing: 16) {
+                    total("Blocked today", days)
+                    if blocker.countsBanners { total("Cookie banners today", blocker.banners.days(7)) }
                 }
                 WeekChart(days: days).frame(height: 96)
             }
         }
+    }
+
+    private func total(_ title: String, _ days: [History.Day]) -> some View {
+        let today = days.last?.count ?? 0
+        let week = days.reduce(0) { $0 + $1.count }
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(title).foregroundStyle(.secondary)
+            Text(today, format: .number)
+                .font(.system(size: 40, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(reduceMotion ? .identity : .numericText(value: Double(today)))
+                .animation(reduceMotion ? nil : .snappy, value: today)
+            Text("\(week, format: .number) in 7 days").font(.callout).foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private var connections: some View {
@@ -137,8 +145,7 @@ struct MainView: View {
                         detail: on ? "On in Safari" : "Off in Safari"
                     ) {
                         if !on {
-                            Button("Turn On…") { Tidying.showSetting() }
-                                .help("Open Safari’s settings at the ad150 extension")
+                            InstallExtension()
                         }
                     }
                     Divider().padding(.leading, 36)
@@ -178,11 +185,22 @@ struct MainView: View {
 
 extension Blocker {
     var canUpdateLists: Bool { state == .blocking && !isUpdatingLists }
+
+    /// Once there is something to count, or something counting.
+    var countsBanners: Bool { refusesCookies == true || banners.days(7).contains { $0.count > 0 } }
 }
 
 extension Date {
     var ago: String {
         timeIntervalSinceNow > -60 ? "just now" : formatted(.relative(presentation: .named))
+    }
+}
+
+/// It comes with the app, but Safari has the user switch it on.
+struct InstallExtension: View {
+    var body: some View {
+        Button("Install Extension…") { Tidying.showSetting() }
+            .help("Opens Safari’s settings. Tick ad150, then choose Always Allow on Every Website.")
     }
 }
 
