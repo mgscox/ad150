@@ -9,6 +9,13 @@ const hiding = (selectors) => selectors.map((selector) => `${selector}{display:n
 const addStyles = async ({ tab, frameId }, css) =>
   css && browser.scripting.insertCSS({ target: { tabId: tab.id, frameIds: [frameId] }, css, origin: "USER" });
 
+// Only ad150 Lite's app names any, and only its extension has the file. In the full version the page
+// brings its own list (tools/build-scriptlets.mjs).
+async function runScripts({ tab, frameId }, calls) {
+  const { runInPage } = await import("./page-scripts.js");
+  await browser.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, world: "MAIN", injectImmediately: true, func: runInPage, args: [calls] });
+}
+
 // Not on sites that ad150 never decrypts.
 async function rejectCookies(sender, url) {
   const [page, top] = await Promise.all([describe(hostOf(url)), describe(hostOf(sender.tab.url))]);
@@ -36,6 +43,7 @@ async function answer(message, sender) {
   const { classes, ids, exceptions } = message;
   const found = await ask(message.ask === "page" ? { ask: "page", url } : { ask: "names", classes, ids, exceptions });
   if (!found) return null; // ad150 is not running.
+  if (found.scripts?.length) runScripts(sender, found.scripts).catch((error) => console.warn("page scripts:", error));
   await addStyles(sender, hiding(found.hide));
   if (message.ask === "page") await rejectCookies(sender, url).catch((error) => console.warn("cookie banners:", error)); // Hiding ads must go on.
   return { procedural: found.procedural, exceptions: found.exceptions, generic: found.generic };

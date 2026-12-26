@@ -5,7 +5,7 @@ use ad150::{
     control,
     events::Events,
     filter::{Filters, List, ListKind},
-    lists::{self, Https, Store, Updater},
+    lists::{self, Https, InUse, Store, Updater},
     pins::Pins,
     platform,
     proxy::Proxy,
@@ -85,7 +85,10 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     if let Some(store) = store {
         let fetch =
             Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
-        tokio::spawn(Updater { store, fetch, filters, events }.run(Arc::default()));
+        tokio::spawn(
+            Updater { lists: Arc::new(InUse::new(store, filters, true, |_, _| true)), fetch, events }
+                .run(Arc::default()),
+        );
     }
     proxy.serve(listener).await;
     Ok(())

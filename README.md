@@ -3,6 +3,9 @@
 Ad blocker for Safari, Chrome and Edge, as a Mac app. It decrypts the browser's traffic on the Mac, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
+**ad150 Lite** is a second version, for the App Store: Safari only, with no decryption and nothing
+of uBlock Origin's code. [How the two differ](docs/lite.md).
+
 - Milestone 1, routing: [docs/spike-1-routing.md](docs/spike-1-routing.md)
 - Milestone 2, decryption: [docs/milestone-2-decryption.md](docs/milestone-2-decryption.md)
 - Milestone 3, in the page: [docs/milestone-3-in-page.md](docs/milestone-3-in-page.md) (matches uBlock Origin on a 40-site sample)
@@ -12,7 +15,7 @@ full address, and passes on the rest. Sites on the never-decrypt list skip it en
 | Folder | What it is |
 | --- | --- |
 | `app/` | Rust. The blocker, as a library for the Mac app's network extension. Also `ad150-app`, the same as a local proxy, and `ad150-host`, the native messaging host Chrome starts for it |
-| `mac/` | The Mac app: a window, a system bar icon, the network extension that blocks, and the Safari extension. Swift |
+| `mac/` | The Mac app: a window, a system bar icon, the network extension that blocks, and the Safari extension. Swift. Both versions share all but an engine each |
 | `extension/` | Manifest V3 extension: PAC routing, hiding ads, page scripts, the popup. GPLv3 |
 | `store/` | The Chrome Web Store version: cookie banners only, sharing its code with `extension/`. [How to publish it](store/README.md) |
 | `site/` | <https://ad150.app>: the front page and the privacy policy |
@@ -24,11 +27,12 @@ full address, and passes on the rest. Sites on the never-decrypt list skip it en
 ## The Mac app
 
 Needs Xcode 26 or later, Rust and Node. This builds `mac/build/ad150.app` and opens it; it
-installs nothing:
+installs nothing. With `--lite` it builds `mac/build/ad150 Lite.app` instead:
 
     mac/build.sh --open
+    mac/build.sh --lite --open
 
-**To block, it has to be signed with a paid Apple developer account.** macOS runs a network
+**To block, the full version has to be signed with a paid Apple developer account.** macOS runs a network
 extension only from an app with a provisioning profile that allows it. Register `com.ad150.mac`
 and `com.ad150.mac.Network` with the Network Extensions and App Groups capabilities, or use
 identifiers of your own with `AD150_ID`, and put their profiles in `mac/profiles`: the top of
@@ -45,13 +49,17 @@ canary build; the app refuses Chromium and Chrome for Testing
 Rust comes from Homebrew's `rustup`, which is not on the PATH by default:
 
     export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
-    (cd app && cargo test && cargo build)
+    (cd app && cargo test && cargo build && cargo build --example safari_trial)
+    (cd app && cargo rustc --locked --release --lib --crate-type staticlib)
     node --test spike/*.test.mjs
+    node --test spike/safari*/*.test.mjs
     swift test --package-path mac
 
 Compare Chrome's verdict on public bad-certificate sites with and without the app (needs
 the internet, takes about 30 seconds):
 
     node spike/bad-certificates.mjs
+
+`spike/safari-lite` runs ad150 Lite's rules, extension and page scripts in Safari's engine.
 
 The tests never change this Mac's trust settings. Your everyday Chrome does not get the extension from them: the Mac app shows how to add it.

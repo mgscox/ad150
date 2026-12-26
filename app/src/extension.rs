@@ -34,6 +34,7 @@ pub struct Extensions(Mutex<Heard>);
 #[derive(Default)]
 struct Heard {
     banners: u64,
+    blocked: u64,
     browsers: BTreeMap<String, (Instant, bool)>,
 }
 
@@ -45,6 +46,16 @@ impl Extensions {
 
     pub fn banners(&self) -> u64 {
         self.0.lock().unwrap().banners
+    }
+
+    /// Requests that Safari blocked by the extension's own rules.
+    pub fn blocked_more(&self, count: u64) {
+        let blocked = &mut self.0.lock().unwrap().blocked;
+        *blocked = blocked.saturating_add(count);
+    }
+
+    pub fn blocked(&self) -> u64 {
+        self.0.lock().unwrap().blocked
     }
 
     /// When each browser's extension last spoke, and whether it was refusing cookies.

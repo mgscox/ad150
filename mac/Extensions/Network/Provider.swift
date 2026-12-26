@@ -43,6 +43,7 @@ final class Provider: NETransparentProxyProvider {
             let length = ad150_report(&room, room.count)
             return Data(room.prefix(length))
         case .updateLists: ad150_update_lists()
+        case .readLists: ad150_read_lists()
         case nil: break
         }
         return nil

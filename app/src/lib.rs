@@ -7,6 +7,8 @@ pub mod callers;
 pub mod companion;
 pub mod control;
 pub mod directives;
+#[cfg(target_os = "macos")]
+pub mod embedded;
 pub mod events;
 pub mod extension;
 pub mod filter;
@@ -15,11 +17,14 @@ pub mod intercept;
 pub mod link;
 pub mod lists;
 #[cfg(target_os = "macos")]
+pub mod lite;
+#[cfg(target_os = "macos")]
 pub mod network_extension;
 pub mod pins;
 pub mod platform;
 pub mod process;
 pub mod proxy;
 pub mod resolve;
+pub mod safari_rules;
 pub mod tape;
 pub mod upstream;

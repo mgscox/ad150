@@ -17,7 +17,7 @@ struct StatusPanel: View {
             HStack(spacing: 12) {
                 Emblem(state: blocker.state, size: 48)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(blocker.state.title).font(.headline)
+                    Text(blocker.title).font(.headline)
                     Text(blocker.detail).font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -33,7 +33,8 @@ struct StatusPanel: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(days.last?.count ?? 0, format: .number)
                             .font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
-                        Text("blocked today").font(.callout).foregroundStyle(.secondary)
+                        Text("blocked today").font(.callout)
+                            .foregroundStyle(.secondary)
                         if blocker.countsBanners {
                             Text("\(blocker.banners.days(1).last?.count ?? 0) cookie banners")
                                 .font(.callout).foregroundStyle(.secondary).monospacedDigit()
@@ -45,12 +46,14 @@ struct StatusPanel: View {
             }
             Divider()
             HStack(spacing: 8) {
-                Button("Open ad150", action: openWindow)
+                Button("Open \(blocker.edition.name)", action: openWindow)
                 Spacer()
                 Button("Settings", systemImage: "gearshape", action: openSettings).help("Settings")
                     .labelStyle(.iconOnly)
-                Button("Quit ad150", systemImage: "power") { NSApp.terminate(nil) }.help("Quit ad150")
-                    .labelStyle(.iconOnly)
+                Button("Quit \(blocker.edition.name)", systemImage: "power") { NSApp.terminate(nil) }.help(
+                    "Quit \(blocker.edition.name)"
+                )
+                .labelStyle(.iconOnly)
             }
         }
         .padding(16)

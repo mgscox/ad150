@@ -18,7 +18,8 @@ export const plist = (value) => {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">${xml(value)}</plist>\n`;
 };
 
-export function build(out = join(here, "build")) {
+/** `lite` puts ad150 Lite's extension in it. */
+export function build(out = join(here, "build"), { lite = false } = {}) {
   const app = join(out, "ad150 Safari trial.app");
   const appex = join(app, "Contents/PlugIns/ad150 Extension.appex");
   rmSync(app, { recursive: true, force: true });
@@ -34,7 +35,7 @@ export function build(out = join(here, "build")) {
   }));
 
   const resources = join(appex, "Contents/Resources");
-  execFileSync(join(safari, "web.sh"), [resources]);
+  execFileSync(join(safari, "web.sh"), [resources, ...(lite ? ["--lite"] : [])]);
 
   const swift = (...args) => execFileSync("swiftc", ["-O", "-target", `${process.arch === "arm64" ? "arm64" : "x86_64"}-apple-macos26.0`, ...args], { stdio: "inherit" });
   swift(join(here, "app/main.swift"), join(here, "app/Folder.swift"), join(safari, "Link.swift"), "-o", join(app, "Contents/MacOS/trial"));

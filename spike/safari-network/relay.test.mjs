@@ -34,7 +34,7 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
     execFileSync("cargo", ["rustc", "--locked", "--release", "--lib", "--crate-type", "staticlib"], { cwd: join(root, "app"), stdio: ["ignore", "ignore", "inherit"] });
     const network = join(root, "mac/Extensions/Network");
     execFileSync("swiftc", ["-O", "-swift-version", "5", join(network, "Relay.swift"), join(here, "test/main.swift"), "-o", stand,
-      "-import-objc-header", join(network, "ad150.h"), join(root, "app/target/release/libad150.a"),
+      "-import-objc-header", join(root, "mac/Sources/CAd150/include/ad150.h"), join(root, "app/target/release/libad150.a"),
       "-framework", "Security", "-framework", "CoreFoundation", "-framework", "SystemConfiguration"], { stdio: "inherit" });
   });
 

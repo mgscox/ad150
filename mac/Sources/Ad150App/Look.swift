@@ -9,29 +9,29 @@ extension Blocker {
         case .new: "Stopped before they reach your browser."
         case .asking(let what): what
         case .starting: "This takes a moment."
-        case .blocking where isFresh: "Access ad150 via the system bar icon."
+        case .blocking where isFresh: "Access \(edition.name) via the system bar icon."
         case .blocking:
             covered.isEmpty
                 ? "No browsers are switched on. Choose some in Settings."
                 : "Filtering \(covered.formatted())."
-        case .paused: "Your browsers are going straight to the internet."
+        case .paused: edition.whilePaused
         case .failed(let why): why
         }
     }
-}
 
-extension Blocker.State {
     var title: String {
-        switch self {
+        switch state {
         case .new: "Block ads and trackers"
-        case .asking: "macOS needs your approval"
+        case .asking: "\(edition.approver) needs your approval"
         case .starting: "Starting…"
         case .blocking: "Blocking ads"
         case .paused: "Paused"
         case .failed: "Not blocking"
         }
     }
+}
 
+extension Blocker.State {
     var symbol: String {
         switch self {
         case .new, .asking, .starting: "shield"

@@ -42,16 +42,37 @@ pub struct List {
     pub kind: ListKind,
 }
 
+/// Whose scripts the extension carries, for the lists to call by name.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Library {
+    /// All of uBlock Origin's. The names for a page go in a header of its response.
+    Ublock,
+    /// Our own, for ad150 Lite, which has no response to put a header in. The extension is told
+    /// when it asks about the page.
+    Ours,
+}
+
+impl Library {
+    fn table(self) -> Vec<Value> {
+        serde_json::from_str(match self {
+            Library::Ublock => include_str!("../data/scriptlets.json"),
+            Library::Ours => include_str!("../data/lite-scripts.json"),
+        })
+        .expect("the table is well formed")
+    }
+}
+
 /// Everything made from the lists, replaced as one when they change.
 struct Rules {
     engine: Engine,
     /// Pages where servers behind another name are left alone (`$cname`).
     aliases_allowed: Engine,
-    /// uBlock's names for the scripts. The scripts themselves are in the extension.
+    /// The names of the scripts. The scripts themselves are in the extension.
     scripts: Vec<String>,
 }
 
 pub struct Filters {
+    library: Library,
     rules: RwLock<Arc<Rules>>,
     /// By browser session. A request does not say which browser it came from, so
     /// whatever one of them lets through, all do.
@@ -162,7 +183,7 @@ fn within(host: &str, site: &str) -> bool {
 }
 
 impl Rules {
-    fn new(lists: impl IntoIterator<Item = List>) -> Self {
+    fn new(library: Library, lists: impl IntoIterator<Item = List>) -> Self {
         let mut set = FilterSet::new(false);
         let mut allowed = String::new();
         for List { text, kind } in lists {
@@ -185,8 +206,7 @@ impl Rules {
         // The engine expects to hold the scripts and to write out calls to them.
         // It gets empty functions with telling names, so that the calls can be
         // turned back into a name and arguments for the extension.
-        let table: Value = serde_json::from_str(include_str!("../data/scriptlets.json")).unwrap();
-        let table = table.as_array().unwrap();
+        let table = library.table();
         let name = |script: &Value| script["name"].as_str().unwrap().to_owned();
         engine.use_resources(table.iter().enumerate().map(|(index, script)| Resource {
             name: name(script),
@@ -198,12 +218,28 @@ impl Rules {
         }));
         Self { engine, aliases_allowed, scripts: table.iter().map(name).collect() }
     }
+
+    /// Which scripts to run with which arguments, from the calls that the engine writes.
+    fn calls(&self, written: &str) -> Vec<Value> {
+        let call = |line: &str| {
+            let (index, arguments) = line.strip_prefix('s')?.strip_suffix(')')?.split_once('(')?;
+            let mut call = vec![json!(self.scripts.get(index.parse::<usize>().ok()?)?)];
+            call.extend(serde_json::from_str::<Vec<Value>>(&format!("[{arguments}]")).ok()?);
+            Some(Value::from(call))
+        };
+        written.lines().filter_map(call).collect()
+    }
 }
 
 impl Filters {
     pub fn new(lists: impl IntoIterator<Item = List>) -> Self {
+        Self::with(Library::Ublock, lists)
+    }
+
+    pub fn with(library: Library, lists: impl IntoIterator<Item = List>) -> Self {
         Self {
-            rules: RwLock::new(Arc::new(Rules::new(lists))),
+            library,
+            rules: RwLock::new(Arc::new(Rules::new(library, lists))),
             settings: RwLock::default(),
             next_session: AtomicU64::new(0),
             counts: Mutex::default(),
@@ -213,7 +249,7 @@ impl Filters {
 
     /// Swaps in other lists. Until they are ready, requests are held to the old ones.
     pub fn replace(&self, lists: impl IntoIterator<Item = List>) {
-        let rules = Arc::new(Rules::new(lists));
+        let rules = Arc::new(Rules::new(self.library, lists));
         *self.rules.write().unwrap() = rules;
     }
 
@@ -325,18 +361,7 @@ impl Filters {
             return None;
         }
         let rules = self.rules();
-        let calls: Vec<Value> = rules
-            .engine
-            .url_cosmetic_resources(url)
-            .injected_script
-            .lines()
-            .filter_map(|line| {
-                let (index, arguments) = line.strip_prefix('s')?.strip_suffix(')')?.split_once('(')?;
-                let mut call = vec![json!(rules.scripts.get(index.parse::<usize>().ok()?)?)];
-                call.extend(serde_json::from_str::<Vec<Value>>(&format!("[{arguments}]")).ok()?);
-                Some(Value::from(call))
-            })
-            .collect();
+        let calls = rules.calls(&rules.engine.url_cosmetic_resources(url).injected_script);
         if calls.is_empty() {
             return None;
         }
@@ -359,13 +384,18 @@ impl Session {
             // What to hide on a page, before looking at what is on it.
             Some("page") => {
                 let url = question["url"].as_str().unwrap_or("");
-                let found = filters.rules().engine.url_cosmetic_resources(url);
-                json!({
+                let rules = filters.rules();
+                let found = rules.engine.url_cosmetic_resources(url);
+                let mut answer = json!({
                     "hide": found.hide_selectors,
                     "procedural": found.procedural_actions,
                     "exceptions": found.exceptions,
                     "generic": !found.generichide,
-                })
+                });
+                if filters.library == Library::Ours {
+                    answer["scripts"] = rules.calls(&found.injected_script).into();
+                }
+                answer
             }
             // Which of the class names and ids on a page belong to ads.
             Some("names") => {
@@ -641,5 +671,19 @@ mod tests {
         assert_eq!(session.answer(&json!({"ask": "count", "site": "site.test"})), json!({"blocked": 0}));
         drop(session);
         assert!(blocks("https://www.site.test/"));
+    }
+
+    #[test]
+    fn gives_lites_scripts_with_the_page_and_ublocks_only_in_the_header() {
+        let rules = "one.test##+js(set, a.b, true)\none.test##+js(trusted-rpnt, script, a, b)";
+        let list = |kind| [List { text: rules.to_owned(), kind }];
+        let ask = json!({"ask": "page", "url": "https://one.test/"});
+        let scripts = |library, kind| {
+            Arc::new(Filters::with(library, list(kind))).session().answer(&ask)["scripts"].clone()
+        };
+        let set = json!(["set-constant", "a.b", "true"]);
+        assert_eq!(scripts(Library::Ours, ListKind::Ordinary), json!([set]));
+        assert_eq!(scripts(Library::Ours, ListKind::Trusted).as_array().unwrap().len(), 2);
+        assert_eq!(scripts(Library::Ublock, ListKind::Trusted), Value::Null);
     }
 }
