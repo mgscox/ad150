@@ -28,6 +28,10 @@ const oneTrust = (options, extra = "") => banner(`<div id="onetrust-consent-sdk"
       <input type="checkbox" class="category-switch-handler" name="${title}" checked></div>`).join("")}
     <button class="save-preference-btn-handler" onclick="save(ticked())">Confirm</button></div></div>` : ""}</div>`);
 
+const google = (refuse) => banner(`<div class="glue-cookie-notification-bar" id="glue-cookie-notification-bar-1" role="region">
+  <p>We use cookies <a href="https://policies.google.com/technologies/cookies">Learn more</a></p>
+  <button class="glue-cookie-notification-bar__accept" onclick="save('everything')">Agree</button>${refuse}</div>`);
+
 // Sourcepoint's banner is a frame from another site, which tells the page when it is done.
 // It keeps the page from scrolling meanwhile.
 const sourcepoint = (path) => `<html class="sp-message-open"><style>
@@ -64,6 +68,8 @@ export const pages = {
   "/onetrust": oneTrust(true),
   "/onetrust-notice": oneTrust(false),
   "/onetrust-refuse": oneTrust(true, `<button id="onetrust-reject-all-handler" onclick="save('refused')">Reject all</button>`),
+  "/google-refuse": google(`<button class="glue-cookie-notification-bar__reject" onclick="save('refused')">No thanks</button>`),
+  "/google-notice": google(""),
   "/cookiebot-refuse": banner(`<div id="CybotCookiebotDialog"><button id="CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll" onclick="save('everything')">Allow all</button>
     <button id="CybotCookiebotDialogBodyButtonDecline" onclick="save('refused')">Deny</button></div>`),
   "/didomi-refuse": didomi("Refuser"),

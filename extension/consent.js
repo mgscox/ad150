@@ -2160,6 +2160,7 @@ const ACCEPTS = [
   "#didomi-notice-agree-button",
   ".qc-cmp2-summary-buttons button[mode=primary]",
   ".sp_choice_type_11", ".sp_choice_type_ACCEPT_ALL",
+  ".glue-cookie-notification-bar__accept",
 ].join();
 const click = ClickAction.prototype.execute;
 ClickAction.prototype.execute = async function (...args) {
@@ -2182,6 +2183,7 @@ const BANNERS = {
   didomi: "#didomi-notice, .didomi-notice-banner, #didomi-popup",
   quantcast: ".qc-cmp2-container",
   sourcepoint: ".message-container",
+  google: ".glue-cookie-notification-bar", // On Google's own sites. The engine has no rules for it.
 };
 const PAY = /\bpay|subscri|\babo\b|abonn|\blog ?in\b|\bsign ?in\b|anmelden|einloggen|connecter/i;
 const FREE = /reject|refus|declin|deny|setting|preferenc|option|manage|customi|choice|without|necessary|essential|ablehn|einstell|ohne|notwendig|param[eè]tr|sans|g[eé]rer|personnalis|rechaz|configur|rifiut|weiger|instell|afvis|indstill/i;
@@ -2193,6 +2195,7 @@ const pays = ({ innerText: text }) => PAY.test(text) && !/without|ohne|sans/i.te
 const REFUSES = [
   "#onetrust-reject-all-handler", "#CybotCookiebotDialogBodyButtonDecline",
   "#didomi-notice-disagree-button", ".didomi-continue-without-agreeing", ".sp_choice_type_13",
+  ".glue-cookie-notification-bar__reject",
 ].join();
 // Sourcepoint's options open in a frame of their own, on the same site as the banner.
 const OPENED = "ad150-accept-or-pay";

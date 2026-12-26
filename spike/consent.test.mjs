@@ -50,6 +50,7 @@ describe(`cookie banners, ${version}`, { concurrency: 4, timeout: 50_000 }, () =
   for (const [kind, holder, accepted] of [
     ["onetrust-notice", "#onetrust-banner-sdk", "everything"],
     ["didomi-subscribe", "#didomi-popup", "everything"],
+    ["google-notice", ".glue-cookie-notification-bar", "everything"],
     ["pay", "#sp_message_container_7", "everything"],
     ["pay-options", "#sp_message_container_7", { ads: true, profiles: true, social: false }],
   ]) {
@@ -76,7 +77,7 @@ describe(`cookie banners, ${version}`, { concurrency: 4, timeout: 50_000 }, () =
       { options: true, overflow: "hidden" });
   }));
 
-  for (const kind of ["onetrust", "cookiebot", "didomi", "sourcepoint"]) {
+  for (const kind of ["onetrust", "cookiebot", "didomi", "sourcepoint", "google"]) {
     test(`presses the button that refuses on ${kind}`, rejecting(true, async ({ url }, tab) => {
       await tab.load(`${url("one.test")}${kind}-refuse`);
       assert.equal(await choice(tab), "refused");

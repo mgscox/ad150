@@ -129,7 +129,8 @@ the settings page, which the popup links to.
 "Reject cookie banners" on the settings page is on by default, as adding the extension is the
 choice. With it on, the extension
 runs Consent-O-Matic's engine in each page and refuses every kind of consent. It has rules
-for OneTrust, Cookiebot, Didomi, Sourcepoint and Quantcast. With it off, none of that code
+for OneTrust, Cookiebot, Didomi, Sourcepoint and Quantcast. ad150 itself adds the banner on
+Google's own sites, such as developer.chrome.com. With it off, none of that code
 is loaded. It never runs on a site where ad150 is off. In Chrome it works without the app too.
 
 Where a banner has a button that refuses everything, ad150 presses that first. It does not

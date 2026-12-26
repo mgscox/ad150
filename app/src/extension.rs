@@ -7,15 +7,22 @@
 
 use crate::http::{Body, empty};
 use http_body_util::{BodyExt, Limited};
-use hyper::{Method, Request, StatusCode, body::Incoming, header};
+use hyper::{
+    Method, Request, StatusCode,
+    body::Incoming,
+    header::{self, HeaderValue},
+};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Mutex, time::Instant};
 
 /// Reserved for examples (RFC 5737), so no site is ever here.
 pub const HOST: &str = "192.0.2.150";
-/// Follow from the keys in the manifests. The Chrome Web Store gives its copy a key of its own,
-/// to be added here.
-const ORIGINS: &[&str] = &["chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl"];
+/// Added to Chrome by hand, which follows from the key in the manifest, and from the Chrome Web
+/// Store, which gives its copy a key of its own.
+const ORIGINS: [&str; 2] = [
+    "chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl",
+    "chrome-extension://bfeppbdanakpgkkbpnhligglmhcjjnji",
+];
 const LARGEST: usize = 1024;
 /// Far more than there are browsers to name.
 const MOST: usize = 8;
@@ -66,11 +73,8 @@ impl Extensions {
     }
 
     pub async fn answer(&self, request: Request<Incoming>) -> hyper::Response<Body> {
-        let ours = request.method() == Method::POST
-            && request
-                .headers()
-                .get(header::ORIGIN)
-                .is_some_and(|origin| ORIGINS.iter().any(|ours| origin == ours));
+        let ours =
+            request.method() == Method::POST && request.headers().get(header::ORIGIN).is_some_and(is_ours);
         if !ours {
             return empty(StatusCode::FORBIDDEN);
         }
@@ -84,9 +88,22 @@ impl Extensions {
     }
 }
 
+fn is_ours(origin: &HeaderValue) -> bool {
+    ORIGINS.iter().any(|ours| origin == ours)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_its_own_extensions() {
+        let ours = |origin| is_ours(&HeaderValue::from_static(origin));
+        assert!(ours("chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl"));
+        assert!(ours("chrome-extension://bfeppbdanakpgkkbpnhligglmhcjjnji"));
+        assert!(!ours("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        assert!(!ours("https://site.test"));
+    }
 
     #[test]
     fn hears_only_what_it_knows() {
