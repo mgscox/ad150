@@ -17,7 +17,8 @@ final class FullEngine: Engine {
         ],
         approver: "macOS", whilePaused: "Your browsers are going straight to the internet.",
         withoutLogin: "Without this, blocking stops when the Mac restarts, until you open ad150.",
-        choosesBrowsers: true, isRemovable: true, stopsOnQuit: true)
+        choosesBrowsers: true, isRemovable: true, stopsOnQuit: true,
+        promo: Promo.view)
     var hasStarted: () -> Void = {}
 
     private var connection: NEVPNConnection?

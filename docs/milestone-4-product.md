@@ -56,6 +56,9 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 - **It opens at login** once turned on, unless that is switched off in its settings. macOS does
   not start the extension by itself, so without the app nothing is blocked.
 - **Settings** also choose the browsers, and take back both approvals.
+- **A small card offers to buy the developer a coffee**, in the window until it is closed, and in
+  Settings. It opens `https://ad150.app/coffee`, which has to redirect to the donation page before
+  release. Lite does not have it.
 - **Cookie banners need an extension in each browser**, which is optional. The window lists every
   browser on the Mac, supported or not, and whether its extension is on. The app cannot add one
   itself, so a button opens Safari's setting, or the Chrome Web Store in the browser it is for.
