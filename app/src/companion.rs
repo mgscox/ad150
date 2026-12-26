@@ -4,10 +4,12 @@
 use crate::{filter::Filters, lists::Store};
 use serde_json::{Value, json};
 
-pub fn status(filters: &Filters, store: Option<&Store>) -> Value {
+/// `banners` is how many cookie banners the Safari extension says it has dealt with.
+pub fn status(filters: &Filters, banners: u64, store: Option<&Store>) -> Value {
     json!({
         "event": "status",
         "blocked": filters.blocked(),
+        "banners": banners,
         "lists": store.map_or_else(Vec::new, Store::dates),
     })
 }

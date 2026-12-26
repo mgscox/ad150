@@ -29,7 +29,10 @@ use std::{
     os::fd::IntoRawFd,
     os::unix::net::UnixStream,
     path::PathBuf,
-    sync::{Arc, OnceLock},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -55,6 +58,8 @@ struct Blocker {
     update_lists: Arc<Notify>,
 }
 
+/// Cookie banners the Safari extension has dealt with.
+static BANNERS: AtomicU64 = AtomicU64::new(0);
 static KEPT: Kept = Kept::new();
 static BLOCKER: OnceLock<Blocker> = OnceLock::new();
 
@@ -75,6 +80,10 @@ async fn answer(mut listener: Listener, session: Arc<Session>) {
                 let question: Value = serde_json::from_str(&line)?;
                 let answer = match question["ask"].as_str() {
                     Some("page" | "names") => json!(session.answer(&question)),
+                    Some("handled") => {
+                        BANNERS.fetch_add(1, Ordering::Relaxed);
+                        json!({})
+                    }
                     _ => Value::Null,
                 };
                 write
@@ -185,7 +194,9 @@ pub extern "C" fn ad150_connect() -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ad150_report(out: *mut u8, room: usize) -> usize {
     let Some(blocker) = BLOCKER.get() else { return 0 };
-    let mut lines = companion::status(&blocker.proxy.filters, blocker.store.as_deref()).to_string();
+    let mut lines =
+        companion::status(&blocker.proxy.filters, BANNERS.load(Ordering::Relaxed), blocker.store.as_deref())
+            .to_string();
     for event in KEPT.take() {
         lines.push('\n');
         lines.push_str(&event.to_string());

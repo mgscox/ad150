@@ -36,6 +36,7 @@ async function clearBanner(message, sender) {
 async function answer(message, sender) {
   if (message.ask === "styles") return addStyles(sender, message.css).then(() => ({}));
   if (message.ask === "banner") return clearBanner(message, sender);
+  if (message.ask === "handled") return ask({ ask: "handled" }); // Only that there was one, not where.
   // A frame with no address of its own belongs to the page that made it.
   const url = /^https?:/.test(sender.url) ? sender.url : sender.tab.url;
   const { classes, ids, exceptions } = message;
