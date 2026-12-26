@@ -47,63 +47,18 @@ struct TidierState: View {
 }
 
 /// No browser lets an app add an extension by itself. Safari's comes with the app and only has
-/// to be switched on. Others need it added by hand until it is in the Chrome Web Store.
+/// to be switched on. Others add it from the Chrome Web Store, once the user agrees there.
 struct InstallExtension: View {
     var browser: String
-    @State private var isExplaining = false
 
     var body: some View {
         Button("Install Extension…") {
-            if browser == "Safari" { Tidying.showSetting() } else { isExplaining = true }
+            if browser == "Safari" { Tidying.showSetting() } else { Tidying.openStore(in: browser) }
         }
         .help(
             browser == "Safari"
                 ? "Opens Safari’s settings. Tick ad150, then choose Always Allow on Every Website."
-                : "Shows how to add it to \(browser)"
+                : "Opens the Chrome Web Store in \(browser)"
         )
-        .popover(isPresented: $isExplaining, arrowEdge: .bottom) { InstallSteps(browser: browser) }
-    }
-}
-
-struct InstallSteps: View {
-    var browser: String
-    /// Where the switch is on that page.
-    private var developerMode: String { browser == "Microsoft Edge" ? "on the left" : "top right" }
-    private var address: String { browser == "Microsoft Edge" ? "edge://extensions" : "chrome://extensions" }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Add ad150 to \(browser)").font(.headline)
-            step(1, "Open \(address)") {
-                Button("Copy") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(address, forType: .string)
-                }
-                .help("Copy the address, to paste in \(browser)")
-            }
-            step(2, "Turn on Developer mode, \(developerMode)") {}
-            step(3, "Drag folder onto page") {
-                Button("Show Folder") {
-                    guard let folder = Bundle.main.resourceURL?.appending(path: "ad150 for Chrome") else {
-                        return
-                    }
-                    NSWorkspace.shared.activateFileViewerSelecting([folder])
-                }
-            }
-            Text("Keep ad150 in Applications: \(browser) uses the folder inside it.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(16)
-        .frame(width: 340)
-    }
-
-    private func step(_ number: Int, _ text: String, @ViewBuilder _ button: () -> some View) -> some View {
-        HStack(spacing: 8) {
-            Text("\(number).").foregroundStyle(.secondary).monospacedDigit()
-            Text(text)
-            Spacer(minLength: 8)
-            button()
-        }
-        .frame(minHeight: 24)
     }
 }

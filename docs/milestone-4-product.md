@@ -45,9 +45,9 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 - **Settings** also choose the browsers, and take back both approvals.
 - **Cookie banners need an extension in each browser**, which is optional. The window lists every
   browser on the Mac, supported or not, and whether its extension is on. The app cannot add one
-  itself, so a button opens Safari's setting, or shows how to add the extension to Chrome by hand.
+  itself, so a button opens Safari's setting, or the Chrome Web Store in the browser it is for.
 - **Safari's extension** also hides what is left of ads. The one for Chrome
-  that comes with this app does cookie banners only. The one in `extension/` hides too, with `ad150-app`.
+  in the Chrome Web Store does cookie banners only. The one in `extension/` hides too, with `ad150-app`.
 - **Chrome's extension reaches the app by a made-up address**, `https://192.0.2.150/`, which is
   reserved for examples. A sandboxed app cannot set up a messaging host, but macOS hands it Chrome's
   connections, and it answers this one itself. It says every minute that it is there, and when
@@ -80,5 +80,3 @@ ignored, and `ad150-app` prints why.
 - The network extension as a system extension, so that the app can be downloaded
 - The installer
 - Hiding and page scripts in Chrome and Edge through the Mac app
-- Publishing the extension in the Chrome Web Store, so that adding it takes one click. It is
-  [ready to upload](../store/README.md)

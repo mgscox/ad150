@@ -20,7 +20,8 @@
   h2 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.015em; text-wrap: balance; }
   p { max-width: 36rem; text-wrap: pretty; }
   .lead { margin-top: 1.5rem; font-size: 1.375rem; line-height: 1.45; color: var(--soft); }
-  .status { margin-top: 1.25rem; font-weight: 600; color: var(--brand); }
+  .add { display: inline-block; margin-top: 1.75rem; padding: .75rem 1.5rem; border-radius: 10px; background: #1f7a4d; color: #fff; font-weight: 600; text-decoration: none; }
+  .add:hover { background: #19653f; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-block: 3.5rem 5rem; }
   figure { display: grid; gap: .75rem; }
   figcaption { font-weight: 600; }
@@ -36,7 +37,7 @@
 <main>
   <h1>Says no to cookie banners</h1>
   <p class="lead">A Chrome extension that refuses them for you, and hides the ones that only let you accept.</p>
-  <p class="status">Coming soon to the Chrome Web Store</p>
+  <p><a class="add" href="https://chromewebstore.google.com/detail/bfeppbdanakpgkkbpnhligglmhcjjnji">Add to Chrome</a></p>
   <div class="pair">
     <figure><figcaption>Without ad150</figcaption><img src="without.webp" width="1080" height="1120" alt="A news page, its lower third covered by a cookie banner with Reject all and Accept all buttons."></figure>
     <figure><figcaption>With ad150</figcaption><img src="with.webp" width="1080" height="1120" alt="The same page with no banner, so the whole story can be read."></figure>
