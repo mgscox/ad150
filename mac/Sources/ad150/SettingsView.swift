@@ -40,13 +40,15 @@ struct SettingsView: View {
                     LabeledContent(tidier.browser) { TidierState(tidier: tidier, showsSafari: true) }
                 }
             } header: {
-                Text("Cookie banners")
-            } footer: {
-                Text(
-                    "Refuses cookies where it can, and hides banners that only accept. Needs ad150’s extension in each browser."
-                )
-                .font(.callout).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // Above the browsers, so that it stays with its title however many there are.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Cookie banners")
+                    Text(
+                        "Refuses cookies where it can, and hides banners that only accept. Needs ad150’s extension in each browser."
+                    )
+                    .font(.callout).fontWeight(.regular).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Section("Filter lists") {
                 if blocker.lists.isEmpty {
