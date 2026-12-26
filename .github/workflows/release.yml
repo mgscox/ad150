@@ -3,9 +3,9 @@ name: Release
 # A new `version` in app/Cargo.toml, once on main, builds the apps and drafts a GitHub release.
 # A pull request that touches the build, or a run by hand, only builds.
 #
-# For ad150 Lite this shows that the build works. The App Store's copy is signed and uploaded by
-# a script of its own, so nothing here is signed. The release stays a draft, for someone to look
-# at and publish, as macOS and Safari turn away an app that is not signed.
+# Nothing here is signed yet. macOS turns away a download that is not signed, and the full version
+# cannot block without its profiles, so the release stays a draft for someone to look at and publish.
+# ad150 Lite is here to show that it builds: a script of its own signs and uploads it to the App Store.
 
 on:
   push:
@@ -53,9 +53,8 @@ jobs:
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "Version $version, release: $release" >> "$GITHUB_STEP_SUMMARY"
 
-  # Only ad150 Lite. The full version needs a system extension before it can be downloaded.
   mac:
-    name: Mac (ad150 Lite)
+    name: Mac (both versions)
     needs: version
     if: github.event_name != 'push' || needs.version.outputs.release == 'true'
     # GitHub's Mac, not the Mac mini, so that nothing on that ends up in a release.
@@ -66,13 +65,18 @@ jobs:
       - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
       - name: Build
         run: |
+          mac/build.sh
           mac/build.sh --lite
-          codesign --verify --deep --strict "mac/build/ad150 Lite.app"
-      - run: ditto -c -k --keepParent "mac/build/ad150 Lite.app" ad150-lite-mac-arm64-unsigned.zip
+          for app in mac/build/*.app; do codesign --verify --deep --strict "$app"; done
+      # https://ad150.app links to ad150.zip in the latest release, so that name has to stay.
+      - run: |
+          mkdir files
+          ditto -c -k --keepParent mac/build/ad150.app files/ad150.zip
+          ditto -c -k --keepParent "mac/build/ad150 Lite.app" files/ad150-lite.zip
       - uses: actions/upload-artifact@v7
         with:
           name: release-mac
-          path: ad150-lite-mac-arm64-unsigned.zip
+          path: files/
           if-no-files-found: error
 
   # Ready for when there is an app: put its build in, and take out `if: false`. Whatever is

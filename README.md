@@ -27,9 +27,11 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 ## Releasing
 
 Change `version` in `app/Cargo.toml`, run `cargo check` in `app` so that `Cargo.lock` follows, and
-merge it. [The release workflow](.github/workflows/release.yml) then builds ad150 Lite for the Mac
-and drafts a GitHub release. The build is not signed: it shows that Lite builds, and does not go to
-the App Store. Windows and Linux have their places in it, switched off, as there is no app for them yet.
+merge it. [The release workflow](.github/workflows/release.yml) then builds both Mac versions and
+drafts a GitHub release. <https://ad150.app> links to `ad150.zip`, the full version, in the latest
+release, which works once a release is published. The builds are not signed yet, so do not publish
+one before that: macOS would turn it away. Windows and Linux have their places in the workflow,
+switched off, as there is no app for them yet.
 
 ## The Mac app
 
