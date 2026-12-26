@@ -24,28 +24,22 @@ struct Promo: View {
         }
     }
 
+    /// One row, as the window cannot be made smaller and has to fit on a laptop.
     private var card: some View {
         Card {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(title).fontWeight(.medium)
-                        Text(detail).font(.callout).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .combine)
-                    Spacer(minLength: 8)
-                    Button {
-                        isHidden = true
-                    } label: {
-                        Image(systemName: "xmark").foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24).contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Hide “\(title)”")
-                    .help("Hide this for good")
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).fontWeight(.medium)
+                    Text("Chrome and Edge too").font(.callout).foregroundStyle(.secondary)
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 8)
                 link
+                Button("Hide", systemImage: "xmark") { isHidden = true }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .help("Hide this for good")
+                    .accessibilityLabel("Hide “\(title)”")
             }
         }
     }
@@ -53,5 +47,6 @@ struct Promo: View {
     private var link: some View {
         Link("See ad150 for Mac", destination: URL(string: "https://ad150.app")!)
             .buttonStyle(.bordered)
+            .help("Opens ad150.app in your browser")
     }
 }
