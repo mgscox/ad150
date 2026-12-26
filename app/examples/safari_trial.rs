@@ -187,6 +187,7 @@ async fn main() -> Result<()> {
     lists.extend(store.iter().flat_map(|store| store.load()));
     let filters = Arc::new(Filters::new(lists));
     let proxy = Arc::new(Proxy {
+        extensions: None,
         filters: filters.clone(),
         authority: Authority::open(&dir)?,
         upstream: Upstream::new(roots, Pins::chrome())?,

@@ -76,6 +76,7 @@ pub async fn start(settings: Settings<'_>) -> Running {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let proxy = Proxy {
+        extensions: None,
         filters: Arc::new(Filters::new([List {
             text: "||ads.test^\n/ads/*".into(),
             kind: ListKind::Ordinary,

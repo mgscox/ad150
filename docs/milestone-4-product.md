@@ -43,10 +43,17 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 - **It opens at login** once turned on, unless that is switched off in its settings. macOS does
   not start the extension by itself, so without the app nothing is blocked.
 - **Settings** also choose the browsers, and take back both approvals.
-- **The Safari extension inside it** is optional, and only the user can switch it on, in Safari.
-  The window shows whether it is on, and opens that setting. It hides what is left of ads and refuses cookie
-  banners. Chrome's extension does the same, but asks `ad150-app`, which this app no longer
-  runs, so for now Chrome and Edge get blocking only.
+- **Cookie banners need an extension in each browser**, which is optional. The window lists every
+  browser on the Mac, supported or not, and whether its extension is on. The app cannot add one
+  itself, so a button opens Safari's setting, or shows how to add the extension to Chrome by hand.
+- **Safari's extension** also hides what is left of ads. Chrome's needs `ad150-app` for that, so
+  with this app alone it does cookie banners only.
+- **Chrome's extension reaches the app by a made-up address**, `https://192.0.2.150/`, which is
+  reserved for examples. A sandboxed app cannot set up a messaging host, but macOS hands it Chrome's
+  connections, and it answers this one itself. It says every half minute that it is there, and when
+  it has dealt with a banner, but never where. Only requests that Chrome marks as the extension's
+  count, so a web page cannot pass for it. It works while Chrome's ads are not being blocked, but not
+  while ad150 is off. After two minutes' silence from an open Chrome, the window shows it as off.
 - `AD150_PICTURES=folder` makes a debug build draw every view in every state, and quit.
 
 **Giving it to other people needs one more step.** Apple allows this kind of extension inside an
@@ -63,7 +70,8 @@ ignored, and `ad150-app` prints why.
 
 - **The Mac app has the same list, and Safari.** It does not read `browsers.json` from that
   folder.
-- **Chrome and Edge have not been tried in the Mac app** with its certificate trusted. Edge's
+- **Blocking in Chrome and Edge has not been tried in the Mac app** with its certificate trusted. In
+  Chrome, only the extension's link to the app has. Edge's
   identifiers come from Homebrew's package and its team from other Microsoft apps.
 
 ## Still to do
@@ -72,3 +80,4 @@ ignored, and `ad150-app` prints why.
 - The network extension as a system extension, so that the app can be downloaded
 - The installer
 - Hiding and page scripts in Chrome and Edge through the Mac app
+- The extension in the Chrome Web Store, so that adding it takes one click

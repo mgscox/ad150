@@ -70,6 +70,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     };
     let filters = Arc::new(Filters::new(store.as_ref().map_or(lists, |store| store.load())));
     let proxy = Arc::new(Proxy {
+        extensions: None,
         filters: filters.clone(),
         authority: Authority::open(&dir)?,
         upstream: Upstream::new(roots, Pins::chrome())?,

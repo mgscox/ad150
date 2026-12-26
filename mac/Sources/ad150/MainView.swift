@@ -32,7 +32,7 @@ struct MainView: View {
             .ignoresSafeArea()
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: blocker.state)
-        .task { await blocker.watchSafari() }
+        .task { await blocker.watchExtensions() }
     }
 
     private var hero: some View {
@@ -86,7 +86,7 @@ struct MainView: View {
                 promise("Blocks ads without a browser extension", "shield")
                 promise("Reads secure pages, only on this Mac", "lock.desktopcomputer")
                 promise("Skips known banking and health sites", "building.columns")
-                promise("Optional Safari extension for cookie banners", "puzzlepiece.extension")
+                promise("Optional extension for cookie banners", "puzzlepiece.extension")
                 promise("macOS will ask for approval", "hand.raised")
             }
         }
@@ -139,17 +139,8 @@ struct MainView: View {
                     }
                 }
                 Divider().padding(.leading, 36)
-                if let on = blocker.refusesCookies, blocker.covered.contains("Safari") {
-                    Row(
-                        symbol: "hand.raised", title: "Cookie banners",
-                        detail: on ? "On in Safari" : "Off in Safari"
-                    ) {
-                        if !on {
-                            InstallExtension()
-                        }
-                    }
-                    Divider().padding(.leading, 36)
-                }
+                cookieBanners
+                Divider().padding(.leading, 36)
                 TimelineView(.everyMinute) { _ in
                     Row(symbol: "list.bullet.rectangle", title: "Filter lists", detail: listSummary) {
                         if blocker.isUpdatingLists {
@@ -160,6 +151,23 @@ struct MainView: View {
                                 .help("Fetch the newest filter lists now")
                         }
                     }
+                }
+            }
+        }
+    }
+
+    private var cookieBanners: some View {
+        HStack(alignment: .top, spacing: 12) {
+            RowSymbol(name: "hand.raised")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Cookie banners").fontWeight(.medium)
+                ForEach(blocker.tidiers) { tidier in
+                    HStack(spacing: 8) {
+                        Text(tidier.browser).font(.callout).foregroundStyle(.secondary)
+                        Spacer(minLength: 8)
+                        TidierState(tidier: tidier)
+                    }
+                    .frame(minHeight: 24)
                 }
             }
         }
@@ -187,7 +195,9 @@ extension Blocker {
     var canUpdateLists: Bool { state == .blocking && !isUpdatingLists }
 
     /// Once there is something to count, or something counting.
-    var countsBanners: Bool { refusesCookies == true || banners.days(7).contains { $0.count > 0 } }
+    var countsBanners: Bool {
+        tidiers.contains { $0.state == .on } || banners.days(7).contains { $0.count > 0 }
+    }
 }
 
 extension Date {
@@ -196,11 +206,11 @@ extension Date {
     }
 }
 
-/// It comes with the app, but Safari has the user switch it on.
-struct InstallExtension: View {
+private struct RowSymbol: View {
+    var name: String
     var body: some View {
-        Button("Install Extension…") { Tidying.showSetting() }
-            .help("Opens Safari’s settings. Tick ad150, then choose Always Allow on Every Website.")
+        Image(systemName: name).font(.title3).foregroundStyle(.secondary).frame(width: 24)
+            .accessibilityHidden(true)
     }
 }
 
@@ -212,8 +222,7 @@ private struct Row<Accessory: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(.secondary).frame(width: 24)
-                .accessibilityHidden(true)
+            RowSymbol(name: symbol)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).fontWeight(.medium)
                 Text(detail).font(.callout).foregroundStyle(.secondary)

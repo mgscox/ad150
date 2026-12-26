@@ -52,4 +52,4 @@ the internet, takes about 30 seconds):
 
     node spike/bad-certificates.mjs
 
-The tests never change this Mac's trust settings. There is no installer yet, so the extension is not set up for your everyday Chrome.
+The tests never change this Mac's trust settings. Your everyday Chrome does not get the extension from them: the Mac app shows how to add it.

@@ -22,7 +22,7 @@ const rejecting = (on, run) => async (t) => {
   const world = await createWorld({ pages });
   t.after(world.destroy);
   await world.state("filtering");
-  if (on) await world.worker.evaluate("chrome.storage.local.set({ rejectCookies: true })");
+  if (!on) await world.worker.evaluate("chrome.storage.local.set({ rejectCookies: false })");
   const tab = await world.chrome.openPage();
   await tab.send("Runtime.enable");
   await run(world, tab);
@@ -109,7 +109,7 @@ describe("cookie banners", { concurrency: 4, timeout: 50_000 }, () => {
     return { answered: result.value !== null, looking: messages.includes("ad150 is looking for a cookie banner") };
   };
 
-  test("does nothing until the setting is turned on", rejecting(false, async (world, tab) => {
+  test("does nothing while the setting is off", rejecting(false, async (world, tab) => {
     assert.deepEqual(await started(world, tab), { answered: true, looking: false });
 
     const settings = await world.chrome.openPage();

@@ -6,6 +6,8 @@ private let log = Logger(subsystem: "com.ad150.mac", category: "provider")
 /// macOS gives this every new web connection on the Mac. It takes the browsers' and declines
 /// the rest, which then go direct as if ad150 were not here.
 final class Provider: NETransparentProxyProvider {
+    /// As in app/src/extension.rs.
+    private static let extensionAddress = "192.0.2.150"
     /// None if the blocker did not start.
     private var browsers: Browsers?
     /// Brings its own trust in the certificate. Only while logging for tests.
@@ -84,9 +86,17 @@ final class Provider: NETransparentProxyProvider {
 
     override func handleNewFlow(_ flow: NEAppProxyFlow) -> Bool {
         guard let flow = flow as? NEAppProxyTCPFlow, let token = flow.metaData.sourceAppAuditToken,
-            case .hostPort(_, port: 443) = flow.remoteFlowEndpoint
+            case .hostPort(let host, port: 443) = flow.remoteFlowEndpoint
         else { return false }
         describe(flow, flow.remoteFlowEndpoint)
+        // Chrome's extension, with news for ad150. It works in a browser that is switched off too.
+        if "\(host)" == Self.extensionAddress,
+            testBrowser?.know(token) == true || browsers?.know(token) == true && trusted
+        {
+            guard let relay = Relay(Handed(flow)) else { return false }
+            relay.start(host: Self.extensionAddress, port: "443")
+            return true
+        }
         guard let name = flow.remoteHostname?.lowercased(), decrypts(name), serves(token),
             let relay = Relay(Handed(flow))
         else { return false }

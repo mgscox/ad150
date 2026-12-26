@@ -1,5 +1,5 @@
 // Stands in for macOS: a proxy whose connections reach the relay as flows would.
-//   usage: stand FOLDER
+//   usage: stand FOLDER [PORT]
 import Foundation
 import Network
 
@@ -20,7 +20,7 @@ final class Handed: Flow {
 setvbuf(stdout, nil, _IOLBF, 0)
 guard ad150_start(CommandLine.arguments[1], nil, { _, _, _, _ in 0 }) == 0 else { exit(1) }
 let options = NWParameters.tcp
-options.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+options.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: CommandLine.arguments.count > 2 ? .init(CommandLine.arguments[2])! : .any)
 let listener = try! NWListener(using: options)
 listener.newConnectionHandler = { connection in
   connection.start(queue: .global())

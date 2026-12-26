@@ -5,18 +5,38 @@ import Testing
 
 @Test func readsWhatTheBlockerPrints() {
     let status =
-        #"{"event":"status","blocked":3,"banners":2,"lists":[{"name":"easylist","updated":60},{"name":"x","updated":null}]}"#
+        #"{"event":"status","blocked":3,"banners":2,"extensions":[{"browser":"Google Chrome","on":true,"ago":7}],"lists":[{"name":"easylist","updated":60},{"name":"x","updated":null}]}"#
     let lists = [
         FilterList(name: "easylist", updated: Date(timeIntervalSince1970: 60)),
         FilterList(name: "x", updated: nil),
     ]
-    #expect(Report(line: status) == .status(blocked: 3, banners: 2, lists: lists))
+    #expect(
+        Report(line: status)
+            == .status(
+                blocked: 3, banners: 2, extensions: [Sighting(browser: "Google Chrome", on: true, ago: 7)],
+                lists: lists))
     #expect(
         Report(line: #"{"event":"list not updated","list":"urlhaus","why":"x"}"#) == .listFailed("urlhaus"))
     #expect(Report(line: #"{"event":"lists checked"}"#) == .listsChecked)
     // Here "lists" holds plain names.
     #expect(Report(line: #"{"event":"lists updated","lists":["easylist"]}"#) == nil)
     #expect(Report(line: "not JSON") == nil)
+}
+
+@Test func knowsWhetherAnExtensionIsOn() {
+    func isOn(_ last: Sighting?, before: Bool, isOpen: Bool, _ seconds: Int) -> Bool {
+        Sighting.isOn(last, before: before, isOpen: isOpen, listeningFor: seconds)
+    }
+    let recent = Sighting(browser: "Google Chrome", on: true, ago: 30)
+    let old = Sighting(browser: "Google Chrome", on: true, ago: 500)
+    #expect(isOn(recent, before: false, isOpen: true, 40))
+    #expect(!isOn(Sighting(browser: "Google Chrome", on: false, ago: 3), before: true, isOpen: true, 40))
+    // Removed while the browser is open.
+    #expect(!isOn(old, before: true, isOpen: true, 1000))
+    // The browser is closed, or the blocker has only just started.
+    #expect(isOn(old, before: true, isOpen: false, 1000))
+    #expect(isOn(nil, before: true, isOpen: true, 10))
+    #expect(!isOn(nil, before: false, isOpen: true, 10))
 }
 
 @Test func countsByDayAcrossRestarts() throws {

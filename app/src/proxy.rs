@@ -2,6 +2,7 @@ use crate::{
     authority::Authority,
     callers::Callers,
     events::Events,
+    extension::{self, Extensions},
     filter::Filters,
     http::{Body, address, empty, normalise, strip_hop_by_hop},
     intercept,
@@ -27,6 +28,8 @@ pub struct Proxy {
     pub callers: Arc<dyn Callers>,
     pub resolver: Resolver,
     pub events: Events,
+    /// Only for the Mac app: elsewhere the extension has a messaging host.
+    pub extensions: Option<Arc<Extensions>>,
 }
 
 impl Proxy {
@@ -79,6 +82,14 @@ impl Proxy {
         }
         if request.method() == Method::CONNECT {
             let port = request.uri().port_u16().unwrap_or(443);
+            if let Some(extensions) = self.extensions.clone().filter(|_| host == extension::HOST) {
+                tokio::spawn(async move {
+                    if let Ok(client) = hyper::upgrade::on(request).await {
+                        let _ = intercept::stand_in(&self.authority, client, &host, Some(extensions)).await;
+                    }
+                });
+                return empty(StatusCode::OK);
+            }
             let found = self.resolver.connect(&host, port).await;
             if let Err(reason) = &found {
                 let action = if matches!(reason, Unreachable::Hidden) { "hidden" } else { "unreachable" };
@@ -94,7 +105,7 @@ impl Proxy {
                         Ok((server, alias_of)) => {
                             intercept::run(self, client, server, host, port, alias_of).await
                         }
-                        Err(_) => intercept::refuse(&self.authority, client, &host).await,
+                        Err(_) => intercept::stand_in(&self.authority, client, &host, None).await,
                     };
                 }
             });
