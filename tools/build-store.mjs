@@ -1,4 +1,4 @@
-// Puts together the extension for the Chrome Web Store, which also comes with the Mac app:
+// Puts together the extension for the Chrome Web Store:
 //   node tools/build-store.mjs FOLDER [--keyed] [--zip]
 // --keyed gives it the fixed ID that the Mac app knows, for adding it to Chrome by hand. The store
 // gives it another, so an upload has no key. --zip also makes FOLDER.zip, to upload.

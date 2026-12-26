@@ -1,4 +1,5 @@
-import Foundation
+import Ad150Kit
+import AppKit
 import SafariServices
 
 /// The Safari extension inside this app, which refuses cookie banners and hides what is left of
@@ -22,5 +23,16 @@ nonisolated enum Tidying {
     static func showSetting() {
         let done: @Sendable ((any Error)?) -> Void = { _ in }
         SFSafariApplication.showPreferencesForExtension(withIdentifier: identifier, completionHandler: done)
+    }
+
+    /// Opens the extension's page in the Chrome Web Store, in that browser and not the default one.
+    static func openStore(in name: String) {
+        let identifiers = (try? Browser.all())?.first { $0.name == name }?.identifiers ?? []
+        let store = "https://chromewebstore.google.com/detail/"
+        let workspace = NSWorkspace.shared
+        guard let page = URL(string: store + "bfeppbdanakpgkkbpnhligglmhcjjnji"),
+            let browser = identifiers.compactMap(workspace.urlForApplication(withBundleIdentifier:)).first
+        else { return }
+        workspace.open([page], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
     }
 }

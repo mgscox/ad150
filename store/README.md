@@ -2,7 +2,7 @@
 
 Cookie banners only. The store wants one narrow purpose and the fewest permissions, so this leaves out
 the proxy, the messaging host and uBlock's scripts that `extension/` has. The code for banners is
-shared with it. The Mac app comes with this version too.
+shared with it. "Install Extension…" in the Mac app opens its page there.
 
     node tools/build-store.mjs mac/build/store --zip    # makes mac/build/store.zip
     node tools/store-icons.mjs                          # draws icons/ again
@@ -20,7 +20,7 @@ shared with it. The Mac app comes with this version too.
    banners are not counted.
 5. Fill in the tabs from [listing.md](listing.md), and submit. Unlisted is a gentle start: only people
    with the link can install it.
-6. Once it is approved, have "Install Extension…" in `mac/Sources/ad150/Installing.swift` open the
-   store's page.
+6. Once it is approved, release the Mac app and upload `site/`. Both link to the store's page, which
+   shows nothing before that.
 
 Every upload needs a higher `version` in `manifest.json`.
