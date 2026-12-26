@@ -67,6 +67,8 @@ struct InstallExtension: View {
 
 struct InstallSteps: View {
     var browser: String
+    /// Where the switch is on that page.
+    private var developerMode: String { browser == "Microsoft Edge" ? "on the left" : "top right" }
     private var address: String { browser == "Microsoft Edge" ? "edge://extensions" : "chrome://extensions" }
 
     var body: some View {
@@ -79,8 +81,8 @@ struct InstallSteps: View {
                 }
                 .help("Copy the address, to paste in \(browser)")
             }
-            step(2, "Turn on Developer mode there") {}
-            step(3, "Drag the folder there") {
+            step(2, "Turn on Developer mode, \(developerMode)") {}
+            step(3, "Drag folder onto page") {
                 Button("Show Folder") {
                     guard let folder = Bundle.main.resourceURL?.appending(path: "ad150 for Chrome") else {
                         return
