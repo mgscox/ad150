@@ -28,22 +28,22 @@ final class FullEngine: Engine {
         (try? await Filter.saved()) != nil && Trust.given
     }
 
-    func turnOn(asking: (String) -> Void) async throws -> Bool {
+    func turnOn(asking: (String, URL?) -> Void) async throws -> Bool {
         let isFirst = try await Filter.saved() == nil || !Trust.given
         // Each time, so that a new version of the app brings its own along.
         try await withoutActuallyEscaping(asking) { asking in
             try await Installation.install {
-                asking("Allow ad150 in System Settings, under Login Items & Extensions.")
+                asking("Turn on ad150 under Network Extensions.", Installation.approvalPage)
             }
         }
-        if isFirst { asking("Choose Allow, so that ad150 can filter your browsers.") }
+        if isFirst { asking("Choose Allow, so that ad150 can filter your browsers.", nil) }
         do {
             try await Filter.switchOn()
             hasStarted()
             guard let certificate = await certificate() else { throw Filter.Failure.noCertificate }
             try await Filter.keep(certificate)
             if !Trust.given {
-                asking("Approve this Mac’s certificate with your password.")
+                asking("Approve this Mac’s certificate with your password.", nil)
                 try await Filter.trust()
             }
         } catch {

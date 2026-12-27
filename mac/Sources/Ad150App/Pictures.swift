@@ -38,6 +38,14 @@
                             history: History())
                     ),
                     (
+                        "asking-settings",
+                        Blocker(
+                            edition,
+                            showing: .asking(
+                                "Turn on ad150 under Network Extensions.", page: URL(filePath: "/")),
+                            lists: [], history: History())
+                    ),
+                    (
                         "fresh",
                         Blocker(edition, showing: .blocking, lists: lists, history: History(), isFresh: true)
                     ),

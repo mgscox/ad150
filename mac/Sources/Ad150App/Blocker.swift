@@ -9,8 +9,9 @@ import UniformTypeIdentifiers
     enum State: Equatable {
         /// Never turned on, or the user has taken an approval back.
         case new
-        /// Waiting for the user to answer macOS.
-        case asking(String)
+        /// Waiting for the user to answer macOS. With the page of System Settings where they can,
+        /// if that is the place.
+        case asking(String, page: URL? = nil)
         case starting, blocking, paused
         case failed(String)
     }
@@ -376,7 +377,7 @@ import UniformTypeIdentifiers
         problem = nil
         state = .starting
         do {
-            let isFirst = try await engine.turnOn { state = .asking($0) }
+            let isFirst = try await engine.turnOn { state = .asking($0, page: $1) }
             // Without the app open, nothing starts the blocker after a restart.
             if UserDefaults.standard.object(forKey: Self.loginChoice) == nil { openAtLogin(true) }
             if isFirst { isFresh = true }

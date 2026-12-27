@@ -7,7 +7,7 @@ extension Blocker {
     var detail: String {
         switch state {
         case .new: "Stopped before they reach your browser."
-        case .asking(let what): what
+        case .asking(let what, _): what
         case .starting: "This takes a moment."
         case .blocking where isFresh: "Access \(edition.name) via the system bar icon."
         case .blocking:

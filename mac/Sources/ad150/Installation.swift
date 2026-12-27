@@ -4,6 +4,10 @@ import SystemExtensions
 /// Has macOS install the network extension, or take it away again.
 final class Installation: NSObject, OSSystemExtensionRequestDelegate {
     private static let identifier = "\(Bundle.main.bundleIdentifier ?? "").Network"
+    /// Where System Settings lists network extensions.
+    static let approvalPage = URL(
+        string: "x-apple.systempreferences:com.apple.ExtensionsPreferences"
+            + "?extensionPointIdentifier=com.apple.system_extension.network_extension.extension-point")
     /// The requests keep no hold on them.
     private static var running: Set<Installation> = []
 

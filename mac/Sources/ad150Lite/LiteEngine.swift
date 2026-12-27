@@ -48,12 +48,12 @@ final class LiteEngine: Engine {
         hasStarted()
     }
 
-    func turnOn(asking: (String) -> Void) async throws -> Bool {
+    func turnOn(asking: (String, URL?) -> Void) async throws -> Bool {
         try await start()
         if let pauses { try? FileManager.default.removeItem(at: pauses) }
         areRefused = false
         guard await !isOn() else { return false }
-        asking("In Safari’s settings, tick ad150 Lite.")
+        asking("In Safari’s settings, tick ad150 Lite.", nil)
         await showSettings()
         // For as long as it may take to find it.
         for _ in 0..<300 {

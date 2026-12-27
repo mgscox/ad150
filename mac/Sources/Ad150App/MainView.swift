@@ -58,6 +58,8 @@ struct MainView: View {
         case .new: Button("Turn On") { blocker.start() }.buttonStyle(Primary())
         case .paused: Button("Resume Blocking") { blocker.start() }.buttonStyle(Primary())
         case .failed: Button("Try Again") { blocker.start() }.buttonStyle(Primary())
+        case .asking(_, let page?):
+            Button("Open System Settings") { NSWorkspace.shared.open(page) }.buttonStyle(Primary())
         case .asking, .starting: ProgressView().controlSize(.small).frame(height: 32)
         case .blocking where blocker.isFresh:
             HStack(spacing: 20) {
