@@ -24,6 +24,26 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | `tools/` | Regenerate the page scripts, the cookie banner script and the pin list |
 | `spike/` | Tests that drive real Chrome with throwaway profiles |
 
+## Releasing
+
+Change `version` in `app/Cargo.toml`, run `cargo check` in `app` so that `Cargo.lock` follows, and
+merge it. [The release workflow](.github/workflows/release.yml) then builds both Mac versions, signs
+and notarises the full one, and drafts a GitHub release with it. Try that download before publishing
+it: <https://ad150.app> links to `ad150.zip` in the latest release. To try the signing without a
+release, run the workflow by hand on `main`. ad150 Lite is only built, as it goes to the App Store.
+Windows and Linux have their places in the workflow, switched off, as there is no app for them yet.
+
+The signing needs a GitHub environment called `release`, open to `main` only, with these secrets.
+`base64 -i FILE | gh secret set NAME --env release` puts a file in without showing it:
+
+| Secret | What it is |
+| --- | --- |
+| `DEVELOPER_ID_P12` | The Developer ID Application certificate and its key, exported from Keychain Access, in base64 |
+| `DEVELOPER_ID_PASSWORD` | The password chosen for that export |
+| `APP_PROFILE`, `NETWORK_PROFILE` | The Developer ID profiles for `com.ad150.mac` and `com.ad150.mac.Network`, in base64 |
+| `NOTARY_KEY` | The App Store Connect team key, as the text of its `.p8` file |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER` | The IDs beside that key |
+
 ## The Mac app
 
 Needs Xcode 26 or later, Rust and Node. This builds `mac/build/ad150.app` and opens it; it
@@ -32,9 +52,10 @@ installs nothing. With `--lite` it builds `mac/build/ad150 Lite.app` instead:
     mac/build.sh --open
     mac/build.sh --lite --open
 
-**To block, the full version has to be signed with a paid Apple developer account.** macOS runs a network
-extension only from an app with a provisioning profile that allows it. Register `com.ad150.mac`
-and `com.ad150.mac.Network` with the Network Extensions and App Groups capabilities, or use
+**To block, the full version has to be signed with a paid Apple developer account.** macOS installs its
+system extension only from an app in Applications, with a provisioning profile that allows it. Register
+`com.ad150.mac` and `com.ad150.mac.Network` with the Network Extensions and App Groups capabilities,
+and the first with System Extension too, or use
 identifiers of your own with `AD150_ID`, and put their profiles in `mac/profiles`: the top of
 `mac/build.sh` says how. Such a build runs only on Macs registered to that account. Without
 profiles the app still builds, but cannot be turned on.
@@ -63,3 +84,15 @@ the internet, takes about 30 seconds):
 `spike/safari-lite` runs ad150 Lite's rules, extension and page scripts in Safari's engine.
 
 The tests never change this Mac's trust settings. Your everyday Chrome does not get the extension from them: the Mac app shows how to add it.
+
+## Licence
+
+ad150's own code is under the [MIT licence](LICENSE). These parts are other people's, under their own:
+
+- `vendor/ublock/`, and `extension/scriptlets/`, which is made from it: uBlock Origin, [GPLv3](extension/LICENSE)
+- `vendor/consent-o-matic/`, and `extension/consent.js`, which is made from it: Consent-O-Matic,
+  [MIT](vendor/consent-o-matic/LICENSE)
+- `app/data/chrome-pins.json`: Chromium, [BSD](app/data/chrome-pins.LICENSE)
+
+`extension/` and the full Mac app include uBlock Origin's scripts, so each as a whole is under the
+GPLv3. ad150 Lite and the Chrome Web Store version leave them out.

@@ -1,0 +1,206 @@
+name: Release
+
+# A new `version` in app/Cargo.toml, once on main, builds the apps and drafts a GitHub release.
+# A pull request that touches the build only builds. A run by hand on main signs as well, and leaves
+# the download with the run.
+#
+# The full version is signed and notarised, without which macOS turns a download away. The release
+# stays a draft for someone to try and publish. ad150 Lite is here to show that it builds: a script of
+# its own is to sign it and upload it to the App Store.
+
+on:
+  push:
+    branches: [main]
+    paths: [app/Cargo.toml]
+  pull_request:
+    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  RUST: "1.100.0" # As in lint.yml.
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      release: ${{ steps.read.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: read
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          read_version() { sed -n 's/^version = "\([0-9A-Za-z.+-]*\)"$/\1/p' | head -1; }
+          version=$(read_version < app/Cargo.toml)
+          test -n "$version"
+          release=false
+          if [ "$EVENT" = push ]; then
+            before=$(git show "$BEFORE:app/Cargo.toml" | read_version)
+            if [ "$version" != "$before" ]; then release=true; fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version $version, release: $release" >> "$GITHUB_STEP_SUMMARY"
+
+  mac:
+    name: Mac (both versions)
+    needs: version
+    if: github.event_name != 'push' || needs.version.outputs.release == 'true'
+    # GitHub's Mac, not the Mac mini, so that nothing on that ends up in a release.
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - name: Build
+        run: |
+          mac/build.sh
+          mac/build.sh --lite
+          for app in mac/build/*.app; do codesign --verify --deep --strict "$app"; done
+
+  sign:
+    name: Sign and notarise
+    needs: [version, mac]
+    if: github.ref == 'refs/heads/main' && (needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: macos-26
+    # It has the secrets, and only lets in main. See Releasing in README.md.
+    environment: release
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      # Everything that others wrote is built here, before there are any secrets around.
+      - run: mac/build.sh
+      - name: Sign
+        env:
+          CERTIFICATE: ${{ secrets.DEVELOPER_ID_P12 }}
+          PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          APP_PROFILE: ${{ secrets.APP_PROFILE }}
+          NETWORK_PROFILE: ${{ secrets.NETWORK_PROFILE }}
+        run: |
+          for name in CERTIFICATE PASSWORD APP_PROFILE NETWORK_PROFILE; do
+            if [ -z "${!name}" ]; then echo "::error::$name is missing from the release environment"; exit 1; fi
+          done
+          umask 077
+          keychain=$RUNNER_TEMP/release.keychain-db
+          secret=$(uuidgen)
+          security create-keychain -p "$secret" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$secret" "$keychain"
+          base64 --decode <<< "$CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -f pkcs12 -P "$PASSWORD" -k "$keychain" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$secret" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          mkdir "$RUNNER_TEMP/profiles"
+          base64 --decode <<< "$APP_PROFILE" > "$RUNNER_TEMP/profiles/app.provisionprofile"
+          base64 --decode <<< "$NETWORK_PROFILE" > "$RUNNER_TEMP/profiles/Network.provisionprofile"
+          AD150_PROFILES=$RUNNER_TEMP/profiles SIGN_IDENTITY="Developer ID Application" mac/build.sh
+          codesign --verify --deep --strict mac/build/ad150.app
+      - name: Notarise
+        env:
+          KEY: ${{ secrets.NOTARY_KEY }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/notary.p8"
+          account=(--key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER")
+          ditto -c -k --keepParent mac/build/ad150.app "$RUNNER_TEMP/ad150.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/ad150.zip" "${account[@]}" --wait --timeout 50m --output-format json > verdict.json || true
+          cat verdict.json
+          if [ "$(plutil -extract status raw verdict.json)" != Accepted ]; then
+            xcrun notarytool log "$(plutil -extract id raw verdict.json)" "${account[@]}"
+            exit 1
+          fi
+          xcrun stapler staple mac/build/ad150.app
+          spctl --assess --type execute mac/build/ad150.app
+      # https://ad150.app links to ad150.zip in the latest release, so that name has to stay.
+      - run: |
+          mkdir files
+          ditto -c -k --keepParent mac/build/ad150.app files/ad150.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-mac
+          path: files/
+          if-no-files-found: error
+      - name: Clean up
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+          rm -rf "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/profiles"
+
+  # Ready for when there is an app: put its build in, and take out `if: false`. Whatever is
+  # uploaded as `release-…` goes into the release.
+  windows:
+    name: Windows
+    needs: version
+    if: false
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST
+      - run: cargo build --locked --release --bin ad150-app
+        working-directory: app
+      - run: Compress-Archive app/target/release/ad150-app.exe ad150-windows-x64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: ad150-windows-x64.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux
+    needs: version
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - run: cargo build --locked --release --bin ad150-app
+        working-directory: app
+      - run: tar -czf ad150-linux-x64.tar.gz -C app/target/release ad150-app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: ad150-linux-x64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Draft the release
+    needs: [version, sign, windows, linux]
+    # A platform that is switched off is skipped, which is fine. One that failed is not.
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.release == 'true' && needs.sign.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: files
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          (cd files && sha256sum -- * > SHA256SUMS)
+          gh release create "v$VERSION" files/* --draft --target "$GITHUB_SHA" --title "ad150 $VERSION" --generate-notes
