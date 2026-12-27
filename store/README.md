@@ -22,7 +22,8 @@ shared with it. "Install Extension…" in the Mac app opens its page there.
 5. Fill in the tabs from [listing.md](listing.md), and submit. Unlisted is a gentle start: only people
    with the link can install it.
 6. Once it is approved, release the Mac app and upload `site/`. Both link to the store's page, which
-   shows nothing before that. The site also links to ad150 Lite in the App Store, by a placeholder marked
-   `APP STORE LINK` in `site/index.html`, and to `ad150.zip` in this repository's latest release.
+   shows nothing before that. The site also links to
+   `ad150.zip` in this repository's latest release. ad150 Lite says "Coming soon" until its store link
+   goes in, at the two places marked `APP STORE LINK` in `site/index.html`.
 
 Every upload needs a higher `version` in `manifest.json`.
