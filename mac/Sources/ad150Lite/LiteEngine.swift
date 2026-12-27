@@ -48,7 +48,9 @@ final class LiteEngine: Engine {
         hasStarted(0, 0)
     }
 
-    func turnOn(asking: (String, URL?) -> Void) async throws -> Bool {
+    func turnOn(asking: (String, URL?) -> Void, confirming: (String, String) async -> Void) async throws
+        -> Bool
+    {
         try await start()
         if let pauses { try? FileManager.default.removeItem(at: pauses) }
         areRefused = false

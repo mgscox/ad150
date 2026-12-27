@@ -33,9 +33,18 @@
                     (
                         "asking",
                         Blocker(
-                            edition, showing: .asking("Approve this Mac’s certificate with your password."),
+                            edition, showing: .asking("Enter your password in the macOS prompt."),
                             lists: [],
                             history: History())
+                    ),
+                    (
+                        "confirming",
+                        Blocker(
+                            edition,
+                            showing: .confirming(
+                                "Trust ad150’s certificate, so it can block ads on secure pages. macOS will ask for your password.",
+                                button: "Trust Certificate"),
+                            lists: [], history: History())
                     ),
                     (
                         "asking-settings",

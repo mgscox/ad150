@@ -10,8 +10,10 @@ public protocol Engine: AnyObject {
     /// Gets ready. Whether to turn it on, because the user has agreed to it before.
     func open() async -> Bool
     /// Asks the user for whatever it needs, saying so through `asking`, with the page of System
-    /// Settings to open for it, if any. Whether that was the first time.
-    func turnOn(asking: (String, URL?) -> Void) async throws -> Bool
+    /// Settings to open for it, if any. Before a prompt that is easy to miss, `confirming` shows why
+    /// and a button, and waits for the click. Whether that was the first time.
+    func turnOn(asking: (String, URL?) -> Void, confirming: (String, String) async -> Void) async throws
+        -> Bool
     func turnOff() async throws
     /// Takes back everything the user agreed to.
     func remove() async throws

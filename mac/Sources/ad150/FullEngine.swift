@@ -29,7 +29,9 @@ final class FullEngine: Engine {
         (try? await Filter.saved()) != nil && Trust.given
     }
 
-    func turnOn(asking: (String, URL?) -> Void) async throws -> Bool {
+    func turnOn(asking: (String, URL?) -> Void, confirming: (String, String) async -> Void) async throws
+        -> Bool
+    {
         let isFirst = try await Filter.saved() == nil || !Trust.given
         // Each time, so that a new version of the app brings its own along.
         try await withoutActuallyEscaping(asking) { asking in
@@ -43,7 +45,10 @@ final class FullEngine: Engine {
             guard let certificate = await certificate() else { throw Filter.Failure.noCertificate }
             try await Filter.keep(certificate)
             if !Trust.given {
-                asking("Approve this Mac’s certificate with your password.", nil)
+                await confirming(
+                    "Trust ad150’s certificate, so it can block ads on secure pages. macOS will ask for your password.",
+                    "Trust Certificate")
+                asking("Enter your password in the macOS prompt.", nil)
                 try await Filter.trust()
             }
         } catch {

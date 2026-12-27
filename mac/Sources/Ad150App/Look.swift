@@ -7,7 +7,7 @@ extension Blocker {
     var detail: String {
         switch state {
         case .new: "Stopped before they reach your browser."
-        case .asking(let what, _): what
+        case .asking(let what, _), .confirming(let what, _): what
         case .starting: "This takes a moment."
         case .blocking where isFresh: "Access \(edition.name) via the system bar icon."
         case .blocking:
@@ -24,6 +24,7 @@ extension Blocker {
         switch state {
         case .new: "Block ads and trackers"
         case .asking: "\(edition.approver) needs your approval"
+        case .confirming: "One more step"
         case .starting: "Starting…"
         case .blocking: "Blocking ads"
         case .paused: "Paused"
@@ -36,7 +37,7 @@ extension Blocker {
 extension Blocker.State {
     var symbol: String {
         switch self {
-        case .new, .asking, .starting: "shield"
+        case .new, .asking, .confirming, .starting: "shield"
         case .blocking: "shield.lefthalf.filled"
         case .paused, .removing: "shield.slash"
         case .failed: "exclamationmark.shield"
@@ -46,7 +47,7 @@ extension Blocker.State {
     var color: Color {
         switch self {
         case .new, .blocking: .brand
-        case .asking, .starting: .calm
+        case .asking, .confirming, .starting: .calm
         case .paused, .removing: .rest
         case .failed: .trouble
         }

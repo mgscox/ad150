@@ -63,7 +63,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NotificationCenter.default.addObserver(
             self, selector: #selector(settingsChanged), name: UserDefaults.didChangeNotification, object: nil)
         Task { [weak self, blocker] in
-            for await state in Observations({ blocker.state }) { self?.showInStatusBar(state) }
+            for await state in Observations({ blocker.state }) {
+                self?.showInStatusBar(state)
+                // System Settings is likely in front, from the step before.
+                if case .confirming = state {
+                    self?.showMainWindow(nil)
+                    NSApp.requestUserAttention(.criticalRequest)
+                }
+            }
         }
         // Started by the system rather than by a person: stay out of the way.
         if atLogin && statusItem != nil { updateDock() } else { showMainWindow(nil) }
@@ -219,7 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         switch item.action {
         case #selector(toggleBlocking):
             item.title =
-                blocker.isOn ? "Pause Blocking" : blocker.state == .new ? "Turn On" : "Resume Blocking"
+                blocker.isOn ? "Pause Blocking" : blocker.isNew ? "Turn On" : "Resume Blocking"
         case #selector(updateLists): return blocker.canUpdateLists
         default: break
         }

@@ -12,6 +12,8 @@ import UniformTypeIdentifiers
         /// Waiting for the user to answer macOS. With the page of System Settings where they can,
         /// if that is the place.
         case asking(String, page: URL? = nil)
+        /// Waiting for a click on the button of this name, which has macOS ask.
+        case confirming(String, button: String)
         case starting, blocking, paused, removing
         case failed(String)
     }
@@ -48,6 +50,7 @@ import UniformTypeIdentifiers
     @ObservationIgnored private let engine: (any Engine)?
     /// While the user is answering macOS, what it reports is half done.
     @ObservationIgnored private var isBusy = false
+    @ObservationIgnored private var confirmed: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var identifiers: [String: [String]] = [:]
     @ObservationIgnored private var tellingEngine: Task<Void, Never>?
     @ObservationIgnored private var listeningSince = ContinuousClock.now
@@ -59,10 +62,13 @@ import UniformTypeIdentifiers
         }
     }
 
+    /// Not all agreed to yet, and up to the user.
+    var isNew: Bool { if case .confirming = state { true } else { state == .new } }
+
     var isOn: Bool {
         switch state {
         case .asking, .starting, .blocking: true
-        case .new, .paused, .removing, .failed: false
+        case .new, .confirming, .paused, .removing, .failed: false
         }
     }
 
@@ -118,6 +124,10 @@ import UniformTypeIdentifiers
     }
 
     func start() {
+        if let confirmed {
+            self.confirmed = nil
+            return confirmed.resume()
+        }
         guard !isBusy else { return }
         isBusy = true
         Task {
@@ -386,7 +396,14 @@ import UniformTypeIdentifiers
         isRemoved = false
         state = .starting
         do {
-            let isFirst = try await engine.turnOn { state = .asking($0, page: $1) }
+            let isFirst = try await engine.turnOn(
+                asking: { state = .asking($0, page: $1) },
+                confirming: { why, button in
+                    await withCheckedContinuation {
+                        confirmed = $0
+                        state = .confirming(why, button: button)
+                    }
+                })
             // Without the app open, nothing starts the blocker after a restart.
             if UserDefaults.standard.object(forKey: Self.loginChoice) == nil { openAtLogin(true) }
             if isFirst { isFresh = true }

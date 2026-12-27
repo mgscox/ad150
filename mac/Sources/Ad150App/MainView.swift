@@ -58,6 +58,7 @@ struct MainView: View {
         case .new: Button("Turn On") { blocker.start() }.buttonStyle(Primary())
         case .paused: Button("Resume Blocking") { blocker.start() }.buttonStyle(Primary())
         case .failed: Button("Try Again") { blocker.start() }.buttonStyle(Primary())
+        case .confirming(_, let button): Button(button) { blocker.start() }.buttonStyle(Primary())
         case .asking(_, let page?):
             Button("Open System Settings") { NSWorkspace.shared.open(page) }.buttonStyle(Primary())
         case .asking, .starting, .removing: ProgressView().controlSize(.small).frame(height: 32)
@@ -77,7 +78,7 @@ struct MainView: View {
 
     private var isSettingUp: Bool {
         switch blocker.state {
-        case .new, .asking: true
+        case .new, .asking, .confirming: true
         default: false
         }
     }
