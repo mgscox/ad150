@@ -71,7 +71,7 @@ import UniformTypeIdentifiers
         history = Self.saved("history")
         banners = Self.saved("banners")
         extensionsOn = UserDefaults.standard.dictionary(forKey: "extensionsOn") as? [String: Bool] ?? [:]
-        engine.hasStarted = { [weak self] in self?.countFromZero() }
+        engine.hasStarted = { [weak self] in self?.count(from: $0, $1) }
     }
 
     /// For pictures of the app: made-up contents, and nothing runs.
@@ -407,10 +407,11 @@ import UniformTypeIdentifiers
         return data.flatMap { try? JSONDecoder().decode(History.self, from: $0) } ?? History()
     }
 
-    private func countFromZero() {
-        history.blockerStarted()
-        banners.blockerStarted()
+    private func count(from blocked: Int, _ handled: Int) {
+        history.blockerStarted(at: blocked)
+        banners.blockerStarted(at: handled)
         listeningSince = .now
+        isUpdatingLists = false
     }
 
     private func record(_ total: Int, in kept: ReferenceWritableKeyPath<Blocker, History>, _ name: String) {

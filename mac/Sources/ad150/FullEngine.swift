@@ -1,5 +1,6 @@
 import Ad150App
 import Ad150Kit
+import CoreGraphics
 import Foundation
 @preconcurrency import NetworkExtension
 
@@ -18,7 +19,7 @@ final class FullEngine: Engine {
         approver: "macOS", whilePaused: "Your browsers are going straight to the internet.",
         withoutLogin: "Without this, blocking stops when the Mac restarts, until you open ad150.",
         choosesBrowsers: true, isRemovable: true, stopsOnQuit: true)
-    var hasStarted: () -> Void = {}
+    var hasStarted: (_ blocked: Int, _ banners: Int) -> Void = { _, _ in }
 
     private let teller = Teller()
     private var restarts = 0
@@ -39,7 +40,6 @@ final class FullEngine: Engine {
         if isFirst { asking("Choose Allow, so that ad150 can filter your browsers.", nil) }
         do {
             try await Filter.switchOn()
-            hasStarted()
             guard let certificate = await certificate() else { throw Filter.Failure.noCertificate }
             try await Filter.keep(certificate)
             if !Trust.given {
@@ -81,26 +81,49 @@ final class FullEngine: Engine {
 
     func look(isBusy: () -> Bool) async -> Health? {
         guard !isBusy() else { return nil }
+        // Someone else is using the Mac, and the network extension serves one user at a time.
+        guard isInFront else {
+            teller.hangUp()
+            return nil
+        }
         let manager: NETransparentProxyManager
         do {
             guard let saved = try await Filter.saved() else { return .new }
             manager = saved
         } catch { return nil }
         guard !isBusy() else { return nil }
-        guard Trust.given else { return .new }
-        guard manager.isEnabled else { return .paused }
+        // Hanging up has it leave this user's browsers alone, which would refuse the certificate.
+        guard Trust.given, manager.isEnabled else {
+            teller.hangUp()
+            return Trust.given ? .paused : .new
+        }
         restart(manager.connection)
+        // Before the first report, which is when it begins to filter.
+        if !teller.hasLists, manager.connection.status == .connected { await teller.tellLists() }
         let order = Order.report(off: SwitchedOff.read(), isTrusted: true)
         guard manager.connection.status == .connected, let answer = await teller.tell(order) else {
             return restarts > 4
                 ? .failed("The blocker keeps stopping. Your browsers still work, but ads aren’t blocked.")
                 : .starting
         }
-        if !teller.hasLists { await teller.tellLists() }
-        let reports = Report.all(in: answer)
+        var reports = Report.all(in: answer)
+        if !teller.hasReported {
+            // It may have been running for a while, and for someone else.
+            reports.removeAll { if case .status = $0 { false } else { true } }
+            if case .status(let blocked, let banners, _, _)? = reports.first {
+                hasStarted(blocked, banners)
+                teller.hasReported = true
+            }
+        }
         return reports.isEmpty
             ? .failed("The blocker couldn’t start. Your browsers still work, but ads aren’t blocked.")
             : .running(reports)
+    }
+
+    /// Whether it is this user who is at the screen, when several are logged in.
+    private var isInFront: Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return session?[kCGSessionOnConsoleKey as String] as? Bool ?? true
     }
 
     /// Starts the extension again if it has stopped. Waits longer each time, up to a minute, in
@@ -111,7 +134,7 @@ final class FullEngine: Engine {
         guard connection.status == .disconnected, now >= nextRestart else { return }
         nextRestart = now + .seconds(min(1 << restarts, 60))
         restarts = min(restarts + 1, 6)
-        hasStarted()
-        try? connection.startVPNTunnel()
+        teller.hangUp()
+        try? Filter.start(connection)
     }
 }

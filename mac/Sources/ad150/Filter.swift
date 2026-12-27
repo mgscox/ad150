@@ -34,7 +34,7 @@ enum Filter {
             for _ in 0..<50 where connection.status == .disconnecting {
                 try await Task.sleep(for: .milliseconds(200))
             }
-            try connection.startVPNTunnel()
+            try start(connection)
             for _ in 0..<25 where connection.status != .connected {
                 try await Task.sleep(for: .milliseconds(200))
             }
@@ -46,6 +46,11 @@ enum Filter {
                 }
             }
         }
+    }
+
+    static func start(_ connection: NEVPNConnection) throws {
+        let lists = try JSONEncoder().encode(Teller.choices)
+        try connection.startVPNTunnel(options: [Order.listsAtStart: lists as NSData])
     }
 
     static func switchOff() async throws {

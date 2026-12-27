@@ -4,8 +4,8 @@ import Foundation
 /// What does the blocking. Each version of ad150 has its own, and the rest of the app is the same.
 public protocol Engine: AnyObject {
     var edition: Edition { get }
-    /// Called when the blocker has started, and so counts from zero again.
-    var hasStarted: () -> Void { get set }
+    /// Called when the blocker begins to work for this user, with the totals it starts from.
+    var hasStarted: (_ blocked: Int, _ banners: Int) -> Void { get set }
 
     /// Gets ready. Whether to turn it on, because the user has agreed to it before.
     func open() async -> Bool

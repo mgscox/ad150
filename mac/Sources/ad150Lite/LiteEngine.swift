@@ -21,7 +21,7 @@ final class LiteEngine: Engine {
         approver: "Safari", whilePaused: "Safari isn’t being filtered.",
         withoutLogin: "Without this, some ads show after the Mac restarts, until you open ad150 Lite.",
         choosesBrowsers: false, isRemovable: false, stopsOnQuit: false)
-    var hasStarted: () -> Void = {}
+    var hasStarted: (_ blocked: Int, _ banners: Int) -> Void = { _, _ in }
 
     private let web = "\(Bundle.main.bundleIdentifier ?? "").Safari"
     private var isRunning = false
@@ -45,7 +45,7 @@ final class LiteEngine: Engine {
             throw Failure.didNotStart
         }
         isRunning = true
-        hasStarted()
+        hasStarted(0, 0)
     }
 
     func turnOn(asking: (String, URL?) -> Void) async throws -> Bool {
@@ -69,7 +69,7 @@ final class LiteEngine: Engine {
 
     func remove() async throws {}
     func updateLists() async { ad150_update_lists() }
-    func readLists() async { ad150_read_lists() }
+    func readLists() async { await Task.detached { ad150_read_lists() }.value }
 
     func look(isBusy: () -> Bool) async -> Health? {
         guard !isBusy() else { return nil }

@@ -19,6 +19,10 @@ final class Provider: NETransparentProxyProvider {
     /// this runs without it and declines every connection, which then go direct.
     override func startProxy(options: [String: Any]?) async throws {
         let settings = NETransparentProxyNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
+        // Before the blocker starts, or it would fetch lists that the user has switched off.
+        if let lists = options?[Order.listsAtStart] as? Data {
+            try? JSONDecoder().decode(ListChoices.self, from: lists).keep()
+        }
         do {
             try startBlocker()
             settings.includedNetworkRules = ["0.0.0.0", "::"].map {
@@ -77,7 +81,7 @@ final class Provider: NETransparentProxyProvider {
         // Chrome's extension, with news for ad150. It works in a browser that is switched off too.
         if "\(host)" == Self.extensionAddress,
             testBrowser?.name(token) != nil
-                || browsers?.name(token) != nil && Users.shared.trusts(userOf(token))
+                || browsers?.name(token) != nil && Served.shared.trusts(userOf(token))
         {
             guard let relay = Relay(Handed(flow)) else { return false }
             relay.start(host: Self.extensionAddress, port: "443")
@@ -109,7 +113,7 @@ final class Provider: NETransparentProxyProvider {
     private func serves(_ token: Data) -> Bool {
         if testBrowser?.name(token) != nil { return true }
         guard let name = browsers?.name(token) else { return false }
-        return Users.shared.wants(name, userOf(token))
+        return Served.shared.wants(name, userOf(token))
     }
 
     private func decrypts(_ name: String) -> Bool {

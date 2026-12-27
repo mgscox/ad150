@@ -1,30 +1,49 @@
 import Foundation
 
-/// The users whose app is running, and what they chose.
-final class Users {
-    static let shared = Users()
-    private struct Choice {
+/// The user being served, and what they chose. One at a time, as there is one set of filter lists
+/// and of counts. The app hangs up while someone else is using the Mac.
+final class Served {
+    static let shared = Served()
+    private struct User {
+        var id: uid_t
         var line: ObjectIdentifier
-        var off: Set<String>
-        var isTrusted: Bool
+        var off: Set<String> = []
+        var isTrusted = false
     }
     private let lock = NSLock()
-    private var choices: [uid_t: Choice] = [:]
+    private var user: User?
 
-    func set(_ user: uid_t, line: ObjectIdentifier, off: Set<String>, isTrusted: Bool) {
-        lock.withLock { choices[user] = Choice(line: line, off: off, isTrusted: isTrusted) }
+    /// Whether it is this user's turn. It is if nobody else's app is on the line.
+    func claim(_ id: uid_t, line: ObjectIdentifier) -> Bool {
+        lock.withLock {
+            guard let now = user else {
+                user = User(id: id, line: line)
+                return true
+            }
+            // A newer copy of the app takes over from an older one.
+            if now.id == id { user?.line = line }
+            return now.id == id
+        }
     }
 
-    /// Their app has gone. A newer copy of it may be on another line by now.
-    func forget(_ user: uid_t, line: ObjectIdentifier) {
-        lock.withLock { if choices[user]?.line == line { choices[user] = nil } }
+    func set(_ id: uid_t, off: Set<String>, isTrusted: Bool) {
+        lock.withLock {
+            guard user?.id == id else { return }
+            user?.off = off
+            user?.isTrusted = isTrusted
+        }
+    }
+
+    /// The app has gone. A newer copy of it may be on another line by now.
+    func forget(line: ObjectIdentifier) {
+        lock.withLock { if user?.line == line { user = nil } }
     }
 
     /// Before the certificate is trusted, taking a browser's connections would only break them.
-    func trusts(_ user: uid_t) -> Bool { lock.withLock { choices[user]?.isTrusted == true } }
+    func trusts(_ id: uid_t) -> Bool { lock.withLock { user?.id == id && user?.isTrusted == true } }
 
-    func wants(_ browser: String, _ user: uid_t) -> Bool {
-        lock.withLock { choices[user].map { $0.isTrusted && !$0.off.contains(browser) } ?? false }
+    func wants(_ browser: String, _ id: uid_t) -> Bool {
+        lock.withLock { user.map { $0.id == id && $0.isTrusted && !$0.off.contains(browser) } ?? false }
     }
 }
 
@@ -61,7 +80,7 @@ final class Reception: NSObject, NSXPCListenerDelegate {
         let (user, id) = (line.effectiveUserIdentifier, ObjectIdentifier(line))
         line.exportedInterface = NSXPCInterface(with: Wire.self)
         line.exportedObject = Visitor(user: user, line: id, reception: self)
-        line.invalidationHandler = { Users.shared.forget(user, line: id) }
+        line.invalidationHandler = { Served.shared.forget(line: id) }
         line.resume()
         return true
     }
@@ -79,9 +98,11 @@ private final class Visitor: NSObject, Wire {
 
     func tell(_ order: Data, reply: @escaping @Sendable (Data?) -> Void) {
         guard let order = try? JSONDecoder().decode(Order.self, from: order) else { return reply(nil) }
+        // The certificate is the Mac's, and so for everyone.
+        guard order == .certificate || Served.shared.claim(user, line: line) else { return reply(nil) }
         switch order {
         case .report(let off, let isTrusted):
-            Users.shared.set(user, line: line, off: off, isTrusted: isTrusted)
+            Served.shared.set(user, off: off, isTrusted: isTrusted)
             guard reception.isBlocking else { return reply(Data()) }
             var room = [UInt8](repeating: 0, count: 65536)
             let length = ad150_report(&room, room.count)
@@ -90,7 +111,7 @@ private final class Visitor: NSObject, Wire {
             ad150_update_lists()
             reply(Data())
         case .readLists(let choices, let texts):
-            let isKept = (try? Self.keep(choices, texts)) != nil
+            let isKept = (try? choices.keep(texts)) != nil
             if isKept { ad150_read_lists() }
             reply(isKept ? Data() : nil)
         case .certificate:
@@ -100,7 +121,7 @@ private final class Visitor: NSObject, Wire {
 
     /// Asks as the Safari extension of ad150 Lite does, which can reach the blocker itself.
     func ask(_ question: Data, reply: @escaping @Sendable (Data?) -> Void) {
-        guard reception.isBlocking, let folder = Shared.folder,
+        guard reception.isBlocking, Served.shared.trusts(user), let folder = Shared.folder,
             let question = try? JSONSerialization.jsonObject(with: question)
         else { return reply(nil) }
         DispatchQueue.global().async {
@@ -110,18 +131,19 @@ private final class Visitor: NSObject, Wire {
             )
         }
     }
+}
 
-    /// Puts the lists where the blocker looks for them.
-    private static func keep(_ choices: ListChoices, _ texts: [String: Data]) throws {
-        for list in choices.own where list.address == nil {
-            guard list.hasSafeName, let copy = ListChoices.copy(of: list) else {
-                throw CocoaError(.fileWriteInvalidFileName)
-            }
-            guard let text = texts[list.id] else { continue }
+extension ListChoices {
+    /// Puts the lists where the blocker looks for them. `texts` are of those that came from a file.
+    func keep(_ texts: [String: Data] = [:]) throws {
+        // The blocker makes files with these names too, for lists that it fetches.
+        guard own.allSatisfy(\.hasSafeName) else { throw CocoaError(.fileWriteInvalidFileName) }
+        for list in own where list.address == nil {
+            guard let copy = Self.copy(of: list), let text = texts[list.id] else { continue }
             try FileManager.default.createDirectory(
                 at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
             try text.write(to: copy, options: .atomic)
         }
-        try choices.write()
+        try write()
     }
 }

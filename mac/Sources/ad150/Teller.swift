@@ -4,8 +4,17 @@ import Foundation
 /// The app's line to the network extension.
 final class Teller {
     private var line: NSXPCConnection?
-    /// Whether it has had the user's lists since it was last started.
+    /// Whether it has had the user's lists on this line.
     private(set) var hasLists = false
+    /// Whether it has reported on this line. Before that, its totals are not of this user's making.
+    var hasReported = false
+
+    /// The user's choice of lists. Where the files were is nobody else's business.
+    static var choices: ListChoices {
+        var choices = ListChoices.read()
+        for index in choices.own.indices { choices.own[index].file = nil }
+        return choices
+    }
 
     /// Nil if the network extension did not answer.
     func tell(_ order: Order) async -> Data? {
@@ -20,13 +29,10 @@ final class Teller {
 
     /// Everything that the user chose, as the network extension cannot read it.
     func tellLists() async {
-        var choices = ListChoices.read()
+        let choices = Self.choices
         var texts: [String: Data] = [:]
-        for index in choices.own.indices {
-            // Where the file was is nobody else's business.
-            choices.own[index].file = nil
-            let list = choices.own[index]
-            guard list.address == nil, let copy = ListChoices.copy(of: list) else { continue }
+        for list in choices.own where list.address == nil {
+            guard let copy = ListChoices.copy(of: list) else { continue }
             texts[list.id] = try? Data(contentsOf: copy)
         }
         hasLists = await tell(.readLists(choices, texts: texts)) != nil
@@ -34,7 +40,7 @@ final class Teller {
 
     func hangUp() {
         line?.invalidate()
-        (line, hasLists) = (nil, false)
+        (line, hasLists, hasReported) = (nil, false, false)
     }
 
     private func open() -> NSXPCConnection {

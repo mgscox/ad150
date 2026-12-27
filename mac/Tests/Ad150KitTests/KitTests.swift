@@ -52,6 +52,10 @@ import Testing
     history.blockerStarted()
     history.record(total: 4, at: tuesday, calendar: calendar)
     #expect(history.days(3, to: tuesday, calendar: calendar).map(\.count) == [0, 5, 6])
+    // Resumed, the same blocker still has its old total.
+    history.blockerStarted(at: 4)
+    history.record(total: 4, at: tuesday, calendar: calendar)
+    #expect(history.days(3, to: tuesday, calendar: calendar).map(\.count) == [0, 5, 6])
 
     let saved = try JSONDecoder().decode(History.self, from: JSONEncoder().encode(history))
     #expect(saved.days(2, to: tuesday, calendar: calendar).map(\.count) == [5, 6])

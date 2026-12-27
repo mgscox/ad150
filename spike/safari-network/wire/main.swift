@@ -47,7 +47,7 @@ final class Caller {
 }
 final class Answer: @unchecked Sendable { var data: Data? }
 
-let (me, app, users) = (getuid(), Caller(), Users.shared)
+let (me, app, users) = (getuid(), Caller(), Served.shared)
 let page: [String: Any] = ["ask": "page", "url": "https://news.test/", "top": "https://news.test/"]
 
 let pem = app.tell(.certificate).map { String(decoding: $0, as: UTF8.self) } ?? ""
@@ -57,11 +57,16 @@ check("reports nothing while paused", app.tell(.report(off: [], isTrusted: false
 check("answers no page while paused", app.ask(page) == nil)
 reception.isBlocking = true
 check("reports once running", String(decoding: app.tell(.report(off: [], isTrusted: false)) ?? Data(), as: UTF8.self).contains("\"blocked\""))
-check("answers a page", app.ask(page)?["hide"] as? [String] == [".promo"])
+check("answers no page before the certificate is trusted", app.ask(page) == nil)
 check("leaves browsers alone before the certificate is trusted", !users.wants("Safari", me) && !users.trusts(me))
 _ = app.tell(.report(off: ["Google Chrome"], isTrusted: true))
+check("answers a page", app.ask(page)?["hide"] as? [String] == [".promo"])
 check("serves the browsers left on", users.wants("Safari", me) && !users.wants("Google Chrome", me))
 check("serves no other user", !users.wants("Safari", me + 1) && !users.trusts(me + 1))
+let elsewhere = NSObject()
+check("has no turn for another user meanwhile", !users.claim(me + 1, line: ObjectIdentifier(elsewhere)))
+users.set(me + 1, off: [], isTrusted: true)
+check("takes no orders from another user", !users.trusts(me + 1) && !users.wants("Google Chrome", me))
 check("ignores what it does not know", app.raw("{\"format\":{}}") == nil)
 
 var choices = ListChoices()
@@ -75,6 +80,10 @@ bad.id = "own-../../escaped"
 choices.own = [bad]
 check("refuses a name that leads elsewhere", app.tell(.readLists(choices, texts: [bad.id: Data("x".utf8)])) == nil)
 
+bad.address = "https://lists.test/a.txt"
+choices.own = [bad]
+check("also for a list that it would fetch", app.tell(.readLists(choices, texts: [:])) == nil && ListChoices.read().own == [mine])
+
 let newer = Caller()
 _ = newer.tell(.report(off: [], isTrusted: true))
 app.line.invalidate()
@@ -83,4 +92,14 @@ check("a newer copy of the app counts when the old one goes", users.wants("Googl
 newer.line.invalidate()
 for _ in 0..<50 where users.trusts(me) { Thread.sleep(forTimeInterval: 0.1) }
 check("stops serving when the app has gone", !users.trusts(me))
+
+check("then it is another user's turn", users.claim(me + 1, line: ObjectIdentifier(elsewhere)))
+users.set(me + 1, off: [], isTrusted: true)
+let waiting = Caller()
+check("which this one waits for", waiting.tell(.report(off: [], isTrusted: true)) == nil && waiting.tell(.updateLists) == nil)
+check("and cannot change the lists in", waiting.tell(.readLists(ListChoices(), texts: [:])) == nil && ListChoices.read().own == [mine])
+check("nor get pages answered in", waiting.ask(page) == nil && !users.trusts(me))
+check("but may have the certificate", waiting.tell(.certificate)?.isEmpty == false)
+users.forget(line: ObjectIdentifier(elsewhere))
+check("until the other has gone", waiting.tell(.report(off: [], isTrusted: true)) != nil && users.trusts(me))
 exit(failures == 0 ? 0 : 1)

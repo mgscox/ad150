@@ -94,7 +94,7 @@ if [[ -z $lite ]]; then
   plutil -insert NSSystemExtensionUsageDescription -string "Blocks ads and trackers in your browsers." \
     "$app/Contents/$network/Contents/Info.plist"
   # The service is how the app and the Safari extension reach it (Wire.swift).
-  plutil -insert NetworkExtension -json "{\"NEMachServiceName\": \"$group.blocker\", \"NEProviderClasses\":
+  plutil -insert NetworkExtension -json "{\"NEMachServiceName\": \"$group.blocker.$version\", \"NEProviderClasses\":
     {\"com.apple.networkextension.app-proxy\": \"ad150_network.Provider\"}}" "$app/Contents/$network/Contents/Info.plist"
 fi
 part Safari PlugIns/Safari.appex 'XPC!' "$here"/Extensions/Safari/*.swift \

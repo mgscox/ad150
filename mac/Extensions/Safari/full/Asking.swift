@@ -1,11 +1,26 @@
 import Foundation
 
-private let line: NSXPCConnection = {
-    let line = NSXPCConnection(machServiceName: Line.service)
-    line.remoteObjectInterface = NSXPCInterface(with: Wire.self)
-    line.resume()
-    return line
-}()
+private let blocker = Blocker()
+
+/// The line to the network extension, opened anew if macOS has ended it for good.
+private final class Blocker: @unchecked Sendable {
+    private let lock = NSLock()
+    private var line: NSXPCConnection?
+
+    func current() -> NSXPCConnection {
+        lock.withLock {
+            if let line { return line }
+            let new = NSXPCConnection(machServiceName: Line.service)
+            new.remoteObjectInterface = NSXPCInterface(with: Wire.self)
+            new.invalidationHandler = { [weak self, weak new] in
+                self?.lock.withLock { if self?.line === new { self?.line = nil } }
+            }
+            new.resume()
+            line = new
+            return new
+        }
+    }
+}
 
 /// The blocker is in the network extension, which runs as root and so has a folder of its own.
 func ask(_ question: Any, _ done: @escaping (Any?) -> Void) {
@@ -16,10 +31,10 @@ func ask(_ question: Any, _ done: @escaping (Any?) -> Void) {
         done(data.flatMap { try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed) })
     }
     guard let question = try? JSONSerialization.data(withJSONObject: question),
-        let blocker = line.remoteObjectProxyWithErrorHandler({ _ in finish(nil) }) as? Wire
+        let wire = blocker.current().remoteObjectProxyWithErrorHandler({ _ in finish(nil) }) as? Wire
     else { return finish(nil) }
     DispatchQueue.global().asyncAfter(deadline: .now() + 4) { finish(nil) }
-    blocker.ask(question, reply: finish)
+    wire.ask(question, reply: finish)
 }
 
 private final class Waiting: @unchecked Sendable {

@@ -50,8 +50,10 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
   be in Applications. The certificate's key is made in the Secure Enclave and cannot be copied.
 - **The extension runs as root, for every user**, and sees nothing of theirs. The app tells it the
   user's choices, and whether they trust the certificate, over a line that only ad150's own programs
-  may use (`mac/Sources/Ad150Kit/Wire.swift`). It takes only the browsers of users whose app is
-  running and who trust it. The Safari extension asks it over the same line.
+  may use (`mac/Sources/Ad150Kit/Wire.swift`). The Safari extension asks it over the same line.
+- **It serves one user at a time**, whoever is at the screen, as it has one set of filter lists and
+  of counts. That user's app has to be running, and they have to trust the certificate. Anyone else
+  who is logged in goes unfiltered until they switch back.
 - **The window** shows the state, how many requests were blocked and cookie banners handled
   today and in the last seven days, the browsers, and the age of the filter lists. It lives in the system bar, and in the
   Dock only while it has a window open.
@@ -74,12 +76,11 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
   while ad150 is off. After two minutes' silence from an open Chrome, the window shows it as off.
 - `AD150_PICTURES=folder` makes a debug build draw every view in every state, and quit.
 
-**Not tried yet as a system extension.** It builds, and its line to the app is tested without macOS's
-part (`spike/safari-network/wire.test.mjs`). To run it, `com.ad150.mac` needs the System Extension
-capability and a new profile. To give it to other people, both programs need Developer ID profiles,
-and the app has to be notarised. Two things to look at first: whether the Secure Enclave signs for a
-program that runs as root before anyone has logged in, and what macOS does with the setup of the
-older kind of extension, whose certificate this replaces.
+**Tried as a system extension** on one Mac, with a development profile: installing it over the older
+kind, blocking in Safari and Chrome, pausing, and updating, which needs no new approval. macOS only
+swaps the extension if the version has changed. Its line to the app is also tested without macOS's part
+(`spike/safari-network/wire.test.mjs`). Not tried yet: restarting the Mac, removing it, and two users logged in at once. To give it to other people, both programs need Developer ID profiles,
+and the app has to be notarised.
 [ad150 Lite](lite.md) is the version for the App Store.
 
 ## Which browsers
