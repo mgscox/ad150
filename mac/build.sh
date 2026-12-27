@@ -20,6 +20,8 @@ id=${id:-com.ad150.mac}
 name=ad150${lite:+ Lite}
 program=ad150${lite:+Lite}
 profiles=${AD150_PROFILES:-$here/profiles}
+# The one place that has the version. The rest get it here.
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/app/Cargo.toml" | head -1)
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
 
@@ -36,6 +38,7 @@ cp "$here/Info.plist" "$app/Contents/"
 cp "$swift_bin/$program" "$app/Contents/MacOS/"
 for key in CFBundleName CFBundleDisplayName; do plutil -replace $key -string "$name" "$app/Contents/Info.plist"; done
 plutil -replace CFBundleExecutable -string "$program" "$app/Contents/Info.plist"
+for key in CFBundleShortVersionString CFBundleVersion; do plutil -replace $key -string "$version" "$app/Contents/Info.plist"; done
 plutil -replace CFBundleIdentifier -string "$id" "$app/Contents/Info.plist"
 
 # actool can write nothing and still say it went well, so the copy below is the check.
@@ -70,7 +73,7 @@ extension() {
   swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos26.0" -parse-as-library -application-extension \
     -module-name "$module" -Xlinker -e -Xlinker _NSExtensionMain -o "$contents/MacOS/$module" "${@:4}"
   local plist="$contents/Info.plist"
-  cp "$here/Info.plist" "$plist"
+  cp "$app/Contents/Info.plist" "$plist"
   for key in CFBundleIconFile CFBundleIconName LSApplicationCategoryType NSPrincipalClass; do plutil -remove $key "$plist"; done
   for key in CFBundleName CFBundleDisplayName; do plutil -replace $key -string "$name" "$plist"; done
   plutil -replace CFBundleIdentifier -string "$id.$1" "$plist"
@@ -87,6 +90,7 @@ if [[ -z $lite ]]; then
 fi
 extension Safari com.apple.Safari.web-extension SafariWebExtensionHandler "$here"/Extensions/Safari/*.swift "$kit/Shared.swift"
 "$here/Extensions/Safari/web.sh" "$app/Contents/PlugIns/Safari.appex/Contents/Resources" ${lite:+--lite}
+sed -i '' "s/\"version\": \"[^\"]*\"/\"version\": \"$version\"/" "$app/Contents/PlugIns/Safari.appex/Contents/Resources/manifest.json"
 if [[ -n $lite ]]; then
   node "$here/data.mjs" "$app/Contents/Resources"
 else
