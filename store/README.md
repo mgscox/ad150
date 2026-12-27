@@ -10,8 +10,9 @@ shared with it. "Install Extension…" in the Mac app opens its page there.
 
 ## Publishing it
 
-1. Done: `site/` is online at <https://ad150.app>, with the policy at `/privacy`. To change it, upload
-   the whole folder again as a new deployment of the `ad150` project in Cloudflare.
+1. Done: `site/` is online at <https://ad150.app>, with the policy at `/privacy`. It presents this
+   extension and both Mac apps. To change it, upload the whole folder again as a new deployment of the
+   `ad150` project in Cloudflare.
 2. Register at <https://chrome.google.com/webstore/devconsole>. There is a one-time fee, and the
    account needs 2-Step Verification.
 3. Upload `store.zip` as a new item, but do not submit it yet.
@@ -21,6 +22,8 @@ shared with it. "Install Extension…" in the Mac app opens its page there.
 5. Fill in the tabs from [listing.md](listing.md), and submit. Unlisted is a gentle start: only people
    with the link can install it.
 6. Once it is approved, release the Mac app and upload `site/`. Both link to the store's page, which
-   shows nothing before that.
+   shows nothing before that. The site also links to
+   `ad150.zip` in this repository's latest release. ad150 Lite says "Coming soon" until its store link
+   goes in, at the two places marked `APP STORE LINK` in `site/index.html`.
 
 Every upload needs a higher `version` in `manifest.json`.

@@ -1,64 +1,263 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>ad150: says no to cookie banners</title>
-<meta name="description" content="A Chrome extension that refuses cookie banners for you, and hides the ones that only let you accept.">
+<title>ad150: blocks ads, says no to cookie banners</title>
+<meta name="description" content="Two Mac apps that block ads and trackers, and a Chrome extension that refuses cookie banners for you.">
+<link rel="canonical" href="https://ad150.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ad150">
+<meta property="og:url" content="https://ad150.app/">
+<meta property="og:title" content="ad150: blocks ads, says no to cookie banners">
+<meta property="og:description" content="Two Mac apps that block ads and trackers, and a Chrome extension that refuses cookie banners for you.">
+<meta property="og:image" content="https://ad150.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ad150: blocks ads, says no to cookie banners. For Mac, Safari and Chrome.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
-<style>
-  :root {
-    color-scheme: light dark;
-    --page: light-dark(#eaf3ee, #101a16); --ink: light-dark(#17332a, #e6f0eb); --soft: light-dark(#48635a, #a3b8af);
-    --brand: light-dark(#1f7a4d, #4fbf86); --line: light-dark(#c5d9cf, #2b3d36);
-  }
-  * { box-sizing: border-box; margin: 0; }
-  body { background: var(--page); color: var(--ink); font: 1.125rem/1.55 system-ui, sans-serif; }
-  header, main, footer { width: min(100% - 2.5rem, 62rem); margin-inline: auto; }
-  header { display: flex; align-items: center; gap: .5rem; padding-block: 1.5rem; font-weight: 650; }
-  header img { width: 44px; height: 44px; margin-left: -6px; }
-  h1 { max-width: 13ch; margin-top: clamp(1.5rem, 6vw, 4rem); font-size: clamp(2.75rem, 8vw, 5rem); line-height: 1.02; letter-spacing: -.035em; text-wrap: balance; }
-  h2 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.015em; text-wrap: balance; }
-  p { max-width: 36rem; text-wrap: pretty; }
-  .lead { margin-top: 1.5rem; font-size: 1.375rem; line-height: 1.45; color: var(--soft); }
-  .add { display: inline-block; margin-top: 1.75rem; padding: .75rem 1.5rem; border-radius: 10px; background: #1f7a4d; color: #fff; font-weight: 600; text-decoration: none; }
-  .add:hover { background: #19653f; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-block: 3.5rem 5rem; }
-  figure { display: grid; gap: .75rem; }
-  figcaption { font-weight: 600; }
-  figure img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 10px 40px #0a201833; }
-  section { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem 2rem; padding-block: 2.5rem; border-top: 1px solid var(--line); }
-  ul { display: grid; gap: .75rem; padding: 0; list-style: none; }
-  a { color: var(--brand); text-underline-offset: .15em; }
-  a:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 2px; }
-  footer { display: flex; flex-wrap: wrap; gap: .5rem 2rem; padding-block: 2rem 3rem; border-top: 1px solid var(--line); font-size: 1rem; }
-  @media (max-width: 42rem) { section { grid-template-columns: 1fr; } .pair { gap: 1rem; margin-block: 2.5rem 3.5rem; } }
-</style>
-<header><img src="icon.png" alt="" width="44" height="44">ad150</header>
-<main>
-  <h1>Says no to cookie banners</h1>
-  <p class="lead">A Chrome extension that refuses them for you, and hides the ones that only let you accept.</p>
-  <p><a class="add" href="https://chromewebstore.google.com/detail/bfeppbdanakpgkkbpnhligglmhcjjnji">Add to Chrome</a></p>
-  <div class="pair">
-    <figure><figcaption>Without ad150</figcaption><img src="without.webp" width="1080" height="1120" alt="A news page, its lower third covered by a cookie banner with Reject all and Accept all buttons."></figure>
-    <figure><figcaption>With ad150</figcaption><img src="with.webp" width="1080" height="1120" alt="The same page with no banner, so the whole story can be read."></figure>
-  </div>
-  <section>
-    <h2>What it does</h2>
-    <ul>
-      <li>Presses “Reject all”, or turns every choice off and saves.</li>
-      <li>Hides banners that only let you accept or pay, without answering.</li>
-      <li>Turns off for one site, or pauses everywhere, from its menu.</li>
-      <li>Knows six common kinds of banner. Others stay for you to answer.</li>
+<link rel="stylesheet" href="style.css">
+<a class="skip" href="#main">Skip to the content</a>
+<header>
+  <a class="name" href="/"><img src="icon.png" alt="" width="44" height="44">ad150</a>
+  <nav aria-label="Main"><ul>
+    <li><a href="/#mac">Mac</a></li>
+    <li><a href="/#lite">Lite</a></li>
+    <li><a href="/#chrome">Chrome</a></li>
+    <li><a href="/privacy">Privacy</a></li>
+  </ul></nav>
+</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="paper" viewBox="0 0 320 212"><rect width="320" height="212" fill="#fff"/><rect width="320" height="20" fill="#dfe7e3"/><circle cx="12" cy="10" r="3" fill="#a9b8b0"/><circle cx="22" cy="10" r="3" fill="#a9b8b0"/><circle cx="32" cy="10" r="3" fill="#a9b8b0"/><rect x="84" y="5" width="152" height="10" rx="5" fill="#fff"/><text x="18" y="44" font-family="Georgia, serif" font-weight="700" font-size="16" fill="#1c2b3a">The Daily Example</text><path d="M18 50.5h284" stroke="#1c2b3a" stroke-width="1.5"/><path fill="#9cc5dd" d="M18 58h192v46H18z"/><path fill="#6d9a72" d="M18 92c40-14 70 4 104-4s60-10 88-2v24H18z"/><path stroke="#b9c3be" stroke-width="5" d="M18 121h192M18 132h178M18 143h186M18 162h284M18 173h270M18 184h284M18 195h150"/></symbol>
+    <symbol id="banner" viewBox="0 0 320 212"><path fill="#14202b" d="M8 154h304v50H8z"/><path stroke="#fff" stroke-width="5" d="M20 169h132M20 180h110M20 191h70"/><rect x="172" y="167" width="60" height="24" rx="3" fill="#14202b" stroke="#fff"/><rect x="240" y="167" width="60" height="24" rx="3" fill="#fff"/><text x="202" y="182.5" font-size="10" text-anchor="middle" fill="#fff" font-family="system-ui, sans-serif">Reject all</text><text x="270" y="182.5" font-size="10" text-anchor="middle" fill="#14202b" font-family="system-ui, sans-serif">Accept all</text></symbol>
+    <symbol id="emblem" viewBox="0 0 112 112"><g fill="var(--brand)"><circle cx="56" cy="56" r="56" opacity=".08"/><circle cx="56" cy="56" r="43.7" opacity=".14"/><circle cx="56" cy="56" r="31.4"/></g><path fill="none" stroke="light-dark(#fff, #10201a)" stroke-width="2.8" stroke-linejoin="round" d="M56 41c4 3 8.5 4.5 13 4.8V57c0 7.5-5.5 12.5-13 15.6C48.5 69.5 43 64.5 43 57V45.8c4.5-.3 9-1.8 13-4.8Z"/><path fill="light-dark(#fff, #10201a)" d="M56 41v31.6C48.5 69.5 43 64.5 43 57V45.8c4.5-.3 9-1.8 13-4.8Z"/></symbol>
+      <symbol id="tick" viewBox="0 0 20 20"><path d="m4 10.5 4 4 8-9"/></symbol>
+      <symbol id="cross" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></symbol>
+      <symbol id="globe" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c5 5 5 10 0 15M10 2.5c-5 5-5 10 0 15"/></symbol>
+      <symbol id="lock" viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/></symbol>
+      <symbol id="computer" viewBox="0 0 20 20"><rect x="3.5" y="4" width="13" height="9" rx="1.5"/><path d="M1.5 16h17"/></symbol>
+      <symbol id="note" viewBox="0 0 20 20"><rect x="3" y="6" width="14" height="10" rx="1.5"/><path d="M6 3.5h8M6 11h8"/></symbol>
+      <symbol id="lines" viewBox="0 0 20 20"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M5.5 8h.01M5.5 12h.01M8.5 8h6M8.5 12h6"/></symbol>
+    <symbol id="on" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m5 8.3 2 2 4-4.5" fill="none" stroke="var(--card)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+<main id="main">
+  <div class="top">
+    <h1>Blocks ads. Says no to cookie banners.</h1>
+    <p class="lead">ad150 is two Mac apps and a Chrome extension. Here is what each does to the same page.</p>
+    <ul class="three">
+      <li>
+        <svg class="page" viewBox="0 0 320 212" role="img" aria-label="A news page with its ad blocked and its cookie banner refused."><use href="#paper"/><rect class="gone" x="222.75" y="58.75" width="78.5" height="80.5" rx="3"/><text class="said" x="262" y="103">Blocked</text><g class="was ad"><rect x="221" y="57" width="82" height="84" rx="3" fill="#f2c14e"/><text x="262" y="106" font-size="22" font-weight="700" text-anchor="middle" fill="#4a3300" font-family="system-ui, sans-serif">Ad</text></g><rect class="gone" x="10.75" y="156.75" width="298.5" height="44.5" rx="3"/><rect x="88" y="168" width="144" height="22" fill="#fff"/><text class="said" x="160" y="183">Cookie banner refused</text><g class="was"><use href="#banner"/></g></svg>
+        <h2>ad150 for Mac</h2>
+        <p class="who">The full version, for more than one browser.</p>
+        <ul class="facts">
+        <li><svg aria-hidden="true"><use href="#globe"/></svg><span>Works in Safari, Chrome and Edge</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Blocks ads and trackers</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Refuses cookie banners, with an optional extension</span></li>
+        <li><svg aria-hidden="true"><use href="#lock"/></svg><span>Decrypts pages to do it, only on your Mac</span></li>
+      </ul>
+        <div class="do">
+          <a class="get" href="https://github.com/mgscox/ad150/releases/latest/download/ad150.zip">Download for Mac</a>
+          <p>Needs macOS 26 or later and Apple silicon. <a href="https://github.com/mgscox/ad150/releases">All releases</a></p>
+        </div>
+      </li>
+      <li>
+        <svg class="page" viewBox="0 0 320 212" role="img" aria-label="The same page with its ad blocked and its cookie banner refused."><use href="#paper"/><rect class="gone" x="222.75" y="58.75" width="78.5" height="80.5" rx="3"/><text class="said" x="262" y="103">Blocked</text><g class="was ad"><rect x="221" y="57" width="82" height="84" rx="3" fill="#f2c14e"/><text x="262" y="106" font-size="22" font-weight="700" text-anchor="middle" fill="#4a3300" font-family="system-ui, sans-serif">Ad</text></g><rect class="gone" x="10.75" y="156.75" width="298.5" height="44.5" rx="3"/><rect x="88" y="168" width="144" height="22" fill="#fff"/><text class="said" x="160" y="183">Cookie banner refused</text><g class="was"><use href="#banner"/></g></svg>
+        <h2>ad150 Lite</h2>
+        <p class="who">The simple one, if you use Safari.</p>
+        <ul class="facts">
+        <li><svg aria-hidden="true"><use href="#globe"/></svg><span>Works in Safari</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Blocks ads and trackers, though not quite as many</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Refuses cookie banners</span></li>
+        <li><svg aria-hidden="true"><use href="#lock"/></svg><span>Decrypts nothing</span></li>
+      </ul>
+        <div class="do">
+          <!-- APP STORE LINK 1 of 2: once Lite is in the store, <a class="get" href="…">Get Lite on the App Store</a>. -->
+          <span class="get soon">Coming soon</span>
+          <p>To the Mac App Store. Needs macOS 26 or later.</p>
+        </div>
+      </li>
+      <li>
+        <svg class="page" viewBox="0 0 320 212" role="img" aria-label="The same page with its cookie banner refused. The ad is still there."><use href="#paper"/><g><rect x="222" y="58" width="80" height="82" rx="3" fill="#f2c14e"/><text x="262" y="106" font-size="22" font-weight="700" text-anchor="middle" fill="#4a3300" font-family="system-ui, sans-serif">Ad</text></g><rect class="gone" x="10.75" y="156.75" width="298.5" height="44.5" rx="3"/><rect x="88" y="168" width="144" height="22" fill="#fff"/><text class="said" x="160" y="183">Cookie banner refused</text><g class="was"><use href="#banner"/></g></svg>
+        <h2>ad150 for Chrome</h2>
+        <p class="who">An extension for cookie banners only.</p>
+        <ul class="facts">
+        <li><svg aria-hidden="true"><use href="#globe"/></svg><span>Works in Chrome</span></li>
+        <li class="no"><svg aria-hidden="true"><use href="#cross"/></svg><span>Does not block ads</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Refuses cookie banners</span></li>
+        <li><svg aria-hidden="true"><use href="#computer"/></svg><span>Works on any computer with Chrome, without the Mac app</span></li>
+      </ul>
+        <div class="do">
+          <a class="get" href="https://chromewebstore.google.com/detail/bfeppbdanakpgkkbpnhligglmhcjjnji">Add to Chrome</a>
+          <p>From the Chrome Web Store.</p>
+        </div>
+      </li>
     </ul>
+  </div>
+
+  <section class="part" id="mac">
+    <div>
+      <h2>ad150 for Mac</h2>
+      <p>Blocks ads and trackers in Safari, Chrome and Edge, before they reach the browser.</p>
+      <div class="points">
+        <div>
+          <h3>It reads secure pages, only on this Mac</h3>
+          <p>Most of the web is encrypted, so ad150 decrypts your browser’s traffic to see which requests are ads. That happens on your Mac. The sites you visit are not saved, and not sent to us or anybody else.</p>
+        </div>
+        <div>
+          <h3>It skips known banking and health sites</h3>
+          <p>Those on its list are never decrypted, nor are government sites. No list has every bank. <a href="/privacy#mac">What it does with the rest</a>.</p>
+        </div>
+        <div>
+          <h3>It tidies up in Safari</h3>
+          <p>Its Safari extension hides what is left of ads and refuses cookie banners. For cookie banners in Chrome or Edge, add <a href="#chrome">ad150 for Chrome</a>. Both are optional. In Chrome and Edge, a gap may stay where an ad was.</p>
+        </div>
+        <div>
+          <h3>Setting it up</h3>
+          <ol class="steps">
+            <li>Download it, open it and press Turn On.</li>
+            <li>Allow ad150 in System Settings, then allow the filter, when macOS asks.</li>
+            <li>Approve the certificate with your password. It is made on your Mac, for that Mac alone.</li>
+          </ol>
+        </div>
+      </div>
+      <p class="more">You can take both approvals back in its settings.</p>
+      <p class="gets"><a class="get" href="https://github.com/mgscox/ad150/releases/latest/download/ad150.zip">Download for Mac</a></p>
+    </div>
+    <figure>
+      <div class="app window" role="img" aria-label="The window of ad150 for Mac, blocking ads. It shows how many requests were blocked and cookie banners refused today, a chart of the week, the browsers and the filter lists.">
+        <div class="lights"><i></i><i></i><i></i></div>
+        <div class="face"><svg class="emblem" viewBox="0 0 112 112" aria-hidden="true"><use href="#emblem"/></svg><b>Blocking ads</b><small>Filtering Safari, Google Chrome and Microsoft Edge.</small><span class="press">Pause Blocking</span></div>
+        <div class="card">
+          <div class="sums"><div><span>Blocked today</span><b>1,234</b><small>5,678 in 7 days</small></div><div><span>Cookie banners today</span><b>12</b><small>34 in 7 days</small></div></div>
+          <div class="week"><i style="--h:38%"></i><i style="--h:68%"></i><i style="--h:46%"></i><i style="--h:100%"></i><i style="--h:84%"></i><i style="--h:30%"></i><i style="--h:62%"></i></div>
+        </div>
+        <div class="card">
+          <div class="row"><svg aria-hidden="true"><use href="#globe"/></svg><div><b>Browsers</b><small>Safari, Chrome and Edge</small></div><svg class="ok" aria-hidden="true"><use href="#on"/></svg></div>
+          <div class="row"><svg aria-hidden="true"><use href="#note"/></svg><b>Cookie banners</b><span></span><span class="sub">Safari</span><svg class="ok" aria-hidden="true"><use href="#on"/></svg><span class="sub">Google Chrome</span><svg class="ok" aria-hidden="true"><use href="#on"/></svg></div>
+          <div class="row"><svg aria-hidden="true"><use href="#lines"/></svg><div><b>Filter lists</b><small>9 lists, updated 2 hours ago</small></div><span class="press">Update</span></div>
+        </div>
+      </div>
+      <figcaption>A drawing of the app. The numbers are made up.</figcaption>
+    </figure>
   </section>
-  <section>
-    <h2>Private</h2>
-    <p>It all happens on your computer. We receive nothing about the sites you visit. <a href="/privacy">Read the privacy policy</a>.</p>
+
+  <section class="part flip" id="lite">
+    <div>
+      <h2>ad150 Lite</h2>
+      <p>Blocks ads and trackers in Safari, and refuses cookie banners. Coming to the Mac App Store.</p>
+      <div class="points">
+        <div>
+          <h3>Safari does the blocking</h3>
+          <p>Lite turns the filter lists into rules and hands them to Safari. It decrypts nothing and does not see your connections. It also hides what is left of ads.</p>
+        </div>
+        <div>
+          <h3>One thing to switch on</h3>
+          <p>Press Turn On, then tick ad150 Lite in Safari’s settings and let it work on every website.</p>
+        </div>
+        <div>
+          <h3>Where it falls short</h3>
+          <p>Safari’s rules can’t do everything the full version can. Rules for pop-ups are left out, and so are some of the scripts that deal with stubborn ads. Those that change often, such as YouTube’s, may get through.</p>
+        </div>
+      </div>
+      <!-- APP STORE LINK 2 of 2: once Lite is in the store, <a class="get" href="…">Get Lite on the App Store</a>. -->
+      <p class="gets"><span class="get soon">Coming soon</span></p>
+    </div>
+    <figure>
+      <div class="app panel" role="img" aria-label="The panel that opens from the system bar, with a switch, today’s count of blocked requests and a small chart of the week.">
+        <div class="bar"><svg class="emblem" viewBox="0 0 112 112" aria-hidden="true"><use href="#emblem"/></svg><span><b>Blocking ads</b><small>Filtering Safari.</small></span><i class="switch"></i></div>
+        <div class="bottom"><div><b class="big">1,234</b><small>blocked today</small><small>12 cookie banners</small></div><div class="week"><i style="--h:38%"></i><i style="--h:68%"></i><i style="--h:46%"></i><i style="--h:100%"></i><i style="--h:84%"></i><i style="--h:30%"></i><i style="--h:62%"></i></div></div>
+        <div class="foot"><span class="press">Open ad150 Lite</span></div>
+      </div>
+      <figcaption>Lite in the system bar, drawn with made-up numbers.</figcaption>
+    </figure>
   </section>
-  <section>
-    <h2>ad150 for Mac</h2>
-    <p>A separate app that blocks ads and trackers. It is still being made, and the extension works without it.</p>
+
+  <section class="whole" id="compare">
+    <h2>Full or Lite?</h2>
+    <table>
+      <thead><tr><td></td><th scope="col">ad150 for Mac</th><th scope="col">ad150 Lite</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Browsers</th><td>Safari, Chrome and Edge</td><td>Safari</td></tr>
+        <tr><th scope="row">What blocks</th><td>ad150, which decrypts the traffic on your Mac</td><td>Safari, by rules that Lite writes</td></tr>
+        <tr><th scope="row">What you approve</th><td>A filter and a certificate</td><td>One extension in Safari’s settings</td></tr>
+        <tr><th scope="row">Scripts for stubborn ads</th><td>uBlock Origin’s, in Safari</td><td>Our own, which cover less</td></tr>
+        <tr><th scope="row">If you quit it</th><td>Blocking stops</td><td>Safari goes on blocking. Hiding and cookie banners stop</td></tr>
+        <tr><th scope="row">Where it comes from</th><td>A download from GitHub</td><td>The Mac App Store</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="part ruled" id="both">
+    <div>
+      <h2>In both Mac apps</h2>
+      <div class="points">
+        <div>
+          <h3>Lists that stay up to date</h3>
+          <p>The filter lists say what to block. Both apps come set up with uBlock Origin’s nine default lists and fetch new versions by themselves.</p>
+        </div>
+        <div>
+          <h3>A switch for each, and room for yours</h3>
+          <p>Turn off any list you don’t want. Add your own from a URL, which is kept up to date too, or from a file.</p>
+        </div>
+        <div>
+          <h3>A count, and nothing more</h3>
+          <p>See how much was blocked today and this week. The apps keep numbers, never which sites.</p>
+        </div>
+        <div>
+          <h3>Out of the way</h3>
+          <p>They live in the system bar, where you can pause them, and leave the Dock when you close the window.</p>
+        </div>
+      </div>
+    </div>
+    <figure>
+      <div class="app lists" role="img" aria-label="The settings for filter lists: one of the user’s own, and some of those included, each with a switch.">
+        <b>Your lists</b>
+        <div class="card"><div><span>my rules<small>Updated 20 hours ago</small></span><i class="switch"></i></div></div>
+        <b>Included</b>
+        <div class="card">
+          <div><span>EasyList<small>Updated 2 hours ago</small></span><i class="switch"></i></div>
+          <div><span>EasyPrivacy<small>Updated 4 hours ago</small></span><i class="switch"></i></div>
+          <div><span>URLhaus malicious sites<small>Off</small></span><i class="switch off"></i></div>
+          <div><span>uBlock filters<small>Updated 8 hours ago</small></span><i class="switch"></i></div>
+        </div>
+      </div>
+      <figcaption>Some of the filter lists in the settings.</figcaption>
+    </figure>
+  </section>
+
+  <section class="part flip ruled" id="chrome">
+    <div>
+      <h2>ad150 for Chrome</h2>
+      <p>A Chrome extension that refuses cookie banners for you, and hides the ones that only let you accept. It does not block ads.</p>
+      <ul class="facts">
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Presses “Reject all”, or turns every choice off and saves.</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Hides banners that only let you accept or pay, without answering.</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Turns off for one site, or pauses everywhere, from its menu.</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Knows six common kinds of banner. Others stay for you to answer.</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span>Leaves known bank, health and government sites alone, unless you turn it on there.</span></li>
+      </ul>
+      <p class="more">It works without the Mac app. If you have ad150 for Mac, the app shows how many banners were dealt with.</p>
+      <p class="gets"><a class="get" href="https://chromewebstore.google.com/detail/bfeppbdanakpgkkbpnhligglmhcjjnji">Add to Chrome</a></p>
+    </div>
+    <div class="pair">
+      <figure><img src="without.webp" width="1080" height="1120" loading="lazy" alt="A news page, its lower third covered by a cookie banner with Reject all and Accept all buttons."><figcaption>Without ad150</figcaption></figure>
+      <figure><img src="with.webp" width="1080" height="1120" loading="lazy" alt="The same page with no banner, so the whole story can be read."><figcaption>With ad150</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="whole" id="private">
+    <h2>Private, all three</h2>
+    <p class="lead">It all happens on your computer. We receive nothing about the sites you visit. The Mac apps do go online for one thing, to fetch filter lists. <a href="/privacy">Read the privacy policy</a>.</p>
   </section>
 </main>
-<footer><a href="mailto:hello@ad150.app">hello@ad150.app</a><a href="/privacy">Privacy</a></footer>
+<footer>
+  <ul>
+    <li><a href="mailto:hello@ad150.app">hello@ad150.app</a></li>
+    <li><a href="/privacy">Privacy policy</a></li>
+    <li><a href="https://github.com/mgscox/ad150/releases">All releases of ad150 for Mac</a></li>
+  </ul>
+  <p>ad150 for Mac includes uBlock Origin’s page scripts, under the GPLv3. All three refuse cookie banners with the engine and rules of Consent-O-Matic, by Aarhus University, under the MIT licence.</p>
+</footer>
 </html>
