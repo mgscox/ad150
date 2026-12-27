@@ -13,8 +13,7 @@ mkdirSync(out, { recursive: true });
 try {
   execFileSync(join(root, "mac/build.sh"), ["--debug", "--lite"], { stdio: ["ignore", "ignore", "inherit"] });
   const built = join(root, "mac/build/ad150 Lite.app");
-  // The store's own pictures leave out the card about the full version.
-  execFileSync(join(built, "Contents/MacOS/ad150Lite"), ["-hidesPromo", "YES"], { env: { ...process.env, AD150_PICTURES: work }, timeout: 60_000 });
+  execFileSync(join(built, "Contents/MacOS/ad150Lite"), [], { env: { ...process.env, AD150_PICTURES: work }, timeout: 60_000 });
   // Safari would pick its extension up.
   rmSync(built, { recursive: true, force: true });
 

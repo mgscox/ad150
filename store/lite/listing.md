@@ -67,6 +67,4 @@ the user or the sites they visit.
 >
 > Opening at login is off until the user switches it on.
 >
-> The app’s window has a card, which can be hidden for good, that mentions a separate free app by the same developer for other browsers. Nothing in this app depends on it, and nothing is sold in either.
->
 > The source is at https://github.com/mgscox/ad150.
