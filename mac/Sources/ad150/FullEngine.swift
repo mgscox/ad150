@@ -72,6 +72,14 @@ final class FullEngine: Engine {
     func remove() async throws {
         teller.hangUp()
         try await Filter.remove()
+        // It is root's folder, so only the network extension can. It refuses until it has stopped.
+        for _ in 0..<25 {
+            if await teller.tell(.forget) != nil { break }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        teller.hangUp()
+        try await Installation.remove()
+        Shared.deleteDownloads()
     }
 
     func explain(_ error: any Error) -> String { Filter.explain(error) }

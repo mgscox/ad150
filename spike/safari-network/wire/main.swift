@@ -102,4 +102,12 @@ check("nor get pages answered in", waiting.ask(page) == nil && !users.trusts(me)
 check("but may have the certificate", waiting.tell(.certificate)?.isEmpty == false)
 users.forget(line: ObjectIdentifier(elsewhere))
 check("until the other has gone", waiting.tell(.report(off: [], isTrusted: true)) != nil && users.trusts(me))
+
+let ended = DispatchSemaphore(value: 0)
+reception.end = { ended.signal() }
+check("forgets nothing while it is blocking", waiting.tell(.forget) == nil && FileManager.default.fileExists(atPath: folder.path + "/root.key"))
+reception.isBlocking = false
+check("says when it has forgotten", waiting.tell(.forget) != nil)
+check("which leaves no key, certificate or lists", try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+check("and ends", ended.wait(timeout: .now() + 5) == .success)
 exit(failures == 0 ? 0 : 1)

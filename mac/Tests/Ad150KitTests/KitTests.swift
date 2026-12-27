@@ -99,3 +99,16 @@ import Testing
     #expect((own["id"] as? String)?.hasPrefix("own-") == true)
     #expect(own["address"] as? String == "https://a.test/x")
 }
+
+@Test func keepsTheUsersOwnListsWhenRemoved() throws {
+    let files = FileManager.default
+    let folder = files.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? files.removeItem(at: folder) }
+    try files.createDirectory(at: folder.appending(path: "lists"), withIntermediateDirectories: true)
+    for name in ["root.pem", "lists.json", "browsers-off.json", "lists/easylist.txt", "lists/own-1.txt"] {
+        try Data().write(to: folder.appending(path: name))
+    }
+    Shared.deleteDownloads(in: folder)
+    let left = try files.subpathsOfDirectory(atPath: folder.path)
+    #expect(Set(left) == ["lists.json", "browsers-off.json", "lists", "lists/own-1.txt"])
+}

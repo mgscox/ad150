@@ -83,14 +83,14 @@ enum Filter {
         }
     }
 
-    /// Takes back everything the user agreed to. macOS may ask for the password.
+    /// Takes back what the user agreed to, but for the network extension itself. macOS may ask for
+    /// the password.
     static func remove() async throws {
         try await switchOff()
         if let certificate = Trust.certificate { try await forget(certificate) }
         for manager in try await NETransparentProxyManager.loadAllFromPreferences() {
             try await manager.removeFromPreferences()
         }
-        try await Installation.remove()
     }
 
     /// Takes the network extension's certificate, in place of one from before if it has changed.

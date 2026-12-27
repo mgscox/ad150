@@ -53,6 +53,8 @@ final class Reception: NSObject, NSXPCListenerDelegate {
     private let listener: NSXPCListener
     private let lock = NSLock()
     private var isOpen = false
+    /// The blocker still has in memory what was deleted. macOS starts this program anew if need be.
+    var end: @Sendable () -> Void = { exit(0) }
 
     /// Tests bring a listener of their own.
     init(_ listener: NSXPCListener? = nil) {
@@ -116,6 +118,17 @@ private final class Visitor: NSObject, Wire {
             reply(isKept ? Data() : nil)
         case .certificate:
             reply(Shared.folder.flatMap { try? Data(contentsOf: $0.appending(path: "root.pem")) })
+        case .forget:
+            guard !reception.isBlocking, let folder = Shared.folder, let line = NSXPCConnection.current()
+            else { return reply(nil) }
+            do {
+                let files = FileManager.default
+                for name in try files.contentsOfDirectory(atPath: folder.path) {
+                    try files.removeItem(at: folder.appending(path: name))
+                }
+            } catch { return reply(nil) }
+            reply(Data())
+            line.scheduleSendBarrierBlock(reception.end)
         }
     }
 

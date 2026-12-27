@@ -12,6 +12,8 @@ public enum Order: Codable, Equatable, Sendable {
     case readLists(ListChoices, texts: [String: Data])
     /// Answered with this Mac's certificate, as PEM.
     case certificate
+    /// Before it is removed: it deletes the certificate, its key and the filter lists, and ends.
+    case forget
 
     /// What macOS hands over when it starts the network extension: a `ListChoices`, as JSON.
     public static let listsAtStart = "lists"
