@@ -13,6 +13,7 @@
 # ad150 Lite has no network extension, and needs none to run on this Mac.
 #   AD150_ID, AD150_PROFILES    another identity, and where its profiles are
 #   SIGN_IDENTITY               another certificate, such as "Developer ID Application" for a download
+#   AD150_BUILD                 another build number than the version, for the App Store (store.sh)
 set -euo pipefail
 here=${0:A:h}
 root=${here:h}
@@ -28,7 +29,10 @@ version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/app/Cargo.toml" | head -1)
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
 
-(cd "$root/app" && cargo rustc --locked --release --lib --crate-type staticlib)
+# ad150 Lite goes without the encryption that the full version brings, so it has a folder of its own.
+rust=()
+[[ -n $lite ]] && rust=(--no-default-features --target-dir target/lite)
+(cd "$root/app" && cargo rustc --locked --release --lib --crate-type staticlib $rust)
 swift build -c $config --package-path "$here" --product "$program"
 swift_bin=$(swift build -c $config --package-path "$here" --show-bin-path)
 
@@ -42,7 +46,19 @@ cp "$swift_bin/$program" "$app/Contents/MacOS/"
 for key in CFBundleName CFBundleDisplayName; do plutil -replace $key -string "$name" "$app/Contents/Info.plist"; done
 plutil -replace CFBundleExecutable -string "$program" "$app/Contents/Info.plist"
 for key in CFBundleShortVersionString CFBundleVersion; do plutil -replace $key -string "$version" "$app/Contents/Info.plist"; done
+plutil -replace CFBundleVersion -string "${AD150_BUILD:-$version}" "$app/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string "$id" "$app/Contents/Info.plist"
+# What Xcode would say of itself, which the App Store asks for.
+sdk() { xcrun --sdk macosx --show-sdk-$1; }
+xcode=($(xcodebuild -version | awk '{print $NF}'))
+major=${xcode[1]%%.*} minor=${${xcode[1]#*.}%%.*}
+for pair in DTPlatformName=macosx DTPlatformVersion=$(sdk version) DTPlatformBuild=$(sdk build-version) \
+  DTSDKName=macosx$(sdk version) DTSDKBuild=$(sdk build-version) DTXcode=$major${minor}0 DTXcodeBuild=${xcode[2]} \
+  DTCompiler=com.apple.compilers.llvm.clang.1_0 BuildMachineOSBuild=$(sw_vers -buildVersion); do
+  plutil -insert ${pair%%=*} -string "${pair#*=}" "$app/Contents/Info.plist"
+done
+# It has no encryption but macOS's own (docs/lite.md).
+[[ -n $lite ]] && plutil -insert ITSAppUsesNonExemptEncryption -bool NO "$app/Contents/Info.plist"
 
 # actool can write nothing and still say it went well, so the copy below is the check.
 xcrun actool "$here/Icon/AppIcon.icon" --compile "$work" --platform macosx --minimum-deployment-target 26.0 \
@@ -58,7 +74,7 @@ fi
 
 identity=-
 team=unsigned
-if [[ -f $profiles/app.provisionprofile && -f $profiles/Network.provisionprofile ]]; then
+if [[ -z $lite && -f $profiles/app.provisionprofile && -f $profiles/Network.provisionprofile ]]; then
   identity=${SIGN_IDENTITY:-Apple Development}
   team=$(security cms -D -i "$profiles/app.provisionprofile" 2>/dev/null | plutil -extract TeamIdentifier.0 raw -)
 fi
@@ -110,6 +126,8 @@ else
   node "$here/data.mjs" "$app/Contents/Resources" "$app/Contents/$network/Contents/Resources"
 fi
 
+node "$root/tools/licences.mjs" "$app/Contents/Resources" ${lite:+--lite}
+
 # sign PATH IDENTIFIER PROFILE ENTITLEMENTS    the last two as JSON, or nothing for no profile
 sign() {
   local rights="$work/rights.plist" entitlements=(--entitlements "$work/rights.plist")
@@ -127,9 +145,12 @@ sign() {
 files='"com.apple.security.files.user-selected.read-only": true, "com.apple.security.files.bookmarks.app-scope": true'
 if [[ -n $lite ]]; then
   box="\"com.apple.security.app-sandbox\": true, \"com.apple.security.application-groups\": [\"$group\"]"
-  sign "$app/Contents/PlugIns/Safari.appex" "$id.Safari" "" "{$box}"
+  # Only the App Store wants profiles for it.
+  store=
+  [[ $identity == "Apple Distribution"* ]] && store=1
+  sign "$app/Contents/PlugIns/Safari.appex" "$id.Safari" "${store:+Safari}" "{$box}"
   # The network is for fetching the lists.
-  sign "$app" "$id" "" "{$box, $files, \"com.apple.security.network.client\": true}"
+  sign "$app" "$id" "${store:+app}" "{$box, $files, \"com.apple.security.network.client\": true}"
 elif [[ $identity == - ]]; then
   for bundle in PlugIns/Safari.appex $network; do sign "$app/Contents/$bundle" "" "" '{"com.apple.security.app-sandbox": true}'; done
   sign "$app" "" "" '{"com.apple.security.app-sandbox": true}'

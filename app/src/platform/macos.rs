@@ -10,7 +10,6 @@ use libproc::{
     proc_pid::{listpidinfo, pidinfo},
     processes::{ProcFilter, pids_by_type},
 };
-use rustls_pki_types::CertificateDer;
 use security_framework::{
     base::Error,
     certificate::SecCertificate,
@@ -90,17 +89,19 @@ pub fn owns_connection(pid: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
 /// The path from site to root that the system settled on, or nothing if it trusts none.
 /// `sent` is the site's certificate, then any it sent along.
 pub fn verified_chain(
-    sent: &[&CertificateDer<'_>],
-    extra_roots: &[CertificateDer<'static>],
+    sent: &[impl AsRef<[u8]>],
+    extra_roots: &[impl AsRef<[u8]>],
     host: &str,
 ) -> Vec<Vec<u8>> {
     let evaluate = || -> Result<Vec<Vec<u8>>, Error> {
-        let load = |certificate: &CertificateDer<'_>| SecCertificate::from_der(certificate);
-        let sent = sent.iter().map(|certificate| load(certificate)).collect::<Result<Vec<_>, _>>()?;
+        let load = |certificate: &[u8]| SecCertificate::from_der(certificate);
+        let sent = sent.iter().map(|sent| load(sent.as_ref())).collect::<Result<Vec<_>, _>>()?;
         let policy = SecPolicy::create_ssl(SslProtocolSide::SERVER, Some(host));
         let mut trust = SecTrust::create_with_certificates(&sent, &[policy])?;
         if !extra_roots.is_empty() {
-            trust.set_anchor_certificates(&extra_roots.iter().map(load).collect::<Result<Vec<_>, _>>()?)?;
+            trust.set_anchor_certificates(
+                &extra_roots.iter().map(|root| load(root.as_ref())).collect::<Result<Vec<_>, _>>()?,
+            )?;
             trust.set_trust_anchor_certificates_only(false)?;
         }
         if trust.evaluate_with_error().is_err() {

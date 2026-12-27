@@ -55,6 +55,47 @@ extension Blocker.State {
 }
 
 /// The button to press. The system's own turns grey whenever its window is not in front.
+extension Button {
+    /// Pictures of the app cannot show glass.
+    @ViewBuilder func glass() -> some View {
+        #if DEBUG
+            if Pictures.folder != nil { buttonStyle(.bordered) } else { buttonStyle(.glass) }
+        #else
+            buttonStyle(.glass)
+        #endif
+    }
+}
+
+extension View {
+    /// Pictures of the app show macOS's own switches without their colour, as if off.
+    @ViewBuilder func switches() -> some View {
+        #if DEBUG
+            if Pictures.folder != nil { toggleStyle(DrawnSwitch()) } else { toggleStyle(.switch) }
+        #else
+            toggleStyle(.switch)
+        #endif
+    }
+}
+
+#if DEBUG
+    private struct DrawnSwitch: ToggleStyle {
+        @Environment(\.controlSize) private var size
+
+        func makeBody(configuration: Configuration) -> some View {
+            let height: CGFloat = size == .large ? 24 : 16
+            LabeledContent {
+                Capsule().fill(configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary))
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Capsule().fill(.white).frame(width: height * 1.35).padding(height / 12)
+                    }
+                    .frame(width: height * 2.25, height: height)
+            } label: {
+                configuration.label
+            }
+        }
+    }
+#endif
+
 struct Primary: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.fontWeight(.semibold).foregroundStyle(Color(light: 0xFFFFFF, dark: 0x10201A))

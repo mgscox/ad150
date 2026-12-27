@@ -9,6 +9,7 @@ use crate::{
     callers::Callers,
     embedded::{Embedded, Result},
     filter::Library,
+    lists::Https,
     pins::Pins,
     proxy::Proxy,
     resolve::{Found, Resolver},
@@ -45,7 +46,8 @@ fn start(dir: PathBuf, key: Option<RootKey>) -> Result<Embedded> {
         let (host, address) = line.split_once('=').ok_or("hosts.txt: HOST=IP:PORT")?;
         overrides.insert(host.to_owned(), Found { addresses: vec![address.parse()?], alias_of: None });
     }
-    let embedded = Embedded::start(&dir, Library::Ublock, |_, _, _| true)?;
+    let fetch = Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
+    let embedded = Embedded::start(&dir, Library::Ublock, fetch, |_, _, _| true)?;
     let proxy = Proxy {
         filters: embedded.filters.clone(),
         authority: match key {

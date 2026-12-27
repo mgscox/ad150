@@ -43,6 +43,11 @@ Two Mac apps from one set of code. The full version is a download, and Lite is f
   versions of the most used, written from what the names are documented to do, not from uBlock's
   code. They cover 93 % of the calls in today's lists; other calls do nothing. After changing which there are, run
   `node tools/build-lite-scripts.mjs`.
+- **Fetching the lists** is the app's job (`mac/Sources/ad150Lite/Fetch.swift`), through macOS's own HTTPS.
+  Lite is built without the `decrypting` feature, and so carries no encryption of its own, which would
+  bring export paperwork.
+- **Opening at login** is off until the user switches it on, which the window offers once Lite is set
+  up. The App Store wants consent for it.
 - **Pausing** puts a file called `paused` in the app group's folder. The extension takes its rules
   back when it next looks, which is when a page loads or within a minute. New rules arrive the same way.
 - **Without the app open**, Safari goes on blocking with the rules it has. Hiding, page scripts
@@ -66,9 +71,9 @@ Safari's own process took 529 MB after loading them (967 MB at the peak), and 21
 
 ## Before the App Store
 
-- An App Store Connect record, distribution signing and profiles for `com.ad150.lite`,
-  `.Safari`
-- Screenshots, a description and a privacy label
+[How to send it there](../store/lite/README.md), with the text, pictures and answers.
+
+- An App Store Connect record, two certificates and two profiles
 - App Review's view of page scripts. Other blockers there have them, but that is no promise
 - App Review's view of the promo. It may object to pointing at a version outside the store, in which
   case leaving out the `promo:` argument in `LiteEngine.swift` removes it.

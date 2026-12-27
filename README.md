@@ -18,6 +18,7 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | `mac/` | The Mac app: a window, a system bar icon, the network extension that blocks, and the Safari extension. Swift. Both versions share all but an engine each |
 | `extension/` | Manifest V3 extension: PAC routing, hiding ads, page scripts, the popup. GPLv3 |
 | `store/` | The Chrome Web Store version: cookie banners only, sharing its code with `extension/`. [How to publish it](store/README.md) |
+| `store/lite/` | What the App Store gets of ad150 Lite: the text, pictures and answers. [How to send it](store/lite/README.md) |
 | `site/` | <https://ad150.app>: the front page and the privacy policy |
 | `vendor/ublock/` | uBlock Origin 1.78.2's script library, unmodified, GPLv3 |
 | `vendor/consent-o-matic/` | The engine and rules that answer cookie banners, unmodified, MIT |
@@ -71,7 +72,7 @@ Rust comes from Homebrew's `rustup`, which is not on the PATH by default:
 
     export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
     (cd app && cargo test && cargo build && cargo build --example safari_trial)
-    (cd app && cargo rustc --locked --release --lib --crate-type staticlib)
+    (cd app && cargo rustc --locked --release --lib --crate-type staticlib --no-default-features --target-dir target/lite)
     node --test spike/*.test.mjs
     node --test spike/safari*/*.test.mjs
     swift test --package-path mac

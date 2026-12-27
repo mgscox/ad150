@@ -7,12 +7,9 @@ use crate::{
     extension::Extensions,
     filter::{Filters, Library, List, ListKind, Session},
     link::PROTOCOL,
-    lists::{self, Https, InUse, Nudges, Store, Updater},
-    pins::Pins,
+    lists::{self, Fetch, InUse, Nudges, Store, Updater},
     platform::{self, Listener},
-    resolve::Resolver,
     safari_rules::part,
-    upstream::Upstream,
 };
 use serde_json::{Value, json};
 use std::{
@@ -100,11 +97,12 @@ async fn answer(
 }
 
 impl Embedded {
-    /// Keeps its files in `dir`. `changed` is given the lists now, and again when any changes, as
+    /// Keeps its files in `dir`, and gets the lists through `fetch`. `changed` is given the lists now, and again when any changes, as
     /// `InUse::changed` says.
     pub fn start(
         dir: &Path,
         library: Library,
+        fetch: impl Fetch,
         changed: impl Fn(Vec<List>, bool, Events) -> bool + Send + Sync + 'static,
     ) -> Result<Self> {
         // A Rust program does this by itself, but the apps are Swift. Without it, macOS ends the whole
@@ -137,8 +135,6 @@ impl Embedded {
         let nudges = Arc::new(Nudges::default());
         let lists = store.clone().map(|store| Arc::new(InUse::new(store, filters.clone(), is_done, changed)));
         if let Some(lists) = lists.clone() {
-            let upstream = Upstream::new(Vec::new(), Pins::chrome())?;
-            let fetch = Https { resolver: Resolver::default(), upstream };
             runtime.spawn(Updater { lists, fetch, events }.run(nudges.clone()));
         }
         Ok(Self { runtime, filters, extensions, events, store, lists, nudges })

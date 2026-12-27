@@ -15,7 +15,7 @@ final class SettingsTabs: NSTabViewController {
     required init?(coder: NSCoder) { nil }
 
     private func add(_ view: some View, _ title: String, _ symbol: String) {
-        let content = NSHostingController(rootView: view.tint(.brand).frame(width: 440))
+        let content = NSHostingController(rootView: view.switches().tint(.brand).frame(width: 440))
         content.sizingOptions = .preferredContentSize
         content.title = title
         let item = NSTabViewItem(viewController: content)
@@ -53,6 +53,17 @@ final class SettingsTabs: NSTabViewController {
     }
 }
 
+struct LoginSwitch: View {
+    var blocker: Blocker
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { blocker.opensAtLogin }, set: { blocker.openAtLogin($0) })) {
+            Text("Open at login")
+            Text(blocker.edition.withoutLogin)
+        }
+    }
+}
+
 struct GeneralSettings: View {
     static let showsStatusItem = "showsStatusItem"
 
@@ -63,10 +74,7 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: Binding(get: { blocker.opensAtLogin }, set: { blocker.openAtLogin($0) })) {
-                    Text("Open at login")
-                    Text(blocker.edition.withoutLogin)
-                }
+                LoginSwitch(blocker: blocker)
                 Toggle(isOn: $showsStatusItem) {
                     Text("Show in the system bar")
                     Text(
