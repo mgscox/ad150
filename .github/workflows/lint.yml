@@ -40,5 +40,8 @@ jobs:
       - run: rustup toolchain install "$RUST" --profile minimal --component clippy
       - run: cargo "+$RUST" clippy --locked --all-targets -- -D warnings
         working-directory: app
+      # As ad150 Lite has it.
+      - run: cargo "+$RUST" clippy --locked --lib --no-default-features -- -D warnings
+        working-directory: app
       - run: swift format lint --strict --recursive Extensions Sources Tests Package.swift
         working-directory: mac

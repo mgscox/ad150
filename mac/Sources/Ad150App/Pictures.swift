@@ -6,13 +6,16 @@
     /// AD150_PICTURES=folder draws every view in every state, light and dark, and quits.
     /// The contents are made up and the blocker does not run.
     enum Pictures {
+        static let folder = ProcessInfo.processInfo.environment["AD150_PICTURES"]
+
         static func take(_ edition: Edition) -> Bool {
-            guard let folder = ProcessInfo.processInfo.environment["AD150_PICTURES"] else { return false }
+            guard let folder else { return false }
+            title = edition.name
             Task {
                 var choices = ListChoices()
                 choices.off = ["urlhaus"]
                 choices.own = [OwnList(title: "my rules"), OwnList(typed: "lists.example/annoyances.txt")!]
-                let lists = (FilterList.included + [choices.own[0].id]).enumerated().map {
+                let lists = (FilterList.included + choices.own.map(\.id)).enumerated().map {
                     FilterList(name: $1, updated: .now.addingTimeInterval(-7300 * Double($0 + 1)))
                 }
                 var busy = History()
@@ -90,22 +93,37 @@
             return true
         }
 
+        /// In use and on a sharp display, whatever this Mac has.
+        private final class Sharp: NSWindow {
+            override var backingScaleFactor: CGFloat { 2 }
+            override var isKeyWindow: Bool { true }
+            override var isMainWindow: Bool { true }
+        }
+        private static var title = ""
+
         private static func draw(_ view: some View, _ path: String, _ look: NSAppearance.Name) async {
             await draw(NSHostingController(rootView: view), path, look)
         }
 
         private static func draw(_ content: NSViewController, _ path: String, _ look: NSAppearance.Name) async
         {
-            let window = NSWindow(contentViewController: content)
+            let window = Sharp(contentViewController: content)
+            window.title = title
             window.toolbarStyle = .preference
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: look)
             window.orderFrontRegardless()
             window.makeKey()
             try? await Task.sleep(for: .milliseconds(400))
+            // Twice the size, whatever the display, as the App Store's pictures need.
             guard let content = window.contentView?.superview,
-                let picture = content.bitmapImageRepForCachingDisplay(in: content.bounds)
+                let picture = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: Int(content.bounds.width) * 2,
+                    pixelsHigh: Int(content.bounds.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+                    bitsPerPixel: 0)
             else { return }
+            picture.size = content.bounds.size
             content.cacheDisplay(in: content.bounds, to: picture)
             try? picture.representation(using: .png, properties: [:])?.write(to: URL(filePath: path))
             window.close()

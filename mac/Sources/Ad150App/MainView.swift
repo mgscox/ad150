@@ -13,6 +13,7 @@ struct MainView: View {
                 if isSettingUp {
                     promises
                 } else {
+                    if blocker.isFresh, blocker.edition.asksBeforeLogin { login }
                     EachDay { numbers }
                     connections
                     if let promo = blocker.edition.promo, !blocker.isFresh { promo(.window) }
@@ -73,7 +74,7 @@ struct MainView: View {
                 .buttonStyle(Primary())
             }
         case .blocking:
-            Button("Pause Blocking") { blocker.pause() }.buttonStyle(.glass).controlSize(.large)
+            Button("Pause Blocking") { blocker.pause() }.glass().controlSize(.large)
         }
     }
 
@@ -81,6 +82,17 @@ struct MainView: View {
         switch blocker.state {
         case .new, .asking, .confirming: true
         default: false
+        }
+    }
+
+    private var login: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                LoginSwitch(blocker: blocker).switches().fixedSize(horizontal: false, vertical: true)
+                if let problem = blocker.problem {
+                    Text(problem).font(.callout).foregroundStyle(.secondary)
+                }
+            }
         }
     }
 

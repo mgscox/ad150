@@ -4,21 +4,26 @@ version = "0.1.1"
 edition = "2024"
 license = "MIT"
 
+[features]
+default = ["decrypting"]
+# Everything that brings encryption of its own. ad150 Lite is built without it.
+decrypting = ["dep:aws-lc-rs", "dep:rcgen", "dep:rustls-pki-types", "dep:rustls-platform-verifier", "dep:tokio-rustls", "dep:x509-parser"]
+
 [dependencies]
 adblock = { version = "0.14.0", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "css-validation", "content-blocking"] }
-aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"], optional = true }
 base64 = "0.23.1"
 dns-lookup = "4.0.2"
 http-body-util = "0.1.5"
 hyper = { version = "1.13.1", features = ["http1", "server", "client", "http2"] }
 hyper-util = { version = "0.1.22", features = ["tokio"] }
-rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem", "x509-parser"] }
-rustls-pki-types = { version = "1.16.0", features = ["std"] }
-rustls-platform-verifier = "0.7.1"
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem", "x509-parser"], optional = true }
+rustls-pki-types = { version = "1.16.0", features = ["std"], optional = true }
+rustls-platform-verifier = { version = "0.7.1", optional = true }
 serde_json = "1.0.157"
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "io-util", "io-std", "time", "sync"] }
-tokio-rustls = "0.26.6"
-x509-parser = "0.18.1"
+tokio-rustls = { version = "0.26.6", optional = true }
+x509-parser = { version = "0.18.1", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.192"

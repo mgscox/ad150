@@ -20,8 +20,7 @@ final class LiteEngine: Engine {
         ],
         approver: "Safari", whilePaused: "Safari isn’t being filtered.",
         withoutLogin: "Without this, some ads show after the Mac restarts, until you open ad150 Lite.",
-        choosesBrowsers: false, isRemovable: false, stopsOnQuit: false,
-        promo: Promo.view)
+        choosesBrowsers: false, isRemovable: false, stopsOnQuit: false, asksBeforeLogin: true)
     var hasStarted: (_ blocked: Int, _ banners: Int) -> Void = { _, _ in }
 
     private let web = "\(Bundle.main.bundleIdentifier ?? "").Safari"
@@ -42,7 +41,7 @@ final class LiteEngine: Engine {
         guard !isRunning else { return }
         guard let folder = Shared.folder else { throw Failure.noFolder }
         // Reading the lists is a second or so of solid work.
-        guard await Task.detached(operation: { ad150_lite_start(folder.path) }).value == 0 else {
+        guard await Task.detached(operation: { ad150_lite_start(folder.path, Fetch.list) }).value == 0 else {
             throw Failure.didNotStart
         }
         isRunning = true

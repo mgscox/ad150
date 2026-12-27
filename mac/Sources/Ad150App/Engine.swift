@@ -62,15 +62,17 @@ public struct Edition: Sendable {
     /// Whether there is anything to take back before the app is deleted.
     var isRemovable: Bool
     var stopsOnQuit: Bool
+    /// Whether to ask before opening at login, as the App Store wants. Otherwise turning it on is enough.
+    var asksBeforeLogin: Bool
     /// Something the version would like the user to know of.
     var promo: (@MainActor @Sendable (Place) -> AnyView)?
 
     public init(
         name: String, promises: [Promise], approver: String, whilePaused: String, withoutLogin: String,
-        choosesBrowsers: Bool, isRemovable: Bool, stopsOnQuit: Bool,
+        choosesBrowsers: Bool, isRemovable: Bool, stopsOnQuit: Bool, asksBeforeLogin: Bool = false,
         promo: (@MainActor @Sendable (Place) -> AnyView)? = nil
     ) {
-        self.promo = promo
+        (self.promo, self.asksBeforeLogin) = (promo, asksBeforeLogin)
         (self.name, self.promises) = (name, promises)
         (self.approver, self.whilePaused) = (approver, whilePaused)
         self.withoutLogin = withoutLogin

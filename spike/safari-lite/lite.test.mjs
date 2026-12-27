@@ -45,8 +45,8 @@ describe("ad150 Lite", { timeout: 60_000 }, () => {
   before(() => {
     parts = prepare({ lite: true });
     stand = join(parts.browser, "../stand");
-    execFileSync("cargo", ["rustc", "--locked", "--release", "--lib", "--crate-type", "staticlib"], { cwd: join(root, "app"), stdio: ["ignore", "ignore", "inherit"] });
-    execFileSync("clang", [join(here, "stand.c"), "-mmacosx-version-min=26.0", "-I", join(root, "mac/Sources/CAd150/include"), join(root, "app/target/release/libad150.a"),
+    execFileSync("cargo", ["rustc", "--locked", "--release", "--lib", "--crate-type", "staticlib", "--no-default-features", "--target-dir", "target/lite"], { cwd: join(root, "app"), stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync("clang", [join(here, "stand.c"), "-mmacosx-version-min=26.0", "-I", join(root, "mac/Sources/CAd150/include"), join(root, "app/target/lite/release/libad150.a"),
       "-framework", "Security", "-framework", "CoreFoundation", "-framework", "SystemConfiguration", "-o", stand], { stdio: "inherit" });
   });
 

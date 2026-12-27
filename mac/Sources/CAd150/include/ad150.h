@@ -14,4 +14,6 @@ int ad150_start(const char *dir, const uint8_t *public_key, ad150_sign sign);
 int ad150_connect(void);
 
 // ad150 Lite, in the app itself.
-int ad150_lite_start(const char *dir);
+/// Gets what is at an address, writing at most `room` bytes. Returns how many, or 0.
+typedef size_t (*ad150_fetch)(const char *address, uint8_t *out, size_t room);
+int ad150_lite_start(const char *dir, ad150_fetch fetch);

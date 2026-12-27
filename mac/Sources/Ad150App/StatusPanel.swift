@@ -24,7 +24,7 @@ struct StatusPanel: View {
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 Toggle("Block ads", isOn: Binding(get: { blocker.isOn }, set: { _ in toggle() }))
-                    .toggleStyle(.switch).labelsHidden().tint(.brand)
+                    .switches().labelsHidden().tint(.brand)
                     .help(blocker.isOn ? "Pause blocking" : "Resume blocking")
             }
             EachDay {

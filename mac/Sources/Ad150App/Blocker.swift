@@ -405,7 +405,9 @@ import UniformTypeIdentifiers
                     }
                 })
             // Without the app open, nothing starts the blocker after a restart.
-            if UserDefaults.standard.object(forKey: Self.loginChoice) == nil { openAtLogin(true) }
+            if !edition.asksBeforeLogin, UserDefaults.standard.object(forKey: Self.loginChoice) == nil {
+                openAtLogin(true)
+            }
             if isFirst { isFresh = true }
             state = .starting
         } catch { state = .failed(engine.explain(error)) }

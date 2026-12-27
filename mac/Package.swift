@@ -19,7 +19,7 @@ let package = Package(
         .executableTarget(
             name: "ad150Lite", dependencies: ["Ad150App", "Ad150Kit", "CAd150"], swiftSettings: onMain,
             linkerSettings: [
-                .unsafeFlags(["-L\(Context.packageDirectory)/../app/target/release"]),
+                .unsafeFlags(["-L\(Context.packageDirectory)/../app/target/lite/release"]),
                 .linkedLibrary("ad150"), .linkedFramework("Security"),
                 .linkedFramework("SystemConfiguration"),
             ]),
