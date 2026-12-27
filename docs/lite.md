@@ -20,6 +20,8 @@ Two Mac apps from one set of code. The full version is a download, and Lite is f
 - **`mac/Sources/ad150Lite`** is Lite's, which has the Rust code in the app itself.
 - **`app/src/embedded.rs`** is what both blockers do: keep the lists, answer the Safari extension,
   report. `network_extension.rs` adds the proxy, and `lite.rs` adds Safari's rules.
+- **`mac/Sources/ad150Lite/Promo.swift`** tells Lite's users of the full version, with a link to the
+  website: in the window until they hide it, and in Settings.
 - **The Safari extension** is the same files. `web.sh --lite` leaves out uBlock's scripts and
   adds ours.
 
@@ -68,3 +70,5 @@ Safari's own process took 529 MB after loading them (967 MB at the peak), and 21
   `.Safari`
 - Screenshots, a description and a privacy label
 - App Review's view of page scripts. Other blockers there have them, but that is no promise
+- App Review's view of the promo. It may object to pointing at a version outside the store, in which
+  case leaving out the `promo:` argument in `LiteEngine.swift` removes it.

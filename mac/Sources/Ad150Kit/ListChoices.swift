@@ -15,6 +15,9 @@ public struct OwnList: Codable, Equatable, Sendable, Identifiable {
         (self.title, self.address, self.file) = (title, address, file)
     }
 
+    /// Whether the id is one that this makes, and so can be the name of a file.
+    public var hasSafeName: Bool { id.wholeMatch(of: #/own-[0-9a-f-]+/#) != nil }
+
     /// Nil if what the user typed is not a web address. The blocker fetches over HTTPS only.
     public init?(typed: String) {
         var text = typed.trimmingCharacters(in: .whitespacesAndNewlines)

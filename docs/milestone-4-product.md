@@ -39,14 +39,24 @@ Not done: writing rules in the app itself (the rest of A6 in the PRD). A file do
 
 ## The Mac app: done
 
-`mac/` is a native app that carries the blocker in a network extension. macOS offers the
+`mac/` is a native app that carries the blocker in a network extension, which macOS installs from
+it as a *system extension*. macOS offers the
 extension every new secure connection. It takes those of the browsers it knows and lets the
 rest go direct. No browser extension, open port or Mac-wide proxy setting is needed. How that was
 arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 
-- **Turning it on** takes one button. macOS then asks two things itself: to allow the filter,
-  and for a password to trust this Mac's certificate. The certificate's key is made in the
-  Secure Enclave and cannot be copied.
+- **Turning it on** takes one button. macOS then asks three things itself: to allow ad150 in System
+  Settings, to allow the filter, and for a password to trust this Mac's certificate. The app has to
+  be in Applications. The certificate's key is made in the Secure Enclave and cannot be copied.
+- **Remove**, in Settings, takes it all back: the filter, the trust, the certificate and its key, and
+  the filter lists it fetched. The user's settings and counts stay, and the lists they added. macOS
+  deletes the extension itself when the Mac restarts.
+- **The extension runs as root, for every user**, and sees nothing of theirs. The app tells it the
+  user's choices, and whether they trust the certificate, over a line that only ad150's own programs
+  may use (`mac/Sources/Ad150Kit/Wire.swift`). The Safari extension asks it over the same line.
+- **It serves one user at a time**, whoever is at the screen, as it has one set of filter lists and
+  of counts. That user's app has to be running, and they have to trust the certificate. Anyone else
+  who is logged in goes unfiltered until they switch back.
 - **The window** shows the state, how many requests were blocked and cookie banners handled
   today and in the last seven days, the browsers, and the age of the filter lists. It lives in the system bar, and in the
   Dock only while it has a window open.
@@ -56,6 +66,9 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 - **It opens at login** once turned on, unless that is switched off in its settings. macOS does
   not start the extension by itself, so without the app nothing is blocked.
 - **Settings** also choose the browsers, and take back both approvals.
+- **A small card offers to buy the developer a coffee**, in the window until it is closed, and in
+  Settings. It opens `https://ad150.app/coffee`, which has to redirect to the donation page before
+  release. Lite does not have it.
 - **Cookie banners need an extension in each browser**, which is optional. The window lists every
   browser on the Mac, supported or not, and whether its extension is on. The app cannot add one
   itself, so a button opens Safari's setting, or the Chrome Web Store in the browser it is for.
@@ -69,9 +82,12 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
   while ad150 is off. After two minutes' silence from an open Chrome, the window shows it as off.
 - `AD150_PICTURES=folder` makes a debug build draw every view in every state, and quit.
 
-**Giving it to other people needs one more step.** Apple allows this kind of extension inside an
-app only in the App Store or on registered Macs. For a download it has to become a *system
-extension*, signed with a Developer ID, which the user approves in System Settings.
+**Tried as a system extension** on one Mac, with a development profile: installing it over the older
+kind, blocking in Safari and Chrome, pausing, and updating, which needs no new approval. macOS only
+swaps the extension if the version has changed. Its line to the app is also tested without macOS's part
+(`spike/safari-network/wire.test.mjs`). It also comes back by itself when
+the Mac restarts. Not tried yet: two users logged in at once. A copy signed with a Developer ID and
+notarised also works, installed from a zip as a download.
 [ad150 Lite](lite.md) is the version for the App Store.
 
 ## Which browsers
@@ -91,6 +107,5 @@ ignored, and `ad150-app` prints why.
 ## Still to do
 
 - [Windows and Linux](windows-and-linux.md), looked at before the installer
-- The network extension as a system extension, so that the app can be downloaded
 - The installer
 - Hiding and page scripts in Chrome and Edge through the Mac app

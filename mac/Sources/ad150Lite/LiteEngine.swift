@@ -20,8 +20,9 @@ final class LiteEngine: Engine {
         ],
         approver: "Safari", whilePaused: "Safari isn’t being filtered.",
         withoutLogin: "Without this, some ads show after the Mac restarts, until you open ad150 Lite.",
-        choosesBrowsers: false, isRemovable: false, stopsOnQuit: false)
-    var hasStarted: () -> Void = {}
+        choosesBrowsers: false, isRemovable: false, stopsOnQuit: false,
+        promo: Promo.view)
+    var hasStarted: (_ blocked: Int, _ banners: Int) -> Void = { _, _ in }
 
     private let web = "\(Bundle.main.bundleIdentifier ?? "").Safari"
     private var isRunning = false
@@ -45,15 +46,17 @@ final class LiteEngine: Engine {
             throw Failure.didNotStart
         }
         isRunning = true
-        hasStarted()
+        hasStarted(0, 0)
     }
 
-    func turnOn(asking: (String) -> Void) async throws -> Bool {
+    func turnOn(asking: (String, URL?) -> Void, confirming: (String, String) async -> Void) async throws
+        -> Bool
+    {
         try await start()
         if let pauses { try? FileManager.default.removeItem(at: pauses) }
         areRefused = false
         guard await !isOn() else { return false }
-        asking("In Safari’s settings, tick ad150 Lite.")
+        asking("In Safari’s settings, tick ad150 Lite.", nil)
         await showSettings()
         // For as long as it may take to find it.
         for _ in 0..<300 {
@@ -69,7 +72,7 @@ final class LiteEngine: Engine {
 
     func remove() async throws {}
     func updateLists() async { ad150_update_lists() }
-    func readLists() async { ad150_read_lists() }
+    func readLists() async { await Task.detached { ad150_read_lists() }.value }
 
     func look(isBusy: () -> Bool) async -> Health? {
         guard !isBusy() else { return nil }

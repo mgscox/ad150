@@ -17,7 +17,8 @@ public struct History: Codable, Equatable, Sendable {
 
     public init() {}
 
-    public mutating func blockerStarted() { lastTotal = 0 }
+    /// What it had counted by then is not of this user's making, or is in here already.
+    public mutating func blockerStarted(at total: Int = 0) { lastTotal = total }
 
     public mutating func record(total: Int, at now: Date = .now, calendar: Calendar = .current) {
         guard total != lastTotal else { return }

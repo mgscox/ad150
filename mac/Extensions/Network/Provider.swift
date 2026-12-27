@@ -14,19 +14,22 @@ final class Provider: NETransparentProxyProvider {
     private var testBrowser: Browsers?
     private var neverDecrypt: [String] = []
     private var verbose: Bool { testBrowser != nil }
-    private let trust = OSAllocatedUnfairLock(
-        initialState: (given: false, checked: ContinuousClock.now - .seconds(60)))
 
     /// Never fails, so that a broken blocker is not started over and over. If it cannot start,
     /// this runs without it and declines every connection, which then go direct.
     override func startProxy(options: [String: Any]?) async throws {
         let settings = NETransparentProxyNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
+        // Before the blocker starts, or it would fetch lists that the user has switched off.
+        if let lists = options?[Order.listsAtStart] as? Data {
+            try? JSONDecoder().decode(ListChoices.self, from: lists).keep()
+        }
         do {
             try startBlocker()
             settings.includedNetworkRules = ["0.0.0.0", "::"].map {
                 let anywhere = Network.NWEndpoint.hostPort(host: .init($0), port: 443)
                 return NENetworkRule(destinationNetworkEndpoint: anywhere, prefix: 0, protocol: .any)
             }
+            Reception.shared.isBlocking = true
             log.notice("started")
         } catch {
             log.error("running without the blocker: \(String(describing: error), privacy: .public)")
@@ -34,20 +37,7 @@ final class Provider: NETransparentProxyProvider {
         try await setTunnelNetworkSettings(settings)
     }
 
-    override func handleAppMessage(_ message: Data) async -> Data? {
-        guard let browsers else { return Data() }
-        switch Order(rawValue: String(decoding: message, as: UTF8.self)) {
-        case .report:
-            browsers.switchOff(SwitchedOff.read())
-            var room = [UInt8](repeating: 0, count: 65536)
-            let length = ad150_report(&room, room.count)
-            return Data(room.prefix(length))
-        case .updateLists: ad150_update_lists()
-        case .readLists: ad150_read_lists()
-        case nil: break
-        }
-        return nil
-    }
+    override func stopProxy(with reason: NEProviderStopReason) async { Reception.shared.isBlocking = false }
 
     private func startBlocker() throws {
         guard let dir = Shared.folder else { throw Failure.noFolder }
@@ -55,7 +45,7 @@ final class Provider: NETransparentProxyProvider {
         setvbuf(stdout, nil, _IOLBF, 0)
         neverDecrypt = try resource("never-decrypt")
         let known = try Browser.all()
-        let key = try RootKey.open()
+        let key = try RootKey.open(in: dir)
         guard
             key.withUnsafeBytes({
                 ad150_start(dir.path, $0.bindMemory(to: UInt8.self).baseAddress, RootKey.sign)
@@ -66,9 +56,7 @@ final class Provider: NETransparentProxyProvider {
                 .init(name: "test", team: String(Shared.group.prefix(10)), identifiers: ["browser"])
             ])
         }
-        let browsers = try Browsers(known)
-        browsers.switchOff(SwitchedOff.read())
-        self.browsers = browsers
+        browsers = try Browsers(known)
     }
 
     private func resource<T: Decodable>(_ name: String) throws -> T {
@@ -92,7 +80,8 @@ final class Provider: NETransparentProxyProvider {
         describe(flow, flow.remoteFlowEndpoint)
         // Chrome's extension, with news for ad150. It works in a browser that is switched off too.
         if "\(host)" == Self.extensionAddress,
-            testBrowser?.know(token) == true || browsers?.know(token) == true && trusted
+            testBrowser?.name(token) != nil
+                || browsers?.name(token) != nil && Served.shared.trusts(userOf(token))
         {
             guard let relay = Relay(Handed(flow)) else { return false }
             relay.start(host: Self.extensionAddress, port: "443")
@@ -120,17 +109,11 @@ final class Provider: NETransparentProxyProvider {
         return true
     }
 
-    /// Until the certificate is trusted, taking a browser's connections would only break them.
+    /// Whether it is a browser of a user who wants it filtered.
     private func serves(_ token: Data) -> Bool {
-        testBrowser?.include(token) == true || browsers?.include(token) == true && trusted
-    }
-
-    /// Asked again after a second, so that ad150 starts, and stops, as the user decides.
-    private var trusted: Bool {
-        trust.withLock { trust in
-            if .now - trust.checked > .seconds(1) { trust = (Trust.given, .now) }
-            return trust.given
-        }
+        if testBrowser?.name(token) != nil { return true }
+        guard let name = browsers?.name(token) else { return false }
+        return Served.shared.wants(name, userOf(token))
     }
 
     private func decrypts(_ name: String) -> Bool {
@@ -147,6 +130,10 @@ final class Provider: NETransparentProxyProvider {
 
 private func processOf(_ token: Data) -> pid_t {
     token.withUnsafeBytes { audit_token_to_pid($0.loadUnaligned(as: audit_token_t.self)) }
+}
+
+private func userOf(_ token: Data) -> uid_t {
+    token.withUnsafeBytes { audit_token_to_euid($0.loadUnaligned(as: audit_token_t.self)) }
 }
 
 /// A flow from macOS, as the relay sees it.

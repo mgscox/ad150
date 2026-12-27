@@ -1,7 +1,8 @@
 [package]
 name = "ad150"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
+license = "MIT"
 
 [dependencies]
 adblock = { version = "0.14.0", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "css-validation", "content-blocking"] }

@@ -1,16 +1,19 @@
 import Ad150Kit
-import Foundation
+import SwiftUI
 
 /// What does the blocking. Each version of ad150 has its own, and the rest of the app is the same.
 public protocol Engine: AnyObject {
     var edition: Edition { get }
-    /// Called when the blocker has started, and so counts from zero again.
-    var hasStarted: () -> Void { get set }
+    /// Called when the blocker begins to work for this user, with the totals it starts from.
+    var hasStarted: (_ blocked: Int, _ banners: Int) -> Void { get set }
 
     /// Gets ready. Whether to turn it on, because the user has agreed to it before.
     func open() async -> Bool
-    /// Asks the user for whatever it needs, saying so through `asking`. Whether that was the first time.
-    func turnOn(asking: (String) -> Void) async throws -> Bool
+    /// Asks the user for whatever it needs, saying so through `asking`, with the page of System
+    /// Settings to open for it, if any. Before a prompt that is easy to miss, `confirming` shows why
+    /// and a button, and waits for the click. Whether that was the first time.
+    func turnOn(asking: (String, URL?) -> Void, confirming: (String, String) async -> Void) async throws
+        -> Bool
     func turnOff() async throws
     /// Takes back everything the user agreed to.
     func remove() async throws
@@ -39,6 +42,14 @@ public struct Edition: Sendable {
         public init(_ text: String, _ symbol: String) { (self.text, self.symbol) = (text, symbol) }
     }
 
+    /// Where a promo shows.
+    public enum Place: Sendable {
+        /// Below everything else, once ad150 is set up.
+        case window
+        /// At the end of the General tab.
+        case settings
+    }
+
     var name: String
     /// Before it is first turned on.
     var promises: [Promise]
@@ -51,11 +62,15 @@ public struct Edition: Sendable {
     /// Whether there is anything to take back before the app is deleted.
     var isRemovable: Bool
     var stopsOnQuit: Bool
+    /// Something the version would like the user to know of.
+    var promo: (@MainActor @Sendable (Place) -> AnyView)?
 
     public init(
         name: String, promises: [Promise], approver: String, whilePaused: String, withoutLogin: String,
-        choosesBrowsers: Bool, isRemovable: Bool, stopsOnQuit: Bool
+        choosesBrowsers: Bool, isRemovable: Bool, stopsOnQuit: Bool,
+        promo: (@MainActor @Sendable (Place) -> AnyView)? = nil
     ) {
+        self.promo = promo
         (self.name, self.promises) = (name, promises)
         (self.approver, self.whilePaused) = (approver, whilePaused)
         self.withoutLogin = withoutLogin
