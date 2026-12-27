@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { before, describe, test } from "node:test";
+import { connect as startTls } from "node:tls";
 import { buildStore } from "../../tools/build-store.mjs";
 import { pages as banners } from "../cookie-banner-pages.mjs";
 import { prepare, startBrowser } from "../safari/harness.mjs";
@@ -54,7 +55,7 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
       });
     });
     const report = () => new Promise((resolve) => (asked.push(resolve), child.stdin.write("report\n")));
-    return { port, log, report };
+    return { port, log, report, child };
   };
 
   const inWorld = (run) => async (t) => {
@@ -136,6 +137,26 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
     assert.deepEqual(await whole(1, 8192), [true]);
     for (let round = 0; round < 5; round++) assert.deepEqual(await whole(24, 512), Array(24).fill(true));
   }));
+
+  test("outlives connections that close while it writes to them", async (t) => {
+    const world = await createWorld({ app: false, chrome: false, rules: "", http2: true, pages });
+    t.after(world.destroy);
+    const { port, child, report } = await startStand(t, world);
+    const { hostname, port: site } = new URL(world.url("one.test"));
+    const hangUp = async (delay) => {
+      const socket = connect(port, "127.0.0.1").on("error", () => {});
+      const closed = once(socket, "close");
+      socket.write(`CONNECT ${hostname}:${site || 443} HTTP/1.1\r\n\r\n`);
+      await once(socket, "data");
+      const secure = startTls({ socket, servername: hostname, rejectUnauthorized: false, ALPNProtocols: ["http/1.1"] }).on("error", () => {});
+      secure.once("secureConnect", () => secure.write(`GET /8192 HTTP/1.1\r\nhost: ${hostname}\r\n\r\n`));
+      setTimeout(() => socket.resetAndDestroy(), delay);
+      await closed;
+    };
+    for (let round = 0; round < 20 && child.signalCode === null; round++) await Promise.all(Array.from({ length: 20 }, (_, i) => hangUp(i * 2)));
+    assert.equal(child.signalCode, null);
+    assert.equal((await report()).event, "status");
+  });
 
   test("carries large uploads", inWorld(async ({ browser, url }) => {
     assert.equal(await browser.run(`return fetch("${url("one.test")}page", { method: "POST", body: "x".repeat(5e6) }).then(({ status }) => status)`), 200);
