@@ -73,3 +73,15 @@ the internet, takes about 30 seconds):
 `spike/safari-lite` runs ad150 Lite's rules, extension and page scripts in Safari's engine.
 
 The tests never change this Mac's trust settings. Your everyday Chrome does not get the extension from them: the Mac app shows how to add it.
+
+## Licence
+
+ad150's own code is under the [MIT licence](LICENSE). These parts are other people's, under their own:
+
+- `vendor/ublock/`, and `extension/scriptlets/`, which is made from it: uBlock Origin, [GPLv3](extension/LICENSE)
+- `vendor/consent-o-matic/`, and `extension/consent.js`, which is made from it: Consent-O-Matic,
+  [MIT](vendor/consent-o-matic/LICENSE)
+- `app/data/chrome-pins.json`: Chromium, [BSD](app/data/chrome-pins.LICENSE)
+
+`extension/` and the full Mac app include uBlock Origin's scripts, so each as a whole is under the
+GPLv3. ad150 Lite and the Chrome Web Store version leave them out.
