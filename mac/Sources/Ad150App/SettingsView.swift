@@ -63,7 +63,7 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: Binding(get: { blocker.opensAtLogin }, set: blocker.openAtLogin)) {
+                Toggle(isOn: Binding(get: { blocker.opensAtLogin }, set: { blocker.openAtLogin($0) })) {
                     Text("Open at login")
                     Text(blocker.edition.withoutLogin)
                 }
