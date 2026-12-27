@@ -187,15 +187,15 @@ pub extern "C" fn ad150_update_lists() {
     }
 }
 
-/// Goes by the user's choice of lists, in `lists.json`, as it is now. Returns at once.
+/// Goes by the user's choice of lists, in `lists.json`, as it is now. Returns once they are in use,
+/// which takes a second or so.
 #[unsafe(no_mangle)]
 pub extern "C" fn ad150_read_lists() {
     if let Some(running) = Embedded::running()
-        && let Some(lists) = running.lists.clone()
+        && let Some(lists) = &running.lists
     {
-        running.runtime.spawn_blocking(move || {
-            lists.choose();
-            running.nudges.due.notify_one();
-        });
+        let _inside = running.runtime.enter();
+        lists.choose();
+        running.nudges.due.notify_one();
     }
 }

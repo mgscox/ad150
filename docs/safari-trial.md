@@ -137,7 +137,8 @@ A signed and notarised download has none of these limits.
 ## The network extension
 
 **Now part of [the Mac app](milestone-4-product.md#the-mac-app-done)**, in
-`mac/Extensions/Network`. It began as a trial, and what that found is here.
+`mac/Extensions/Network`. It began as a trial, and what that found is here. It was then an app
+extension, and has since become a system extension, which has not been tried yet.
 
 Both extensions in the app are sandboxed. macOS offers one of them every new web connection. It
 takes those of the browsers it knows and declines the rest, which go direct. The blocker runs

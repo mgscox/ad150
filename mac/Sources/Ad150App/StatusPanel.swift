@@ -8,7 +8,7 @@ struct StatusPanel: View {
 
     /// The first time, the window says what macOS is about to ask.
     private func toggle() {
-        if blocker.state == .new { openWindow() }
+        if blocker.isNew { openWindow() }
         blocker.toggle()
     }
 

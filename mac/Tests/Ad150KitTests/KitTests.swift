@@ -52,6 +52,10 @@ import Testing
     history.blockerStarted()
     history.record(total: 4, at: tuesday, calendar: calendar)
     #expect(history.days(3, to: tuesday, calendar: calendar).map(\.count) == [0, 5, 6])
+    // Resumed, the same blocker still has its old total.
+    history.blockerStarted(at: 4)
+    history.record(total: 4, at: tuesday, calendar: calendar)
+    #expect(history.days(3, to: tuesday, calendar: calendar).map(\.count) == [0, 5, 6])
 
     let saved = try JSONDecoder().decode(History.self, from: JSONEncoder().encode(history))
     #expect(saved.days(2, to: tuesday, calendar: calendar).map(\.count) == [5, 6])
@@ -94,4 +98,17 @@ import Testing
     let own = try #require((written?["own"] as? [[String: Any]])?.first)
     #expect((own["id"] as? String)?.hasPrefix("own-") == true)
     #expect(own["address"] as? String == "https://a.test/x")
+}
+
+@Test func keepsTheUsersOwnListsWhenRemoved() throws {
+    let files = FileManager.default
+    let folder = files.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? files.removeItem(at: folder) }
+    try files.createDirectory(at: folder.appending(path: "lists"), withIntermediateDirectories: true)
+    for name in ["root.pem", "lists.json", "browsers-off.json", "lists/easylist.txt", "lists/own-1.txt"] {
+        try Data().write(to: folder.appending(path: name))
+    }
+    Shared.deleteDownloads(in: folder)
+    let left = try files.subpathsOfDirectory(atPath: folder.path)
+    #expect(Set(left) == ["lists.json", "browsers-off.json", "lists", "lists/own-1.txt"])
 }

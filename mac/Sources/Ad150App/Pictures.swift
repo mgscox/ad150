@@ -33,14 +33,32 @@
                     (
                         "asking",
                         Blocker(
-                            edition, showing: .asking("Approve this Mac’s certificate with your password."),
+                            edition, showing: .asking("Enter your password in the macOS prompt."),
                             lists: [],
                             history: History())
+                    ),
+                    (
+                        "confirming",
+                        Blocker(
+                            edition,
+                            showing: .confirming(
+                                "Trust ad150’s certificate, so it can block ads on secure pages. macOS will ask for your password.",
+                                button: "Trust Certificate"),
+                            lists: [], history: History())
+                    ),
+                    (
+                        "asking-settings",
+                        Blocker(
+                            edition,
+                            showing: .asking(
+                                "Turn on ad150 under Network Extensions.", page: URL(filePath: "/")),
+                            lists: [], history: History())
                     ),
                     (
                         "fresh",
                         Blocker(edition, showing: .blocking, lists: lists, history: History(), isFresh: true)
                     ),
+                    ("removing", Blocker(edition, showing: .removing, lists: lists, history: busy)),
                     ("paused", Blocker(edition, showing: .paused, lists: lists, history: busy)),
                     (
                         "failed",

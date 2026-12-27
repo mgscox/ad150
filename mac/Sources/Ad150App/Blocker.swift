@@ -9,9 +9,12 @@ import UniformTypeIdentifiers
     enum State: Equatable {
         /// Never turned on, or the user has taken an approval back.
         case new
-        /// Waiting for the user to answer macOS.
-        case asking(String)
-        case starting, blocking, paused
+        /// Waiting for the user to answer macOS. With the page of System Settings where they can,
+        /// if that is the place.
+        case asking(String, page: URL? = nil)
+        /// Waiting for a click on the button of this name, which has macOS ask.
+        case confirming(String, button: String)
+        case starting, blocking, paused, removing
         case failed(String)
     }
 
@@ -37,6 +40,8 @@ import UniformTypeIdentifiers
     private(set) var tidiers: [Tidier] = []
     /// What went wrong with a setting.
     private(set) var problem: String?
+    /// Everything has been taken back, and the app can be deleted.
+    private(set) var isRemoved = false
     /// Just turned on for the first time, and not yet acknowledged.
     var isFresh = false
 
@@ -45,6 +50,7 @@ import UniformTypeIdentifiers
     @ObservationIgnored private let engine: (any Engine)?
     /// While the user is answering macOS, what it reports is half done.
     @ObservationIgnored private var isBusy = false
+    @ObservationIgnored private var confirmed: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var identifiers: [String: [String]] = [:]
     @ObservationIgnored private var tellingEngine: Task<Void, Never>?
     @ObservationIgnored private var listeningSince = ContinuousClock.now
@@ -56,10 +62,13 @@ import UniformTypeIdentifiers
         }
     }
 
+    /// Not all agreed to yet, and up to the user.
+    var isNew: Bool { if case .confirming = state { true } else { state == .new } }
+
     var isOn: Bool {
         switch state {
         case .asking, .starting, .blocking: true
-        case .new, .paused, .failed: false
+        case .new, .confirming, .paused, .removing, .failed: false
         }
     }
 
@@ -70,7 +79,7 @@ import UniformTypeIdentifiers
         history = Self.saved("history")
         banners = Self.saved("banners")
         extensionsOn = UserDefaults.standard.dictionary(forKey: "extensionsOn") as? [String: Bool] ?? [:]
-        engine.hasStarted = { [weak self] in self?.countFromZero() }
+        engine.hasStarted = { [weak self] in self?.count(from: $0, $1) }
     }
 
     /// For pictures of the app: made-up contents, and nothing runs.
@@ -115,6 +124,10 @@ import UniformTypeIdentifiers
     }
 
     func start() {
+        if let confirmed {
+            self.confirmed = nil
+            return confirmed.resume()
+        }
         guard !isBusy else { return }
         isBusy = true
         Task {
@@ -338,13 +351,19 @@ import UniformTypeIdentifiers
         guard !isBusy else { return }
         problem = nil
         isBusy = true
+        state = .removing
         defer { isBusy = false }
         do {
             try await engine?.remove()
+            isRemoved = true
             if opensAtLogin { setLogin(false) }
             UserDefaults.standard.removeObject(forKey: Self.loginChoice)
             state = .new
-        } catch { problem = engine?.explain(error) }
+        } catch {
+            // The filter goes off first, before macOS asks for the password.
+            state = .paused
+            problem = engine?.explain(error)
+        }
     }
 
     // MARK: Opening at login
@@ -374,9 +393,17 @@ import UniformTypeIdentifiers
     private func turnOn() async {
         guard let engine else { return }
         problem = nil
+        isRemoved = false
         state = .starting
         do {
-            let isFirst = try await engine.turnOn { state = .asking($0) }
+            let isFirst = try await engine.turnOn(
+                asking: { state = .asking($0, page: $1) },
+                confirming: { why, button in
+                    await withCheckedContinuation {
+                        confirmed = $0
+                        state = .confirming(why, button: button)
+                    }
+                })
             // Without the app open, nothing starts the blocker after a restart.
             if UserDefaults.standard.object(forKey: Self.loginChoice) == nil { openAtLogin(true) }
             if isFirst { isFresh = true }
@@ -406,10 +433,11 @@ import UniformTypeIdentifiers
         return data.flatMap { try? JSONDecoder().decode(History.self, from: $0) } ?? History()
     }
 
-    private func countFromZero() {
-        history.blockerStarted()
-        banners.blockerStarted()
+    private func count(from blocked: Int, _ handled: Int) {
+        history.blockerStarted(at: blocked)
+        banners.blockerStarted(at: handled)
         listeningSince = .now
+        isUpdatingLists = false
     }
 
     private func record(_ total: Int, in kept: ReferenceWritableKeyPath<Blocker, History>, _ name: String) {

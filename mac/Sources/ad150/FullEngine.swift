@@ -1,10 +1,11 @@
 import Ad150App
 import Ad150Kit
+import CoreGraphics
 import Foundation
 @preconcurrency import NetworkExtension
 
-/// The blocker runs in a network extension inside this app, which macOS starts and hands the
-/// browsers' connections.
+/// The blocker runs in a network extension, which this app has macOS install. macOS starts it, as
+/// root, and hands it the browsers' connections.
 final class FullEngine: Engine {
     let edition = Edition(
         name: "ad150",
@@ -18,30 +19,36 @@ final class FullEngine: Engine {
         approver: "macOS", whilePaused: "Your browsers are going straight to the internet.",
         withoutLogin: "Without this, blocking stops when the Mac restarts, until you open ad150.",
         choosesBrowsers: true, isRemovable: true, stopsOnQuit: true)
-    var hasStarted: () -> Void = {}
+    var hasStarted: (_ blocked: Int, _ banners: Int) -> Void = { _, _ in }
 
-    private var connection: NEVPNConnection?
+    private let teller = Teller()
     private var restarts = 0
     private var nextRestart = ContinuousClock.now
 
     func open() async -> Bool {
-        // Opening this app has macOS end the extension, then take five seconds to notice, with
-        // every new secure connection on the Mac waiting. Stopped, they go direct meanwhile.
-        let manager = try? await Filter.saved()
-        if let connection = manager?.connection, connection.status == .connected {
-            connection.stopVPNTunnel()
-        }
-        return manager != nil && Trust.given
+        (try? await Filter.saved()) != nil && Trust.given
     }
 
-    func turnOn(asking: (String) -> Void) async throws -> Bool {
+    func turnOn(asking: (String, URL?) -> Void, confirming: (String, String) async -> Void) async throws
+        -> Bool
+    {
         let isFirst = try await Filter.saved() == nil || !Trust.given
-        if isFirst { asking("Choose Allow, so that ad150 can filter your browsers.") }
+        // Each time, so that a new version of the app brings its own along.
+        try await withoutActuallyEscaping(asking) { asking in
+            try await Installation.install {
+                asking("Turn on ad150 under Network Extensions.", Installation.approvalPage)
+            }
+        }
+        if isFirst { asking("Choose Allow, so that ad150 can filter your browsers.", nil) }
         do {
             try await Filter.switchOn()
-            hasStarted()
+            guard let certificate = await certificate() else { throw Filter.Failure.noCertificate }
+            try await Filter.keep(certificate)
             if !Trust.given {
-                asking("Approve this Mac’s certificate with your password.")
+                await confirming(
+                    "Trust ad150’s certificate, so it can block ads on secure pages. macOS will ask for your password.",
+                    "Trust Certificate")
+                asking("Enter your password in the macOS prompt.", nil)
                 try await Filter.trust()
             }
         } catch {
@@ -53,39 +60,83 @@ final class FullEngine: Engine {
         return isFirst
     }
 
-    func turnOff() async throws { try await Filter.switchOff() }
-    func remove() async throws { try await Filter.remove() }
+    /// The network extension has just started, and may still be making it.
+    private func certificate() async -> Data? {
+        for _ in 0..<25 {
+            if let found = await teller.tell(.certificate), !found.isEmpty { return found }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return nil
+    }
+
+    func turnOff() async throws {
+        teller.hangUp()
+        try await Filter.switchOff()
+    }
+
+    func remove() async throws {
+        teller.hangUp()
+        try await Filter.remove()
+        // It is root's folder, so only the network extension can. It refuses until it has stopped.
+        let deadline = ContinuousClock.now + .seconds(5)
+        while await teller.tell(.forget) == nil, .now < deadline {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        teller.hangUp()
+        try await Installation.remove()
+        Shared.deleteDownloads()
+    }
+
     func explain(_ error: any Error) -> String { Filter.explain(error) }
 
-    func updateLists() async {
-        if let connection { _ = await Filter.ask(.updateLists, connection) }
-    }
-
-    func readLists() async {
-        if let connection { _ = await Filter.ask(.readLists, connection) }
-    }
+    func updateLists() async { _ = await teller.tell(.updateLists) }
+    func readLists() async { await teller.tellLists() }
 
     func look(isBusy: () -> Bool) async -> Health? {
         guard !isBusy() else { return nil }
+        // Someone else is using the Mac, and the network extension serves one user at a time.
+        guard isInFront else {
+            teller.hangUp()
+            return nil
+        }
         let manager: NETransparentProxyManager
         do {
             guard let saved = try await Filter.saved() else { return .new }
             manager = saved
         } catch { return nil }
         guard !isBusy() else { return nil }
-        connection = manager.connection
-        guard Trust.given else { return .new }
-        guard manager.isEnabled else { return .paused }
+        // Hanging up has it leave this user's browsers alone, which would refuse the certificate.
+        guard Trust.given, manager.isEnabled else {
+            teller.hangUp()
+            return Trust.given ? .paused : .new
+        }
         restart(manager.connection)
-        guard let answer = await Filter.ask(.report, manager.connection) else {
+        // Before the first report, which is when it begins to filter.
+        if !teller.hasLists, manager.connection.status == .connected { await teller.tellLists() }
+        let order = Order.report(off: SwitchedOff.read(), isTrusted: true)
+        guard manager.connection.status == .connected, let answer = await teller.tell(order) else {
             return restarts > 4
                 ? .failed("The blocker keeps stopping. Your browsers still work, but ads aren’t blocked.")
                 : .starting
         }
-        let reports = Report.all(in: answer)
+        var reports = Report.all(in: answer)
+        if !teller.hasReported {
+            // It may have been running for a while, and for someone else.
+            reports.removeAll { if case .status = $0 { false } else { true } }
+            if case .status(let blocked, let banners, _, _)? = reports.first {
+                hasStarted(blocked, banners)
+                teller.hasReported = true
+            }
+        }
         return reports.isEmpty
             ? .failed("The blocker couldn’t start. Your browsers still work, but ads aren’t blocked.")
             : .running(reports)
+    }
+
+    /// Whether it is this user who is at the screen, when several are logged in.
+    private var isInFront: Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return session?[kCGSessionOnConsoleKey as String] as? Bool ?? true
     }
 
     /// Starts the extension again if it has stopped. Waits longer each time, up to a minute, in
@@ -96,7 +147,7 @@ final class FullEngine: Engine {
         guard connection.status == .disconnected, now >= nextRestart else { return }
         nextRestart = now + .seconds(min(1 << restarts, 60))
         restarts = min(restarts + 1, 6)
-        hasStarted()
-        try? connection.startVPNTunnel()
+        teller.hangUp()
+        try? Filter.start(connection)
     }
 }
