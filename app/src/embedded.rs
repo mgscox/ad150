@@ -107,6 +107,9 @@ impl Embedded {
         library: Library,
         changed: impl Fn(Vec<List>, bool, Events) -> bool + Send + Sync + 'static,
     ) -> Result<Self> {
+        // A Rust program does this by itself, but the apps are Swift. Without it, macOS ends the whole
+        // app when a browser closes a connection that is being written to.
+        unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) };
         let runtime = Runtime::new()?;
         let events = Events { requests: dir.join("log-requests").exists(), kept: Some(&KEPT) };
         let changed = move |lists, wanted_now| changed(lists, wanted_now, events);

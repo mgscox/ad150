@@ -20,7 +20,8 @@ final class LiteEngine: Engine {
         ],
         approver: "Safari", whilePaused: "Safari isn’t being filtered.",
         withoutLogin: "Without this, some ads show after the Mac restarts, until you open ad150 Lite.",
-        choosesBrowsers: false, isRemovable: false, stopsOnQuit: false)
+        choosesBrowsers: false, isRemovable: false, stopsOnQuit: false,
+        promo: Promo.view)
     var hasStarted: (_ blocked: Int, _ banners: Int) -> Void = { _, _ in }
 
     private let web = "\(Bundle.main.bundleIdentifier ?? "").Safari"

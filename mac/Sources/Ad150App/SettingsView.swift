@@ -124,6 +124,7 @@ struct GeneralSettings: View {
                     }
                 }
             }
+            if let promo = blocker.edition.promo { Section { promo(.settings) } }
             Section {
                 if let problem = blocker.problem {
                     Label(problem, systemImage: "exclamationmark.triangle").font(.callout)
