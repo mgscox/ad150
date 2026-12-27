@@ -90,6 +90,9 @@ if [[ -z $lite ]]; then
   part Network "$network" SYSX "$here"/Extensions/Network/*.swift "$here/Extensions/Safari/Link.swift" \
     "$kit"/{Browser,ListChoices,Shared,Wire}.swift -import-objc-header "$here/Sources/CAd150/include/ad150.h" \
     "$root/app/target/release/libad150.a" -lbsm -framework Security -framework CoreFoundation -framework SystemConfiguration
+  # macOS refuses to install it without this, which it may show when it asks the user.
+  plutil -insert NSSystemExtensionUsageDescription -string "Blocks ads and trackers in your browsers." \
+    "$app/Contents/$network/Contents/Info.plist"
   # The service is how the app and the Safari extension reach it (Wire.swift).
   plutil -insert NetworkExtension -json "{\"NEMachServiceName\": \"$group.blocker\", \"NEProviderClasses\":
     {\"com.apple.networkextension.app-proxy\": \"ad150_network.Provider\"}}" "$app/Contents/$network/Contents/Info.plist"
