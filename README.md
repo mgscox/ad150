@@ -27,11 +27,22 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 ## Releasing
 
 Change `version` in `app/Cargo.toml`, run `cargo check` in `app` so that `Cargo.lock` follows, and
-merge it. [The release workflow](.github/workflows/release.yml) then builds both Mac versions and
-drafts a GitHub release. <https://ad150.app> links to `ad150.zip`, the full version, in the latest
-release, which works once a release is published. The builds are not signed yet, so do not publish
-one before that: macOS would turn it away. Windows and Linux have their places in the workflow,
-switched off, as there is no app for them yet.
+merge it. [The release workflow](.github/workflows/release.yml) then builds both Mac versions, signs
+and notarises the full one, and drafts a GitHub release with it. Try that download before publishing
+it: <https://ad150.app> links to `ad150.zip` in the latest release. To try the signing without a
+release, run the workflow by hand on `main`. ad150 Lite is only built, as it goes to the App Store.
+Windows and Linux have their places in the workflow, switched off, as there is no app for them yet.
+
+The signing needs a GitHub environment called `release`, open to `main` only, with these secrets.
+`base64 -i FILE | gh secret set NAME --env release` puts a file in without showing it:
+
+| Secret | What it is |
+| --- | --- |
+| `DEVELOPER_ID_P12` | The Developer ID Application certificate and its key, exported from Keychain Access, in base64 |
+| `DEVELOPER_ID_PASSWORD` | The password chosen for that export |
+| `APP_PROFILE`, `NETWORK_PROFILE` | The Developer ID profiles for `com.ad150.mac` and `com.ad150.mac.Network`, in base64 |
+| `NOTARY_KEY` | The App Store Connect team key, as the text of its `.p8` file |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER` | The IDs beside that key |
 
 ## The Mac app
 

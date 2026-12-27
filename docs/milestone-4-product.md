@@ -83,8 +83,8 @@ arrived at is in [the Safari notes](safari-trial.md#the-network-extension).
 kind, blocking in Safari and Chrome, pausing, and updating, which needs no new approval. macOS only
 swaps the extension if the version has changed. Its line to the app is also tested without macOS's part
 (`spike/safari-network/wire.test.mjs`). It also comes back by itself when
-the Mac restarts. Not tried yet: two users logged in at once. To give it to other people, both
-programs need Developer ID profiles, and the app has to be notarised.
+the Mac restarts. Not tried yet: two users logged in at once. A copy signed with a Developer ID and
+notarised also works, installed from a zip as a download.
 [ad150 Lite](lite.md) is the version for the App Store.
 
 ## Which browsers
@@ -104,6 +104,5 @@ ignored, and `ad150-app` prints why.
 ## Still to do
 
 - [Windows and Linux](windows-and-linux.md), looked at before the installer
-- Developer ID signing and notarising, so that the app can be downloaded
 - The installer
 - Hiding and page scripts in Chrome and Edge through the Mac app
