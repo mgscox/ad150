@@ -109,5 +109,8 @@ check("forgets nothing while it is blocking", waiting.tell(.forget) == nil && Fi
 reception.isBlocking = false
 check("says when it has forgotten", waiting.tell(.forget) != nil)
 check("which leaves no key, certificate or lists", try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
-check("and ends", ended.wait(timeout: .now() + 5) == .success)
+check("stays until the app has heard it", ended.wait(timeout: .now() + 1) == .timedOut)
+waiting.line.invalidate()
+check("and then ends", ended.wait(timeout: .now() + 5) == .success)
+print("done")
 exit(failures == 0 ? 0 : 1)

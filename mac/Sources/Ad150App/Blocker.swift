@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
         /// Waiting for the user to answer macOS. With the page of System Settings where they can,
         /// if that is the place.
         case asking(String, page: URL? = nil)
-        case starting, blocking, paused
+        case starting, blocking, paused, removing
         case failed(String)
     }
 
@@ -38,6 +38,8 @@ import UniformTypeIdentifiers
     private(set) var tidiers: [Tidier] = []
     /// What went wrong with a setting.
     private(set) var problem: String?
+    /// Everything has been taken back, and the app can be deleted.
+    private(set) var isRemoved = false
     /// Just turned on for the first time, and not yet acknowledged.
     var isFresh = false
 
@@ -60,7 +62,7 @@ import UniformTypeIdentifiers
     var isOn: Bool {
         switch state {
         case .asking, .starting, .blocking: true
-        case .new, .paused, .failed: false
+        case .new, .paused, .removing, .failed: false
         }
     }
 
@@ -339,13 +341,19 @@ import UniformTypeIdentifiers
         guard !isBusy else { return }
         problem = nil
         isBusy = true
+        state = .removing
         defer { isBusy = false }
         do {
             try await engine?.remove()
+            isRemoved = true
             if opensAtLogin { setLogin(false) }
             UserDefaults.standard.removeObject(forKey: Self.loginChoice)
             state = .new
-        } catch { problem = engine?.explain(error) }
+        } catch {
+            // The filter goes off first, before macOS asks for the password.
+            state = .paused
+            problem = engine?.explain(error)
+        }
     }
 
     // MARK: Opening at login
@@ -375,6 +383,7 @@ import UniformTypeIdentifiers
     private func turnOn() async {
         guard let engine else { return }
         problem = nil
+        isRemoved = false
         state = .starting
         do {
             let isFirst = try await engine.turnOn { state = .asking($0, page: $1) }

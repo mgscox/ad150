@@ -60,7 +60,7 @@ struct MainView: View {
         case .failed: Button("Try Again") { blocker.start() }.buttonStyle(Primary())
         case .asking(_, let page?):
             Button("Open System Settings") { NSWorkspace.shared.open(page) }.buttonStyle(Primary())
-        case .asking, .starting: ProgressView().controlSize(.small).frame(height: 32)
+        case .asking, .starting, .removing: ProgressView().controlSize(.small).frame(height: 32)
         case .blocking where blocker.isFresh:
             HStack(spacing: 20) {
                 Button("Pause Blocking") { blocker.pause() }.buttonStyle(.borderless)

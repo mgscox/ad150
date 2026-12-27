@@ -81,8 +81,12 @@ final class Reception: NSObject, NSXPCListenerDelegate {
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection line: NSXPCConnection) -> Bool {
         let (user, id) = (line.effectiveUserIdentifier, ObjectIdentifier(line))
         line.exportedInterface = NSXPCInterface(with: Wire.self)
-        line.exportedObject = Visitor(user: user, line: id, reception: self)
-        line.invalidationHandler = { Served.shared.forget(line: id) }
+        let visitor = Visitor(user: user, line: id, reception: self)
+        line.exportedObject = visitor
+        line.invalidationHandler = { [self] in
+            Served.shared.forget(line: id)
+            if visitor.hasForgotten { end() }
+        }
         line.resume()
         return true
     }
@@ -93,6 +97,8 @@ private final class Visitor: NSObject, Wire {
     private let user: uid_t
     private let line: ObjectIdentifier
     private unowned let reception: Reception
+    /// Ending waits until the app has hung up. It checks who answers, which takes a running program.
+    private(set) var hasForgotten = false
 
     init(user: uid_t, line: ObjectIdentifier, reception: Reception) {
         (self.user, self.line, self.reception) = (user, line, reception)
@@ -119,16 +125,15 @@ private final class Visitor: NSObject, Wire {
         case .certificate:
             reply(Shared.folder.flatMap { try? Data(contentsOf: $0.appending(path: "root.pem")) })
         case .forget:
-            guard !reception.isBlocking, let folder = Shared.folder, let line = NSXPCConnection.current()
-            else { return reply(nil) }
+            guard !reception.isBlocking, let folder = Shared.folder else { return reply(nil) }
             do {
                 let files = FileManager.default
                 for name in try files.contentsOfDirectory(atPath: folder.path) {
                     try files.removeItem(at: folder.appending(path: name))
                 }
             } catch { return reply(nil) }
+            hasForgotten = true
             reply(Data())
-            line.scheduleSendBarrierBlock(reception.end)
         }
     }
 

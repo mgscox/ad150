@@ -73,8 +73,8 @@ final class FullEngine: Engine {
         teller.hangUp()
         try await Filter.remove()
         // It is root's folder, so only the network extension can. It refuses until it has stopped.
-        for _ in 0..<25 {
-            if await teller.tell(.forget) != nil { break }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while await teller.tell(.forget) == nil, .now < deadline {
             try? await Task.sleep(for: .milliseconds(200))
         }
         teller.hangUp()

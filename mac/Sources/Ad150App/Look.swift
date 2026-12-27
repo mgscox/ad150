@@ -15,6 +15,7 @@ extension Blocker {
                 ? "No browsers are switched on. Choose some in Settings."
                 : "Filtering \(covered.formatted())."
         case .paused: edition.whilePaused
+        case .removing: "macOS may ask for your password."
         case .failed(let why): why
         }
     }
@@ -26,6 +27,7 @@ extension Blocker {
         case .starting: "Starting…"
         case .blocking: "Blocking ads"
         case .paused: "Paused"
+        case .removing: "Removing…"
         case .failed: "Not blocking"
         }
     }
@@ -36,7 +38,7 @@ extension Blocker.State {
         switch self {
         case .new, .asking, .starting: "shield"
         case .blocking: "shield.lefthalf.filled"
-        case .paused: "shield.slash"
+        case .paused, .removing: "shield.slash"
         case .failed: "exclamationmark.shield"
         }
     }
@@ -45,7 +47,7 @@ extension Blocker.State {
         switch self {
         case .new, .blocking: .brand
         case .asking, .starting: .calm
-        case .paused: .rest
+        case .paused, .removing: .rest
         case .failed: .trouble
         }
     }

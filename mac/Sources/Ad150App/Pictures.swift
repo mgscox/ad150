@@ -49,6 +49,7 @@
                         "fresh",
                         Blocker(edition, showing: .blocking, lists: lists, history: History(), isFresh: true)
                     ),
+                    ("removing", Blocker(edition, showing: .removing, lists: lists, history: busy)),
                     ("paused", Blocker(edition, showing: .paused, lists: lists, history: busy)),
                     (
                         "failed",

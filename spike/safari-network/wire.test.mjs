@@ -25,5 +25,7 @@ test("the app's line to the system extension", { timeout: 90_000 }, (t) => {
     "-framework", "Security", "-framework", "CoreFoundation", "-framework", "SystemConfiguration"], { stdio: "inherit" });
   const { status, stdout, stderr } = spawnSync(program, [dir], { encoding: "utf8", timeout: 30_000 });
   for (const line of stdout.split("\n").filter((line) => /^(ok|WRONG) /.test(line))) t.diagnostic(line);
+  // It could also have ended early, and well.
+  assert.match(stdout, /^done$/m);
   assert.equal(status, 0, `${stdout}\n${stderr}`);
 });

@@ -110,10 +110,17 @@ struct GeneralSettings: View {
             if blocker.edition.isRemovable {
                 Section {
                     LabeledContent {
-                        Button("Remove…", role: .destructive) { isRemoving = true }
+                        if blocker.state == .removing {
+                            ProgressView().controlSize(.small)
+                        } else if !blocker.isRemoved {
+                            Button("Remove…", role: .destructive) { isRemoving = true }
+                        }
                     } label: {
-                        Text("Remove ad150 from this Mac")
-                        Text("Takes away its filter and its certificate. Then you can delete the app.")
+                        Text(blocker.isRemoved ? "ad150 is removed" : "Remove ad150 from this Mac")
+                        Text(
+                            blocker.isRemoved
+                                ? "You can delete the app now."
+                                : "Takes away its filter and its certificate. Then you can delete the app.")
                     }
                 }
             }
