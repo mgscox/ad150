@@ -48,8 +48,11 @@ pub use adapter::{Program, caller_at, callers_of, program_of};
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{io::ErrorKind, path::PathBuf};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use std::{io::ErrorKind, path::PathBuf, time::Duration};
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        time::{sleep, timeout},
+    };
 
     /// Short, because the path of a socket may not be long.
     struct Folder(PathBuf);
@@ -88,7 +91,16 @@ mod tests {
         let first = listen(&folder.0).await.unwrap();
         assert_eq!(listen(&folder.0).await.err().unwrap().kind(), ErrorKind::AddrInUse);
         drop(first);
-        listen(&folder.0).await.unwrap();
+        // Another test may be starting a program just now. On Unix, that has a copy of all we have open
+        // until it is running, so the first may go on listening for a moment. Not asked too often: over
+        // a hundred callers that nobody answers fill its queue, and then it seems to be gone.
+        let again = async {
+            while let Err(error) = listen(&folder.0).await {
+                assert_eq!(error.kind(), ErrorKind::AddrInUse);
+                sleep(Duration::from_millis(50)).await;
+            }
+        };
+        timeout(Duration::from_secs(5), again).await.expect("the first still listens");
     }
 
     #[test]
