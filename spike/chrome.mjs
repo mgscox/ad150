@@ -83,6 +83,13 @@ export async function startChrome({ profile, env, args = [] }) {
     // The next event from this page. Call before whatever causes it.
     page.event = (method, matches = () => true) =>
       event((message) => message.method === method && message.sessionId === page.sessionId && matches(message.params));
+    // Every such event from this page, as it arrives, until the returned function is called.
+    // Unlike asking for the next one again and again, it misses none that arrive together.
+    page.on = (method, handler) => {
+      const listener = (message) => void (message.method === method && message.sessionId === page.sessionId && handler(message.params));
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    };
     page.text = () => page.evaluate("document.body.innerText");
     return page;
   };
