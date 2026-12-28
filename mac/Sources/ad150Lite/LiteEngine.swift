@@ -12,7 +12,7 @@ final class LiteEngine: Engine {
     let edition = Edition(
         name: "ad150 Lite",
         promises: [
-            .init("Blocks ads and trackers in Safari", "shield"),
+            .init("Blocks ads and trackers in Safari", "xmark.rectangle"),
             .init("Refuses cookie banners", "hand.raised"),
             .init("Keeps its filter lists up to date", "arrow.triangle.2.circlepath"),
             .init("Sends nothing about you anywhere", "lock.desktopcomputer"),

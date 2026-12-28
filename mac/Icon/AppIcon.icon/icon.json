@@ -3,8 +3,8 @@
   "groups" : [
     {
       "layers" : [
-        { "glass" : true, "image-name" : "half.svg", "name" : "half" },
-        { "glass" : true, "image-name" : "shield.svg", "name" : "shield", "opacity" : 0.45 }
+        { "glass" : true, "image-name" : "banner.svg", "name" : "banner" },
+        { "glass" : true, "image-name" : "page.svg", "name" : "page", "opacity" : 0.45 }
       ],
       "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
       "translucency" : { "enabled" : true, "value" : 0.4 }

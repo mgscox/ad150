@@ -10,7 +10,7 @@ final class FullEngine: Engine {
     let edition = Edition(
         name: "ad150",
         promises: [
-            .init("Blocks ads without a browser extension", "shield"),
+            .init("Blocks ads without a browser extension", "xmark.rectangle"),
             .init("Reads secure pages, only on this Mac", "lock.desktopcomputer"),
             .init("Skips known banking and health sites", "building.columns"),
             .init("Optional extension for cookie banners", "puzzlepiece.extension"),
