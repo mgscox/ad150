@@ -26,6 +26,9 @@ packaged=/opt/ad150
 data="$HOME/.local/share/ad150"
 cache="$HOME/.cache/ad150"
 config=${XDG_CONFIG_HOME:-$HOME/.config}
+# Where desktops look for apps and their icons, for the window. Fixed too, so that uninstall.sh finds them.
+launcher="$HOME/.local/share/applications/app.ad150.App.desktop"
+icon="$HOME/.local/share/icons/hicolor/256x256/apps/app.ad150.App.png"
 unit="$config/systemd/user/ad150.service"
 autostart="$config/autostart/ad150.desktop"
 nickname="ad150 local root"
@@ -107,11 +110,13 @@ END
 has_systemd() { systemctl --user show-environment >/dev/null 2>&1; }
 
 # Our programs that are running, by number. The browser starts ad150-host, and does so again later.
+# ad150 is the window.
 running() {
   real=$(cd "$lib" 2>/dev/null && pwd -P) || return 0
   for process in /proc/[0-9]*; do
     case $(readlink "$process/exe" 2>/dev/null) in
-      "$real/ad150-app" | "$real/ad150-app (deleted)" | "$real/ad150-host" | "$real/ad150-host (deleted)")
+      "$real/ad150-app" | "$real/ad150-app (deleted)" | "$real/ad150-host" | "$real/ad150-host (deleted)" | \
+        "$real/ad150" | "$real/ad150 (deleted)")
         printf '%s\n' "${process#/proc/}"
         ;;
     esac

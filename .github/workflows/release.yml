@@ -208,7 +208,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: apt-get update && apt-get install -y --no-install-recommends cmake clang dpkg-dev
+      # GTK and libadwaita are for the window.
+      - run: apt-get update && apt-get install -y --no-install-recommends cmake clang dpkg-dev libgtk-4-dev libadwaita-1-dev
       - run: linux/build.sh
       - uses: actions/upload-artifact@v7
         with:

@@ -3,8 +3,8 @@
 Looked at on 24 December 2026, before writing an installer. **The engine and the messaging host
 now build, pass their tests and work with Chrome and Edge on Windows 11** (28 December 2026).
 [The Windows app](#the-windows-app) and [its installer](#the-installer) followed the same day. Nothing is
-signed yet. **The Linux version works** since that day too: it has an installer, but no
-window. See [Linux, as built](#linux-as-built). It is in the release workflow, and has not been released.
+signed yet. **The Linux version works** since that day too: it has an installer and
+[a window](#its-window). See [Linux, as built](#linux-as-built). It is in the release workflow, and has not been released.
 
 **Windows next, Linux later**, as the PRD says. Windows needs more code, but Chrome and the
 certificate store behave much as on a Mac. Linux needs less code, but cannot be as
@@ -36,6 +36,7 @@ adapter must supply; an adapter that lacks one does not compile. All other code 
 those names, so it is the same on every system.
 
 - `local.rs` starts the proxy, for `ad150-app` and the Windows app alike.
+- `desk.rs` is how the window for Linux asks `ad150-app` how it is doing. Only Linux has it.
 - `platform/macos.rs`, `platform/windows.rs` and `platform/linux.rs` are the adapters.
 - `platform/unix.rs` is what macOS and Linux share: the socket, file permissions and ending a process.
 - `platform/signed.rs` is what macOS and Windows share: how `data/browsers.json` names a signed browser.
@@ -108,10 +109,44 @@ containers.
 - **Installing over an older one prints a warning from systemd**, that the service's file changed on
   disk. It is harmless: `install.sh` reloads it straight after.
 
+### Its window
+
+`linux/gui` is a second program, `ad150`, with GTK 4 and libadwaita. The blocker stays what it was: a
+service that runs whether the window is open or not. Both installers put the window among the desktop's apps.
+
+- **It asks the blocker over a second socket**, `app.sock` in ad150's folder, which only this user can
+  open. The answers are totals. The control link stays for browsers' messaging hosts alone.
+- **It shows** whether ad150 is on, which browsers are paired, what was blocked today and in the last seven
+  days, cookie banners once there were any, and the age of the lists. It asks every two seconds.
+- **The blocker keeps the counts by the day**, in `history.json`, also while no window is open. They
+  are numbers only, and 30 days of them.
+- **The switch stops the service** (`systemctl --user stop`), and starts it. It is not disabled, so it is
+  on again at the next login, and the window says so. Without systemd the window asks the blocker to end,
+  and starts `app.sh` itself.
+- **Filter lists** have a window of their own, as on Windows: a switch for each, the user's own from an
+  HTTPS address or a file, and Update Now in the main window. It writes the same `lists.json`
+  (`windows/src/choices.rs`, which both use), and changes apply at once.
+- **Add Extension…** only says how, and copies the folder: the extension still has to be added by hand.
+- **Built on Debian 12**, so it uses nothing newer than GTK 4.8 and libadwaita 1.2. The package depends on
+  both. The archive's `install.sh` leaves the window out where they are missing, and says so.
+- **It has no icon in the top bar.** GNOME shows none without an extension of its own.
+- **A browser counts as here** if one of its programs in `data/browsers.json` exists. The user's own
+  `browsers.json` is not read for that, but a browser from it shows once it is paired.
+
+**Tried on 28 December 2026** on Ubuntu 26.04 with GNOME 50, GTK 4.22 and libadwaita 1.9, from the package,
+with Chrome 159 paired: opening it from its desktop entry, twice, which gave one window; pausing and
+resuming, with Chrome paired again within seconds; a list switched off and on; a list of one's own from
+an address, which the blocker fetched, and from a file; removing both; Update Now; Add Extension… and
+About. It was driven by keyboard and as a screen reader would, with every control found by its name.
+**Not tried:** a real screen reader, other desktops, a desktop without systemd beyond the blocker ending
+when asked, the archive's copy of the window, and a screen narrower than the window.
+
 ### Its package
 
 `ad150_VERSION_amd64.deb` is for everyone on a computer with Debian, Ubuntu or Mint. `linux/deb/` has what
 only the package needs; the rest it shares with the archive.
+
+- **The window** is `/usr/share/applications/app.ad150.App.desktop`, with its icon in `/usr/share/icons`.
 
 - **The files are root's**, in `/opt/ad150`. What ad150 makes is still each user's own: the certificate,
   its key and the lists, in `~/.local/share/ad150`. Every user has another certificate.

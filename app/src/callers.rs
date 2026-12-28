@@ -94,8 +94,8 @@ impl Callers for AnyProgram {
 
 pub struct PairedBrowsers {
     allowed: Browsers,
-    /// Browsers' process ids, one entry per live messaging host.
-    paired: Mutex<Vec<Pid>>,
+    /// Browsers' process ids and names, one entry per live messaging host.
+    paired: Mutex<Vec<(Pid, String)>>,
 }
 
 /// Keeps a browser paired until dropped.
@@ -124,16 +124,24 @@ impl PairedBrowsers {
         if starter() != Some(browser) {
             return None;
         }
-        self.allowed.find(browser)?;
-        self.paired.lock().unwrap().push(browser);
+        let name = self.allowed.find(browser)?.name.clone();
+        self.paired.lock().unwrap().push((browser, name));
         Some(Pairing { browsers: self, browser, _held })
+    }
+
+    /// The names of the browsers that are paired now.
+    pub fn names(&self) -> Vec<String> {
+        let mut names: Vec<_> = self.paired.lock().unwrap().iter().map(|(_, name)| name.clone()).collect();
+        names.sort();
+        names.dedup();
+        names
     }
 }
 
 impl Drop for Pairing {
     fn drop(&mut self) {
         let mut browsers = self.browsers.paired.lock().unwrap();
-        if let Some(index) = browsers.iter().position(|browser| *browser == self.browser) {
+        if let Some(index) = browsers.iter().position(|(browser, _)| *browser == self.browser) {
             browsers.swap_remove(index);
         }
     }
@@ -141,7 +149,7 @@ impl Drop for Pairing {
 
 impl Callers for PairedBrowsers {
     fn who(&self, from: SocketAddrV4, to: SocketAddrV4) -> Caller {
-        let browsers = self.paired.lock().unwrap().clone();
+        let browsers: Vec<_> = self.paired.lock().unwrap().iter().map(|(browser, _)| *browser).collect();
         match browsers.into_iter().any(|browser| process::family_owns_connection(browser, from, to)) {
             true => Caller::Browser(None),
             false => Caller::Stranger,

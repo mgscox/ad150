@@ -39,11 +39,29 @@ if [ -f "$data/root-key.pem" ]; then upgrade=1; fi
 stop_programs
 
 mkdir -p "$lib"
-for file in ad150-app ad150-host app.sh host.sh common.sh uninstall.sh README.txt Licences.txt Licences-Rust.html extension; do
+for file in ad150-app ad150-host ad150 app.sh host.sh common.sh uninstall.sh README.txt Licences.txt Licences-Rust.html extension; do
   rm -rf "${lib:?}/${file:?}"
   cp -R "$here/$file" "$lib/$file"
 done
 say "Put ad150 in $lib"
+
+# The window, among the desktop's apps. It is not needed for blocking.
+if ldd "$lib/ad150" 2>/dev/null | grep -q "not found"; then
+  rm -f "${launcher:?}" "${icon:?}"
+  window="ad150's window needs GTK 4 and libadwaita, which are not here. It blocks ads without them. To have the
+window too, install them and run this again:
+  Debian, Ubuntu, Mint:  sudo apt install libadwaita-1-0
+  Fedora:                sudo dnf install libadwaita
+  openSUSE:              sudo zypper install libadwaita-1-0
+  Arch, Manjaro:         sudo pacman -S libadwaita"
+else
+  mkdir -p "${launcher%/*}" "${icon%/*}"
+  cp "$here/app.ad150.App.png" "$icon"
+  entry=$(cat "$here/app.ad150.App.desktop")
+  printf '%s\n' "${entry%%@FOLDER@*}\"$lib/ad150\"${entry#*@FOLDER@/ad150}" >"$launcher"
+  window="ad150 is among your apps now: its window shows what it blocks, pauses it, and has the filter lists."
+  say "Put its window among your apps"
+fi
 
 manifest=$(cat "$here/com.ad150.host.json")
 for folder in $found; do
@@ -90,6 +108,8 @@ done
 accept
 
 say ""
+say "$window
+"
 if [ -n "$upgrade" ]; then
   say "ad150 was here already, so it kept its certificate. In each browser that has the extension, open
 chrome://extensions and press the round arrow on ad150, or in Edge edge://extensions and \"Reload\".

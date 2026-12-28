@@ -47,6 +47,13 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         }
     }
 
-    let _running = Local::start(&control::default_dir(), options, Events { requests, kept: None }).await?;
+    let dir = control::default_dir();
+    let running = std::sync::Arc::new(Local::start(&dir, options, Events { requests, kept: None }).await?);
+    // For the window, which is another program.
+    #[cfg(target_os = "linux")]
+    if let Err(why) = ad150::desk::serve(&dir, running.clone()).await {
+        eprintln!("ad150's window cannot reach it: {why}");
+    }
+    let _running = running;
     std::future::pending().await
 }

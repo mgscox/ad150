@@ -22,6 +22,8 @@ const use = (id) => {
   for (const { pkg, dep_kinds } of nodes.get(id).deps) if (dep_kinds.some(({ kind }) => kind === null)) use(pkg);
 };
 use(tree.root);
+// The window for Linux is a program of its own, with more in it.
+if (linux) use(packages.find(({ name }) => name === "ad150-linux").id);
 used.delete(tree.root);
 
 const texts = new Map();

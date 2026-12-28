@@ -1,5 +1,6 @@
 //! Which filter lists the user wants. The blocker (`app/src/lists.rs`) reads the same file, and the
-//! Mac app writes it in the same shape.
+//! Mac app writes it in the same shape. The window for Linux (`linux/gui`) uses this file as it is,
+//! so nothing here may be only for Windows.
 
 use serde_json::{Value, json};
 use std::{

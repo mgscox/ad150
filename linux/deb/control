@@ -17,6 +17,9 @@ Description: ad blocker that reads the browser's encrypted traffic
  Google Chrome, Microsoft Edge, and Chromium as Debian packages it. Ubuntu's own
  Chromium is a Snap.
  .
+ Its window, among the desktop's apps, shows what it blocks, pauses it and
+ has the filter lists. It blocks whether the window is open or not.
+ .
  It runs for every user who logs in, each with a certificate of their own that
  only their browsers accept. Each user has to add the extension by hand:
  /opt/ad150/README.txt says how.

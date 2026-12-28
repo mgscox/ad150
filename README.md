@@ -18,7 +18,7 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | `app/` | Rust. The blocker, as a library for the Mac app's network extension. Also `ad150-app`, the same as a local proxy, and `ad150-host`, the native messaging host Chrome starts for it |
 | `windows/` | The Windows app: a window and an icon in the notification area, with the blocker inside. Rust |
 | `mac/` | The Mac app: a window, a system bar icon, the network extension that blocks, and the Safari extension. Swift. Both versions share all but an engine each |
-| `linux/` | The Linux version: what puts `ad150-app`, `ad150-host` and the extension into an archive and a `.deb`, installs them and removes them. [How it works](docs/windows-and-linux.md#linux-as-built) |
+| `linux/` | The Linux version: its window (`linux/gui`), and what puts that, `ad150-app`, `ad150-host` and the extension into an archive and a `.deb`, installs them and removes them. [How it works](docs/windows-and-linux.md#linux-as-built) |
 | `extension/` | Manifest V3 extension: PAC routing, hiding ads, page scripts, the popup. GPLv3 |
 | `store/` | The Chrome Web Store version: cookie banners only, sharing its code with `extension/`. [How to publish it](store/README.md) |
 | `store/lite/` | What the App Store gets of ad150 Lite: the text, pictures and answers. [How to send it](store/lite/README.md) |
@@ -119,10 +119,11 @@ optional, for cookie banners. The tests, which leave this PC's trusted certifica
 
 ## The Linux version
 
-For Chrome, Edge and Chromium on 64-bit Intel or AMD computers, without a window or an icon yet. This
+For Chrome, Edge and Chromium on 64-bit Intel or AMD computers, with [a window](docs/windows-and-linux.md#its-window)
+(`linux/gui`) but no icon in the top bar. This
 builds `ad150-linux-x64.tar.gz`, for one user, and `ad150_VERSION_amd64.deb`, for everyone on a computer
-with Debian or Ubuntu, both in `linux/dist`. It needs such a computer, with Rust, cmake, clang, dpkg-dev and
-Node 20.11 or later. Build it on Debian 12, as a newer system makes programs that do not run on older ones:
+with Debian or Ubuntu, both in `linux/dist`. It needs such a computer, with Rust, cmake, clang, dpkg-dev,
+libgtk-4-dev, libadwaita-1-dev and Node 20.11 or later. Build it on Debian 12, as a newer system makes programs that do not run on older ones:
 
     linux/build.sh
 

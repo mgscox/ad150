@@ -2,7 +2,7 @@
 # test.sh in this folder builds and uses it.
 FROM rust:1.100.0-bookworm
 RUN rustup component add rustfmt clippy \
- && apt-get update && apt-get install -y --no-install-recommends cmake clang curl ca-certificates openssl gnupg procps psmisc shellcheck \
+ && apt-get update && apt-get install -y --no-install-recommends cmake clang curl ca-certificates openssl gnupg procps psmisc shellcheck libgtk-4-dev libadwaita-1-dev \
       systemd systemd-sysv libpam-systemd dbus dbus-user-session libnss3-tools chromium \
       xvfb xauth xdotool x11-utils imagemagick openbox at-spi2-core fonts-dejavu-core \
  && curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor > /usr/share/keyrings/google.gpg \
