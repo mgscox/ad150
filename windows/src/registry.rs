@@ -18,8 +18,12 @@ use windows_sys::Win32::{
 /// What versions before used to have the browsers' extension talk to them.
 const HOST: &str = "com.ad150.host";
 /// Each browser's name in `app/data/browsers.json`, its program, and its key in the registry.
-pub const BROWSERS: [(&str, &str, &str); 2] =
-    [("Google Chrome", "chrome.exe", r"Google\Chrome"), ("Microsoft Edge", "msedge.exe", r"Microsoft\Edge")];
+pub const BROWSERS: [(&str, &str, &str); 4] = [
+    ("Google Chrome", "chrome.exe", r"Google\Chrome"),
+    ("Microsoft Edge", "msedge.exe", r"Microsoft\Edge"),
+    ("Brave", "brave.exe", r"BraveSoftware\Brave"),
+    ("Vivaldi", "vivaldi.exe", "Vivaldi"),
+];
 const RUN: &str = r"Microsoft\Windows\CurrentVersion\Run";
 const NAME: &str = "ad150";
 /// Has the app start without its window.
@@ -188,6 +192,17 @@ pub mod tests {
         assert_eq!(hive.0.get(RUN, NAME).as_deref(), Some(line));
         hive.0.do_not_start_at_login().unwrap();
         assert!(!hive.0.starts_at_login());
+    }
+
+    /// The window can only speak for a browser under the name that the blocker has for it.
+    #[test]
+    fn lists_the_browsers_that_the_blocker_knows() {
+        let known: serde_json::Value =
+            serde_json::from_str(include_str!("../../app/data/browsers.json")).unwrap();
+        let known = known["windows"].as_array().unwrap().iter();
+        let known: Vec<_> = known.map(|it| (&it["name"], &it["identifiers"][0])).collect();
+        let ours = BROWSERS.map(|(name, program, _)| (name.into(), program.into()));
+        assert_eq!(known, ours.each_ref().map(|(name, program)| (name, program)));
     }
 
     #[test]

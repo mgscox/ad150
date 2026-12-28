@@ -18,10 +18,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Caller {
-    /// Its pages are decrypted and filtered.
-    Browser,
+    /// Its pages are decrypted and filtered. With its name in `browsers.json`, where that is known.
+    Browser(Option<String>),
     /// Another program, whose connections pass through as they are.
     Other,
     /// Nobody to serve.
@@ -84,8 +84,8 @@ impl Callers for AnyProgram {
     fn who(&self, from: SocketAddrV4, to: SocketAddrV4) -> Caller {
         match platform::caller_at(from, to).and_then(|pid| self.browser(pid)) {
             Some(name) => {
-                self.seen.lock().unwrap().insert(name, Instant::now());
-                Caller::Browser
+                self.seen.lock().unwrap().insert(name.clone(), Instant::now());
+                Caller::Browser(Some(name))
             }
             None => Caller::Other,
         }
@@ -143,7 +143,7 @@ impl Callers for PairedBrowsers {
     fn who(&self, from: SocketAddrV4, to: SocketAddrV4) -> Caller {
         let browsers = self.paired.lock().unwrap().clone();
         match browsers.into_iter().any(|browser| process::family_owns_connection(browser, from, to)) {
-            true => Caller::Browser,
+            true => Caller::Browser(None),
             false => Caller::Stranger,
         }
     }

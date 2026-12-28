@@ -31,7 +31,7 @@ struct Everyone(Caller);
 
 impl Callers for Everyone {
     fn who(&self, _from: SocketAddrV4, _to: SocketAddrV4) -> Caller {
-        self.0
+        self.0.clone()
     }
 }
 
@@ -85,7 +85,7 @@ impl Default for Settings<'_> {
             sites: &[],
             roots: vec![],
             pins: Pins::chrome(),
-            caller: Caller::Browser,
+            caller: Caller::Browser(None),
             pac: None,
             rules: "",
             in_page: InPage::off(),

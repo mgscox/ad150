@@ -101,10 +101,12 @@ final class Relay {
         (self.flow, self.socket) = (flow, socket)
     }
 
-    /// Keeps itself alive until the connection ends.
-    func start(host: String, port: String) {
+    /// Keeps itself alive until the connection ends. The blocker goes by the browser's name when it is
+    /// ad150's extension that connects.
+    func start(host: String, port: String, browser: String? = nil) {
         let name = host.contains(":") ? "[\(host)]" : host
-        let question = Data("CONNECT \(name):\(port) HTTP/1.1\r\nHost: \(name):\(port)\r\n\r\n".utf8)
+        let from = browser.map { "Ad150-Browser: \($0)\r\n" } ?? ""
+        let question = Data("CONNECT \(name):\(port) HTTP/1.1\r\nHost: \(name):\(port)\r\n\(from)\r\n".utf8)
         queue.async { self.send(question) { self.hearAnswer(Data()) } }
     }
 

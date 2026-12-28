@@ -84,7 +84,7 @@ final class Provider: NETransparentProxyProvider {
                 || browsers?.name(token) != nil && Served.shared.trusts(userOf(token))
         {
             guard let relay = Relay(Handed(flow)) else { return false }
-            relay.start(host: Self.extensionAddress, port: "443")
+            relay.start(host: Self.extensionAddress, port: "443", browser: browsers?.name(token))
             return true
         }
         guard let name = flow.remoteHostname?.lowercased(), decrypts(name), serves(token),

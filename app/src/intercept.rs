@@ -106,8 +106,8 @@ pub async fn run(
     relay(proxy, client, server, Address { host, port, alias_of }, h2).await.map_err(io::Error::other)
 }
 
-/// Answers in place of a site: for the address that `extensions` use to reach ad150, or for a
-/// host that the network hides, turning down every request.
+/// Answers in place of a site: for the address that ad150's extensions use to reach it, with the name of
+/// the browser that asks if that is known, or for a host that the network hides, turning down every request.
 ///
 /// Refusing the connection would be simpler, but Safari would then try without the
 /// proxy, and can spend minutes waiting for a server at 0.0.0.0.
@@ -115,7 +115,7 @@ pub async fn stand_in(
     authority: &Authority,
     client: Upgraded,
     host: &str,
-    extensions: Option<Arc<Extensions>>,
+    extension: Option<(Arc<Extensions>, Option<String>)>,
 ) -> io::Result<()> {
     let hello = LazyConfigAcceptor::new(Acceptor::default(), TokioIo::new(client)).await?;
     let alpn = {
@@ -126,10 +126,10 @@ pub async fn stand_in(
     let config = authority.impersonate(host, alpn).map_err(io::Error::other)?;
     let client = TokioIo::new(hello.into_stream(Arc::new(config)).await?);
     let service = service_fn(move |request| {
-        let extensions = extensions.clone();
+        let extension = extension.clone();
         async move {
-            Ok::<_, Infallible>(match extensions {
-                Some(extensions) => extensions.answer(request).await,
+            Ok::<_, Infallible>(match extension {
+                Some((extensions, browser)) => extensions.answer(request, browser.as_deref()).await,
                 None => empty(StatusCode::FORBIDDEN),
             })
         }

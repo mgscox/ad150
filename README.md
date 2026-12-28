@@ -1,6 +1,7 @@
 # ad150
 
-Ad blocker for Safari, Chrome and Edge, as a Mac app, and for Chrome and Edge as a Windows app. It decrypts the browser's traffic on the computer itself, blocks by
+Ad blocker for Chromium-based browsers including Chrome, Edge and Brave, as a Mac app and a Windows app, and for Safari on a Mac.
+[Which browsers it knows](docs/milestone-4-product.md#which-browsers). It decrypts the browser's traffic on the computer itself, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
 **ad150 Lite** is a second version, for the App Store: Safari only, with no decryption and nothing
@@ -104,7 +105,7 @@ installs nothing:
     powershell -ExecutionPolicy Bypass -File windows\build.ps1
 
 Run it, open ad150 and click Turn On. It becomes
-the proxy in Windows' settings and filters Chrome and Edge only. The Chrome Web Store extension is
+the proxy in Windows' settings and filters Chrome, Edge, Brave and Vivaldi only. The Chrome Web Store extension is
 optional, for cookie banners. The tests, which leave this PC's trusted certificates and proxy alone:
 
     cd app

@@ -125,7 +125,8 @@ On Windows 11, 28 December 2026, with Chrome and Edge as installed and a throwaw
   without them.
 - **A browser is known by who signed its program and the name it was built with**, such as
   "Google LLC" and `chrome.exe`. Both are in `data/browsers.json`. See
-  [what that proves](#is-it-really-the-browser).
+  [what that proves](#is-it-really-the-browser). Chrome, Edge, Brave and Vivaldi are there.
+  [Opera is not](milestone-4-product.md#which-browsers).
 - **Admitting a connection takes 0.15 to 0.4 ms** with some 370 processes running, as measured on
   different runs. It took about 15 ms, nearly all of it spent listing the processes. The adapter now
   asks Windows who owns the one connection and who started that process.
@@ -254,6 +255,23 @@ changed by it later that day, on Windows 10 (above).
 | ad150 frozen | One page in Edge waited 9 s, then went direct. ad150 was ended and started again |
 | Another script in the test key | Not blocking, with its address. On again when it was gone |
 | Remove | Certificate, key, setting and sign-in entry gone |
+
+**Brave and Vivaldi,** on Windows 10 on 28 December 2026, installed for all users with `winget` and run without
+a window and with throwaway profiles, with ad150 turned on for real:
+
+| | example.com's certificate | Its `/js/flyad.js`, which a list blocks |
+| --- | --- | --- |
+| Brave, Vivaldi, Chrome and Edge | ad150's | 403, from ad150 |
+| Opera, which ad150 does not know | The site's own | 404, from the site |
+| `curl` through the proxy | The site's own | 404, from the site |
+
+PayPal went direct in all of them. In each, the network process was a direct child of the browser and ran the same
+program. The window's list named the four that were filtered. Not tried: ad150's extension in Brave or Vivaldi, and
+how Brave's own blocker and ad150's get on. What Brave stops itself should never reach ad150, or its count.
+
+**Defender took an earlier build of 0.1.2 for a trojan** on that PC, that same morning: `Bearfoos.A!ml`, which is a
+guess by its model and not a known program. It stopped ad150, and deleted the program and its shortcut. The proxy
+setting stayed, and browsers went direct. The builds are not signed, which makes that more likely.
 
 **Not tried with it:** a company proxy, a proxy found by the network, signing out
 with it on, Add Extension, and apps from the Microsoft Store, which Windows may keep from reaching a proxy

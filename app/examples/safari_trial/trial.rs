@@ -67,7 +67,7 @@ impl Callers for Safari {
                         None => is_signed_as(app, r#"identifier "com.apple.Safari" and anchor apple"#),
                     }
             });
-        if is_safari { Caller::Browser } else { Caller::Stranger }
+        if is_safari { Caller::Browser(None) } else { Caller::Stranger }
     }
 }
 

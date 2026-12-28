@@ -1,7 +1,10 @@
 //! What the window and the menu say, worked out from how the blocker is doing. The words are the
 //! Mac app's where they can be.
 
-use crate::choices::{self, Choices};
+use crate::{
+    choices::{self, Choices},
+    registry::BROWSERS,
+};
 use ad150::releases::Release;
 use std::{collections::BTreeSet, fs, path::Path, time::UNIX_EPOCH};
 
@@ -135,13 +138,10 @@ impl View {
             State::Starting => "This takes a moment.".into(),
             State::Blocking => match self.filtered().as_slice() {
                 [] if self.browsers.is_empty() => {
-                    "ad150 works with Google Chrome and Microsoft Edge. Neither is on this PC.".into()
+                    format!("ad150 works with {}. None of them is on this PC.", list(&BROWSERS.map(|it| it.0)))
                 }
                 [] => "ad150 is on. It blocks ads as soon as a browser below is opened.".into(),
-                [names @ .., last] if !names.is_empty() => {
-                    format!("Filtering {} and {last}.", names.join(", "))
-                }
-                [name, ..] => format!("Filtering {name}."),
+                names => format!("Filtering {}.", list(names)),
             },
             State::Paused => "Your browsers are going straight to the internet.".into(),
             State::Removing => "Windows may ask before it deletes ad150’s certificate.".into(),
@@ -282,6 +282,14 @@ impl List {
     }
 }
 
+/// "A, B and C"
+fn list(names: &[&str]) -> String {
+    match names {
+        [names @ .., last] if !names.is_empty() => format!("{} and {last}", names.join(", ")),
+        _ => names.concat(),
+    }
+}
+
 fn ago(now: u64, then: u64) -> String {
     let (number, unit) = match now.saturating_sub(then) / 60 {
         0 => return "just now".into(),
@@ -330,7 +338,10 @@ mod tests {
         );
         assert_eq!(view(State::Blocking, &[false, true]).detail(), "Filtering Microsoft Edge.");
         assert_eq!(view(State::Blocking, &[false, false]).title(), "Waiting for a browser");
-        assert!(view(State::Blocking, &[]).detail().contains("Neither"));
+        assert_eq!(
+            view(State::Blocking, &[]).detail(),
+            "ad150 works with Google Chrome, Microsoft Edge, Brave and Vivaldi. None of them is on this PC."
+        );
         assert_eq!(view(State::Paused, &[true]).title(), "Paused");
     }
 
