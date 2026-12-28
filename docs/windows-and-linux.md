@@ -99,8 +99,13 @@ one user, without root. `linux/test/test.sh` tries all of this in containers.
   extension stays in the browser until the user removes it, and does nothing.
 - Built on Debian 12, it needs glibc 2.34 or later.
 - **Tried by hand on one real desktop:** Ubuntu 26.04 with Chrome 159, on 28 December 2026. It
-  installed, paired, and a news site loaded without ads. Other systems and desktops have only been
-  tried in containers, or not at all.
+  installed, paired, and a news site loaded without ads. A later build was then installed over it:
+  it kept its certificate, Chrome paired again by itself within a minute, and after the extension was
+  reloaded YouTube played without its video ads. Edge, `uninstall.sh` and a restart of the computer
+  have not been tried there. Other systems and desktops have only been tried in containers, or not
+  at all.
+- **Installing over an older one prints a warning from systemd**, that the service's file changed on
+  disk. It is harmless: `install.sh` reloads it straight after.
 
 ## What it means for the installer
 
