@@ -1,34 +1,5 @@
 # Windows and Linux
 
-Looked at on 24 December 2026, before writing an installer. **The engine and the messaging host
-now build, pass their tests and work with Chrome and Edge on Windows 11** (28 December 2026).
-[The Windows app](#the-windows-app) and [its installer](#the-installer) followed the same day. Nothing is
-signed yet. **The Linux version works** since that day too: it has an installer and
-[a window](#its-window). See [Linux, as built](#linux-as-built). It is in the release workflow, and has not been released.
-
-**Windows next, Linux later**, as the PRD says. Windows needs more code, but Chrome and the
-certificate store behave much as on a Mac. Linux needs less code, but cannot be as
-sure of the browser.
-
-## What carries over
-
-The proxy, filter engine, list updater, certificates for sites, page scripts, cookie banners
-and the whole Chrome extension have nothing specific to macOS in them. The proxy setting is
-Chrome's own, so it works the same way everywhere.
-
-## What has to be written for each
-
-| Part | Windows | Linux |
-| --- | --- | --- |
-| Which process owns a connection (`family_owns_connection`) | `GetExtendedTcpTable` gives the process id | Done: `/proc/net/tcp`, then the process's open files |
-| Is it really an allowed browser (`is_browser`, and its entry in `data/browsers.json`) | Check the program's signature | Done, but **there are no signatures to check:** a program at a known path that only the administrator can replace |
-| Which browser started the messaging host (`parent`) | Chrome and Edge start it through `cmd.exe`, so look one parent further up | Done: direct parent, as on a Mac |
-| Control link (`listen`, `connect`, `peer`) | A named pipe instead of a Unix socket | Done: the same socket, in `~/.local/share/ad150` |
-| Checking sites' certificates (`upstream.rs`) | Our library uses Windows' own checks | Done: the library does not check for revoked certificates, so we do, with Mozilla's list |
-| Chrome's pinned keys (`verified_chain`) | Needs the chain Windows settled on | Done: found again with the library's own parts |
-| Other names for a server (`AI_CANONNAME`) | Same call | Same call |
-| Keeping the root key private (`create_private_file`) | File permissions work differently | Same as now |
-
 ## How the code is split
 
 **One engine, one adapter for each system.** `app/src/platform/mod.rs` lists every name an
@@ -48,38 +19,38 @@ connection, but whether to let that process in is shared code.
 
 ## Linux, as built
 
+- **snap and flatpack bundled browsers NOT supported**: Due to how these packaging systems work,
+  `ad150` cannot support them. Instead, install the full browser package from the provider.
 - **A browser is known by its path**, from `data/browsers.json`: Chrome, Edge and Chromium as their
   own packages and the large distributions install them. The file, and every folder above it, has to
   belong to root and be closed to writing by others. The running program has to be that same file, as
   anyone can give a program a private view of the disk.
-- **That proves less than a signature.** Any program run by the same user can start the real browser
-  with code of its own inside (`LD_PRELOAD`), or take one over with a debugger. macOS prevents both.
-- **Snap and Flatpak browsers are left out.** Both shut the browser in, away from programs such as
-  `ad150-host`, and neither has a fixed path that we could check.
+- **Signature.** Any program run by the same user can start the real browser
+  with code of its own inside (`LD_PRELOAD`), or take one over with a debugger. (macOS prevents both).
 - **After a browser is updated, it has to be restarted** before it can pair again, as the program
   running is no longer the one installed.
 - **Revoked certificates** are looked up in the list that Firefox uses, by way of
   [upki](https://github.com/rustls/upki). `ad150-app` fetches it from `upki.rustls.dev` when it starts
   and every two hours: 17 MB at first. It is kept in `~/.cache/upki`, or wherever `upki` is set up to
   keep it for the whole system. No site is named to anyone.
-- **Without that list, or if it is over 14 days old, no site is decrypted**, so nothing in one is
-  blocked. The same goes for a certificate that is in no public log, such as a company's own. The
+- **Without a recent certificate list (less than 14 days old), no site is decrypted**, so no adds will be
+  blocked. The same goes for a certificate that is in no public list, such as a company's own. The
   browser then judges the site itself.
 - **What the list misses:** certificates from the last day or so, and revoked certificates of the
-  authorities in between. Those pass.
+  authorities in between. Those pass by design.
 - The network process is a direct child of the browser in Chrome 159, Edge 159 and Chromium 156.
-- With Chrome, 43 bad-certificate sites got no different verdict through ad150, and none was masked.
-  Five answered only one side.
 
 ### Firefox
 
-Works since 28 December 2026. On Linux **only until Firefox is closed:** Mozilla has not signed the
+Linux extension **only until Firefox is closed:** Mozilla has not signed the
 extension, so it can only be added for the time being, in `about:debugging`. [On Windows and on a
 Mac](#firefox-on-windows-and-on-a-mac) it needs no extension, and the apps have not been tried with it.
 
 - **It is the same extension with another manifest**, which `tools/build-firefox.mjs` makes. Firefox has no
   service worker for an extension, and knows one by a name in its manifest, `ad150@ad150.app`, not by a key.
-  The installer has it as `extension-firefox`.
+  The installer has it as `extension-firefox`. The workflow `firefox.yml` also builds it whenever the
+  extension changes, has Mozilla's `web-ext lint` read it, and leaves `ad150-firefox.xpi` with the run:
+  unsigned, so it is the file to send Mozilla, not one to hand out.
 - **Firefox takes no proxy script from an extension** without leave for private windows. It asks the
   extension about each request instead, and the script's own function answers (`extension/pac.js`). If
   ad150 is not there, the request goes direct, as in Chrome. Private windows are left alone.
@@ -87,7 +58,7 @@ Mac](#firefox-on-windows-and-on-a-mac) it needs no extension, and the apps have 
 - **A browser is known by its path**, as the others: `/usr/lib/firefox/firefox-bin` is what runs from
   Mozilla's own `.deb`. The other paths in `data/browsers.json`, for Fedora, Arch, Debian's ESR and Mozilla's
   archive in `/opt`, are from their packaging and **have not been tried**.
-- **Ubuntu's own Firefox is a Snap, and is left out** as every Snap is. It starts the host through the
+- **OS-bundled Firefox may be a Snap or Flatback - which will not work** as for every Snap. It starts the host through the
   desktop's portal and not itself, so ad150 could not tell which browser asked.
 - **Firefox starts the host itself, as its direct child,** and makes its own connections. Its other
   processes come from one child that only starts them.
@@ -103,47 +74,25 @@ Mac](#firefox-on-windows-and-on-a-mac) it needs no extension, and the apps have 
 - **Chrome's pinned keys are what ad150 checks**, also for Firefox, which has a list of its own.
 - **Lists that ask whether the browser is Firefox** (`!#if env_firefox`) are still answered as for Chrome.
 
-**Tried on 28 December 2026** on Ubuntu 26.04 with Firefox 162.0.2 from Mozilla's `.deb`, without a window,
-driven over Marionette by `linux/test/firefox.py`. From the package: it paired, and the service put the
-certificate in the profile. Then with a copy of the same build beside the package: a page was decrypted, an
-ad's script was blocked and another script was not, an ad's element was hidden, the button counted, a
-government site was not decrypted, four sites with bad certificates were turned away, and it still filtered
-after 75 seconds of nothing. **Not tried:** by hand in a window, a second profile, removing, any other
-system or version, and the containers of `linux/test/test.sh`, which have no Firefox.
-
-**To have Firefox keep it**, Mozilla has to sign it, which needs an account there. It need not be listed.
+**To have Firefox keep it**, Mozilla has to sign it, which is outstanding. It need not be listed.
 Debian, Fedora and Arch build a Firefox that takes an unsigned extension from a folder of the system;
 Mozilla's own does not.
 
 ### Firefox on Windows and on a Mac
 
-Firefox is in `data/browsers.json` for both since 28 December 2026: signed by Mozilla Corporation as
-`firefox.exe`, and by team `43AQ936H96` as `org.mozilla.firefox`. Only the release was looked at, not the
-Developer Edition or Nightly. **Neither app has been run with it**, only the blocker inside them.
+Firefox is in `data/browsers.json` signed by Mozilla Corporation as
+`firefox.exe`, and by team `43AQ936H96` as `org.mozilla.firefox`. Only the release was assessed, not the
+Developer Edition or Nightly. 
 
 - **On Windows it needs no extension.** Firefox goes by Windows' proxy setting unless told otherwise, so it
   gets ad150's script like any program. The app lists Firefox without a button to add an extension: the one
   in the Chrome Web Store is not for it, so cookie banners stay.
-- **Firefox takes ad150's certificate from Windows' store by itself.** On Zenith, where the app was running,
-  a new profile listed "ad150 local root" among those it had from the system. Whether it then trusts a
-  page signed with it was not tried: the build that was tried had a certificate of its own.
 - **An administrator's proxy for Firefox** is read from its own policy, `Mozilla\Firefox\Proxy`, as the
   others' are from theirs. Firefox set to "No proxy" by its user is passed by, and the app only says that
   it has seen no traffic.
 - **On a Mac the app is handed Firefox's connections** as it is every listed browser's. The requirement
   that its network extension checks holds for Firefox 162.0.2 (`codesign --verify -R`). Firefox takes
   certificates from the keychain as on Windows, but there was none of ad150's there to see.
-
-**Tried on 28 December 2026, with Firefox 162.0.2 and no window, by `linux/test/firefox.py`:**
-
-- **Windows 11 (Zenith):** `ad150-app --every-program`, which is the proxy as the app has it, beside the
-  app that was running. Firefox was given the address of its script, and its certificate in the profile.
-  A page was decrypted, an ad's script blocked and another not, a government site not decrypted, and
-  three sites with bad certificates turned away; the fourth did not connect. The app's own tests passed.
-- **macOS 27.2 (Mac mini M2):** `ad150-app` with the Firefox extension and the messaging host, as on Linux.
-  All that passed on Linux passed, also after 75 seconds of nothing. That is not how the Mac app works.
-- **Not tried:** the Windows app and the Mac app themselves, with their windows, their own certificates
-  and a Firefox that someone uses. Nor what the Mac app puts into pages without an extension.
 
 ### Its installer
 
@@ -174,12 +123,6 @@ containers.
 - **`uninstall.sh` takes it all back:** the trust first, then the service, the files and the key. The
   extension stays in the browser until the user removes it, and does nothing.
 - Built on Debian 12, it needs glibc 2.34 or later.
-- **Tried by hand on one real desktop:** Ubuntu 26.04 with Chrome 159, on 28 December 2026. It
-  installed, paired, and a news site loaded without ads. A later build was then installed over it:
-  it kept its certificate, Chrome paired again by itself within a minute, and after the extension was
-  reloaded YouTube played without its video ads. Edge, `uninstall.sh` and a restart of the computer
-  have not been tried there. Other systems and desktops have only been tried in containers, or not
-  at all.
 - **Installing over an older one prints a warning from systemd**, that the service's file changed on
   disk. It is harmless: `install.sh` reloads it straight after.
 
@@ -208,21 +151,12 @@ service that runs whether the window is open or not. Both installers put the win
 - **A browser counts as here** if one of its programs in `data/browsers.json` exists. The user's own
   `browsers.json` is not read for that, but a browser from it shows once it is paired.
 
-**Tried on 28 December 2026** on Ubuntu 26.04 with GNOME 50, GTK 4.22 and libadwaita 1.9, from the package,
-with Chrome 159 paired: opening it from its desktop entry, twice, which gave one window; pausing and
-resuming, with Chrome paired again within seconds; a list switched off and on; a list of one's own from
-an address, which the blocker fetched, and from a file; removing both; Update Now; Add Extension… and
-About. It was driven by keyboard and as a screen reader would, with every control found by its name.
-**Not tried:** a real screen reader, other desktops, a desktop without systemd beyond the blocker ending
-when asked, the archive's copy of the window, and a screen narrower than the window.
-
 ### Its package
 
 `ad150_VERSION_amd64.deb` is for everyone on a computer with Debian, Ubuntu or Mint. `linux/deb/` has what
 only the package needs; the rest it shares with the archive.
 
 - **The window** is `/usr/share/applications/app.ad150.App.desktop`, with its icon in `/usr/share/icons`.
-
 - **The files are root's**, in `/opt/ad150`. What ad150 makes is still each user's own: the certificate,
   its key and the lists, in `~/.local/share/ad150`. Every user has another certificate.
 - **The browsers find the host** through `/etc/opt/chrome`, `/etc/opt/edge` and `/etc/chromium`, in
@@ -252,12 +186,6 @@ only the package needs; the rest it shares with the archive.
   as the folder it was loaded from is gone.
 - **It does not add the extension**, and leaves the browsers' policies alone.
 
-**Tried on 28 December 2026** in Debian 12 containers, with and without systemd, in Chrome 159, Edge 159 and
-Chromium 156: installing, upgrading, removing and purging, with seven users. An open Chrome went on without ad150
-once the package was removed. On Ubuntu 26.04 it was installed after the archive's copy was removed: the
-service ran, the certificate was accepted for websites only, and the Chrome that was open paired. **Not
-tried:** other desktops, a desktop without systemd, encrypted home folders, and a company's directory of users.
-
 `lintian` has two complaints that stay: `dir-or-file-in-opt` and `dir-or-file-in-etc-opt`. Debian's own
 packages may not use `/opt`, but it is the place for other people's, and Chrome and Edge look nowhere else
 than in `/etc/opt`.
@@ -275,23 +203,7 @@ than in `/etc/opt`.
 extension that is not listed there, so listing it comes before a finished installer. Until
 then, testers have to load it by hand in developer mode.
 
-## Found out on Windows
-
-On Windows 11, 28 December 2026, with Chrome and Edge as installed and a throwaway profile.
-
-- **Both start the host through `cmd.exe`** by default, even when it is an `.exe`. The adapter
-  says whether a process is the system's `cmd.exe`, and `callers.rs` then looks one further up.
-- **Listing connection owners needs no administrator rights.** The tests also pass for a user
-  without them.
-- **A browser is known by who signed its program and the name it was built with**, such as
-  "Google LLC" and `chrome.exe`. Both are in `data/browsers.json`. See
-  [what that proves](#is-it-really-the-browser). Chrome, Edge, Brave and Vivaldi are there.
-  [Opera is not](milestone-4-product.md#which-browsers).
-- **Admitting a connection takes 0.15 to 0.4 ms** with some 370 processes running, as measured on
-  different runs. It took about 15 ms, nearly all of it spent listing the processes. The adapter now
-  asks Windows who owns the one connection and who started that process.
-
-### Is it really the browser
+### Is it really the browser?
 
 Windows can check a program's file, but not code that is already running, as macOS can. So the file has
 to be one that no ordinary program could have changed: only administrators may write to it, to its folder
@@ -358,91 +270,13 @@ Windows' own controls, through the `windows-sys` crate the adapter already had.
   certificate store than `Root`, which Windows neither trusts nor asks about, `AD150_REGISTRY`, another
   place than `Software`, and `AD150_DPI`, another scale than the screen's (96 is 100%).
 
-**Tried on one PC** with Windows 11: turning it on, blocking in Chrome and Edge with throwaway profiles,
-a cookie banner, pausing, resuming, updating the lists, a second copy, starting in the background, and
-removing it. That was with a test store. With the real one, only as far as Windows' question, answered No.
-
-On 28 December 2026 it was turned on for real on a Windows 11 PC: the certificate trusted, the extension
-added by hand, and both Chrome and Edge connected and blocking.
-
-**Later that day, with a debug build and a test store,** beside that copy: the filter lists window,
-removing, an app frozen four times in a row, and blocking in Chrome and Edge with throwaway profiles. The
-windows were laid out for 150% and 200% on a screen set to 100%. The keyboard was tried with messages sent
-to the windows, and the names for screen readers were read back, but no screen reader was used.
-
 **Page scripts** (YouTube's video ads) are in the engine, so Chrome and Edge get them on Windows too, on by
 default. The Windows app has no switch for them yet: only an `in-page.json` in ad150's folder turns them off.
-Tried on Windows 10 with 0.1.2 on 28 December 2026: YouTube's video ads were gone in Chrome and in Edge.
-That build was installed over 0.1.1 without a window, the first upgrade between two versions.
-
-**Not tried:** going over from a key in a file on a PC where it is trusted, signing
-out and in again, a screen that is really set to more than 100%, the message by the clock about a new
-version, a browser installed for one user, ARM, and antivirus programs other than Defender.
-
-**On Windows 10** (22H2, the VM on Tower), also on 28 December 2026, over SSH with nobody at its screen:
-Defender found nothing in the release installer or in what it installs. A silent install and a silent
-uninstall both ended with 0 and left nothing in the program folder, the user's registry or `ad150`'s data
-folder.
-
-Then Matt signed in there as `User`, a member of Administrators, ran the installer and pressed Turn On. It
-worked: the certificate is trusted, Windows' proxy setting names ad150's script, and browsing is filtered.
-**This was the first time the real proxy setting was changed by it.** A VPN program was running beside it.
-An account that is not an administrator has not been tried.
-
-He then pressed Remove. **Windows asked before deleting the certificate**, he said Yes, and he uninstalled
-from Settings. Nothing of ad150 was left: no proxy script, certificate, key, Run entry, registry key,
-shortcut, program or data folder. Only the installer's own emptied folder in `%TEMP%` stayed. So the
-question is real, and a silent uninstall, which cannot ask it, leaves the certificate without its key.
-
-Later that day, with the VPN connected, browsing through ad150 worked. Uninstalling from Settings with ad150
-still on, without pressing Remove first, also had Windows ask about the certificate.
-
-Over SSH there, with ad150 never turned on: uninstalling with `/SILENT` ran `--remove`, and with
-`/VERYSILENT /SUPPRESSMSGBOXES` ran `--remove --silent`. Both left nothing. `/SILENT` with a certificate
-that is really trusted has not been tried.
-
-**With the app as Windows' proxy,** also on 28 December 2026: a debug build with a test store and a test
-registry key, and throwaway profiles that were given the script by hand. The real proxy setting was first
-changed by it later that day, on Windows 10 (above).
-
-| | What happened |
-| --- | --- |
-| Chrome and Edge | Decrypted and filtered. PayPal, a never-decrypt site, went direct |
-| `curl` through the proxy | The site's own certificate, and a request that ad150 blocks in Chrome was let through |
-| Pause | The next page went direct |
-| ad150 ended in Task Manager | Browsing went on in the open Chrome, 21 to 349 ms a page |
-| Chrome started with the script unreachable | First page 986 ms, against 782 ms without a proxy |
-| ad150 frozen | One page in Edge waited 9 s, then went direct. ad150 was ended and started again |
-| Another script in the test key | Not blocking, with its address. On again when it was gone |
-| Remove | Certificate, key, setting and sign-in entry gone |
-
-**Brave and Vivaldi,** on Windows 10 on 28 December 2026, installed for all users with `winget` and run without
-a window and with throwaway profiles, with ad150 turned on for real:
-
-| | example.com's certificate | Its `/js/flyad.js`, which a list blocks |
-| --- | --- | --- |
-| Brave, Vivaldi, Chrome and Edge | ad150's | 403, from ad150 |
-| Opera, which ad150 does not know | The site's own | 404, from the site |
-| `curl` through the proxy | The site's own | 404, from the site |
-
-PayPal went direct in all of them. In each, the network process was a direct child of the browser and ran the same
-program. The window's list named the four that were filtered. Not tried: ad150's extension in Brave or Vivaldi, and
-how Brave's own blocker and ad150's get on. What Brave stops itself should never reach ad150, or its count.
-
-**Defender took an earlier build of 0.1.2 for a trojan** on that PC, that same morning: `Bearfoos.A!ml`, which is a
-guess by its model and not a known program. It stopped ad150, and deleted the program and its shortcut. The proxy
-setting stayed, and browsers went direct. The builds are not signed, which makes that more likely.
-
-**Not tried with it:** a company proxy, a proxy found by the network, signing out
-with it on, Add Extension, and apps from the Microsoft Store, which Windows may keep from reaching a proxy
-on the same PC. They should go direct.
 
 ### The installer
 
 `windows/installer.iss`, made with Inno Setup 6. It needs no administrator to install for one user, has
-the uninstaller signed too, and its scripts can run ad150 and act on the answer. It is free, but its makers
-[ask those who earn over $5,000 a year with their work](https://jrsoftware.org/isorder.php), donations included,
-to buy a licence.
+the uninstaller signed too, and its scripts can run ad150 and act on the answer. 
 
 - **It installs for this user only,** in `%LOCALAPPDATA%\Programs\ad150`, with a Start menu entry and one under
   Settings > Apps > Installed apps. It has everything in it and fetches nothing. It needs Windows 10 22H2 or later.
@@ -477,23 +311,6 @@ turns that off. A silent uninstall cannot count on an answer. So:
 - **It could be deleted from the registry without a question.** We do not, as the question is there to protect
   people from programs that change what they trust. A reviewer may see it the same way.
 
-**Tried on 28 December 2026** with a debug build under another name (`build.ps1 -Test`), a test store and a
-test registry key, on one Windows 11 PC. All the user's registry, their app folders, certificates and keys
-were compared before and after:
-
-| | What happened |
-| --- | --- |
-| Silent install | Code 0 in 4 s, no window, ad150 not started |
-| Silent install over a running copy | Both processes closed and started again. On as before, and a choice was kept |
-| Silent uninstall while on | Code 0. Only the certificate was left, without its key |
-| Silent uninstall with a file in use | Code 1, with the program still installed and the proxy setting put back |
-| The wizard, then an ordinary uninstall with the certificate locked at first, in place of a No to Windows | Offered to try again, then nothing was left |
-
-What is left each time is not ad150's: Inno Setup's copy of the uninstaller in the temporary folder, which
-the next one deletes, and Windows' own notes about programs that have been installed or run.
-
-**Not tried:** a silent uninstall with the real certificate store and proxy setting, a signed installer, an upgrade between two different versions, or a standard user.
-
 ### The store extension on Windows
 
 It refuses cookie banners, but tells only a Mac app that it is there: `store/background.js` asks for
@@ -503,34 +320,6 @@ temporary copy, both worked in Chrome. The published extension needs that change
 **Not there yet:**
 
 - A signature. Windows warns about the installer until there is one.
-
-## Not known yet
-
-- Whether Chrome on Linux keeps its network process a direct child of the browser. It is one now,
-  but one that is shut in further, as Chrome has a setting for, may not be.
-- How antivirus programs on Windows react. Several do their own decrypting (PRD, risks).
-
-## Order of work
-
-1. ~~Move the Mac-only code behind `platform`, with no change in behaviour.~~ Done.
-2. ~~Answer the Windows questions.~~ Done, on another machine than the VM below.
-3. ~~Write the Windows parts~~, then run the Chrome tests and the bad-certificate comparison there.
-4. ~~Write the Windows app and its installer.~~ Done, apart from a signature.
-5. ~~The engine on Linux, with an answer for revoked certificates, and its installer and package.~~ Done. A release,
-   a window and an icon are not.
-
-## Where to test Windows
-
-The VM on Tower that runs GitHub jobs for another project. Read from a job of 25 November 2026;
-nothing on the VM was opened or changed.
-
-- **It is called `WIN10VM1`**, so it may be Windows 10. The PRD asks for Windows 11. The log does
-  not say which it is.
-- **Jobs run as the Network Service account**, not as a signed-in person. That should do for
-  building and for testing the adapter. Trusting a certificate for a user, starting at login and
-  Chrome with a window need a signed-in user.
-- **The runner belongs to one repository**, so ad150 needs its own, as the other projects have.
-- Whether Rust and Chrome are installed there is not known.
 
 ## Sources
 
