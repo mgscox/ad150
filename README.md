@@ -1,6 +1,6 @@
 # ad150
 
-**ad150** is an Ad blocker for Safari and Chromium-based browsers including Chrome, Edge and Brave, as a Mac app, a Windows app and a Linux version without a window, and for Safari on a Mac.
+**ad150** is an Ad blocker for Safari and Chromium-based browsers including Chrome, Edge and Brave, and for Firefox, as a Mac app, a Windows app and a Linux version without a window, and for Safari on a Mac.
 [Which browsers it knows](docs/milestone-4-product.md#which-browsers). It decrypts the browser's traffic on the computer itself, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
@@ -30,7 +30,7 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | `site/` | <https://ad150.app>: the front page and the privacy policy |
 | `vendor/ublock/` | uBlock Origin 1.78.2's script library, unmodified, GPLv3 |
 | `vendor/consent-o-matic/` | The engine and rules that answer cookie banners, unmodified, MIT |
-| `tools/` | Regenerate the page scripts, the cookie banner script and the pin list. Also what builds the store extension, draws the icons and store pictures, and writes the licence notices |
+| `tools/` | Regenerate the page scripts, the cookie banner script and the pin list. Also what builds the store extension and the one for Firefox, draws the icons and store pictures, and writes the licence notices |
 | `spike/` | Tests that drive real Chrome with throwaway profiles |
 
 ## Releasing
@@ -157,7 +157,7 @@ optional, for cookie banners. The tests, which leave this PC's trusted certifica
 
 ## The Linux version
 
-For Chrome, Edge and Chromium on 64-bit Intel or AMD computers, without a window or an icon yet. This
+For Chrome, Edge, Chromium and [Firefox](docs/windows-and-linux.md#firefox) on 64-bit Intel or AMD computers, without a window or an icon yet. This
 builds `ad150-linux-x64.tar.gz`, for one user, and `ad150_VERSION_amd64.deb`, for everyone on a computer
 with Debian or Ubuntu, both in `linux/dist`. It needs such a computer, with Rust, cmake, clang, dpkg-dev and
 Node 20.11 or later. Build it on Debian 12, as a newer system makes programs that do not run on older ones:

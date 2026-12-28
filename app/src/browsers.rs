@@ -52,6 +52,7 @@ mod tests {
                 ("Microsoft Corporation", "msedge.exe"),
                 ("Brave Software, Inc.", "brave.exe"),
                 ("Vivaldi Technologies AS", "vivaldi.exe"),
+                ("Mozilla Corporation", "firefox.exe"),
             ],
             false => &[
                 ("EQHXZ8M8AV", "com.google.Chrome"),
@@ -63,6 +64,7 @@ mod tests {
                 ("S6N382Y83G", "company.thebrowser.Browser"),
                 // Arc's helper, which makes its connections, spells it this way.
                 ("S6N382Y83G", "company.thebrowser.browser"),
+                ("43AQ936H96", "org.mozilla.firefox"),
             ],
         };
         pub const UNKNOWN: &[&str] = &[
@@ -108,9 +110,16 @@ mod tests {
             ("", "/opt/google/chrome/chrome"),
             ("", "/opt/microsoft/msedge/msedge"),
             ("", "/usr/lib/chromium/chromium"),
+            ("", "/usr/lib/firefox/firefox-bin"),
+            ("", "/usr/lib/firefox-esr/firefox-esr"),
         ];
-        // The first is a script, which is not what runs in the end.
-        pub const UNKNOWN: &[&str] = &["/usr/bin/google-chrome", "/snap/bin/chromium"];
+        // The first is a script, which is not what runs in the end. Nothing from Snap is known.
+        pub const UNKNOWN: &[&str] = &[
+            "/usr/bin/google-chrome",
+            "/snap/bin/chromium",
+            "/usr/bin/firefox",
+            "/snap/firefox/current/usr/lib/firefox/firefox",
+        ];
         pub const WRONG: [&str; 4] = [
             r#"{"paths": []}"#,
             r#"{"paths": ["opt/b"]}"#,

@@ -18,11 +18,12 @@ use windows_sys::Win32::{
 /// What versions before used to have the browsers' extension talk to them.
 const HOST: &str = "com.ad150.host";
 /// Each browser's name in `app/data/browsers.json`, its program, and its key in the registry.
-pub const BROWSERS: [(&str, &str, &str); 4] = [
+pub const BROWSERS: [(&str, &str, &str); 5] = [
     ("Google Chrome", "chrome.exe", r"Google\Chrome"),
     ("Microsoft Edge", "msedge.exe", r"Microsoft\Edge"),
     ("Brave", "brave.exe", r"BraveSoftware\Brave"),
     ("Vivaldi", "vivaldi.exe", "Vivaldi"),
+    ("Firefox", "firefox.exe", r"Mozilla\Firefox"),
 ];
 const RUN: &str = r"Microsoft\Windows\CurrentVersion\Run";
 const NAME: &str = "ad150";

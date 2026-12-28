@@ -12,7 +12,8 @@ const USAGE: &str =
     "usage: ad150-app [--port N] [--filter-list FILE]... [--trusted-list FILE]... [--hosts-list FILE]...
                  [--log-requests]
 Without lists of its own to use, it fetches the default ones and keeps them up to date.
-For tests: [--resolve HOST=IP:PORT[=ALIAS_OF]]... [--trust-root FILE]...";
+For tests: [--resolve HOST=IP:PORT[=ALIAS_OF]]... [--trust-root FILE]...
+On Windows also [--every-program], to be the proxy of whatever is sent here, as the Windows app is.";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -31,6 +32,8 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
                 options.lists.push(List { text: std::fs::read_to_string(value()?)?, kind });
             }
             "--log-requests" => requests = true,
+            #[cfg(windows)]
+            "--every-program" => options.serves = ad150::local::Serves::All,
             "--trust-root" => options.trust_roots.push(CertificateDer::from_pem_file(value()?)?),
             "--resolve" => {
                 let rule = value()?;

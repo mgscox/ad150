@@ -25,5 +25,5 @@ until a user adds its extension to the browser. That has to be done by hand:
      \"Reload\" in Edge. That is all. If it is there from ad150's archive, remove it.
   4. Turn on \"Developer mode\", and leave it on.
   5. Press \"Load unpacked\", and choose the folder /opt/ad150/extension
-This is also in /opt/ad150/README.txt."
+Firefox takes it another way, and each time it is opened. This and that are in /opt/ad150/README.txt."
 fi
