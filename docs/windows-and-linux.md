@@ -42,15 +42,23 @@ connection, but whether to let that process in is shared code.
 
 ### Firefox
 
-Linux extension **only until Firefox is closed:** Mozilla has not signed the
-extension, so it can only be added for the time being, in `about:debugging`. [On Windows and on a
+On Linux, **Mozilla signs the extension for each release, from 0.1.3**, so Firefox keeps it once it has
+been added. A build that is not a release has it unsigned, which Firefox takes only until it is closed,
+in `about:debugging`. [On Windows and on a
 Mac](#firefox-on-windows-and-on-a-mac) it needs no extension, and the apps have not been tried with it.
 
 - **It is the same extension with another manifest**, which `tools/build-firefox.mjs` makes. Firefox has no
   service worker for an extension, and knows one by a name in its manifest, `ad150@ad150.app`, not by a key.
   The installer has it as `extension-firefox`. The workflow `firefox.yml` also builds it whenever the
   extension changes, has Mozilla's `web-ext lint` read it, and leaves `ad150-firefox.xpi` with the run:
-  unsigned, so it is the file to send Mozilla, not one to hand out.
+  unsigned, so not one to hand out.
+- **A release has Mozilla sign it.** With the repository's two keys, `linux/build.sh` sends it to Mozilla
+  (`web-ext sign`, unlisted, which needs no listing and no review beforehand) and puts what comes back in
+  the archive and the package as `ad150-firefox.xpi`. Mozilla signs a version once, so the extension
+  takes ad150's version there, and a second build of one version goes unsigned, with a warning. The user
+  opens the file in Firefox and presses "Add".
+- **Firefox does not bring it up to date.** The manifest names no address to look for a newer one, so the
+  file is opened again after each newer version of ad150. The installer, the README and the window say so.
 - **Firefox takes no proxy script from an extension** without leave for private windows. It asks the
   extension about each request instead, and the script's own function answers (`extension/pac.js`). If
   ad150 is not there, the request goes direct, as in Chrome. Private windows are left alone.
@@ -74,9 +82,14 @@ Mac](#firefox-on-windows-and-on-a-mac) it needs no extension, and the apps have 
 - **Chrome's pinned keys are what ad150 checks**, also for Firefox, which has a list of its own.
 - **Lists that ask whether the browser is Firefox** (`!#if env_firefox`) are still answered as for Chrome.
 
-**To have Firefox keep it**, Mozilla has to sign it, which is outstanding. It need not be listed.
-Debian, Fedora and Arch build a Firefox that takes an unsigned extension from a folder of the system;
-Mozilla's own does not.
+**Tried with 0.1.3:** Mozilla signed it in the release run, and Mozilla's Firefox 162 on Ubuntu 26.04 took
+the file from the package for keeps, over Marionette and without a window, then paired, filtered and
+blocked as before. Not tried: opening the file by hand in a Firefox window, and whether Firefox still
+has it after closing, beyond its being in the profile's `extensions` folder.
+
+**Not done:** adding it for the user. A policy can, but Firefox reads one `policies.json` for the whole
+computer, which the package would have to own. Debian, Fedora and Arch build a Firefox that takes an
+unsigned extension from a folder of the system; Mozilla's own does not.
 
 ### Firefox on Windows and on a Mac
 
