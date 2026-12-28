@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { NEVER_DECRYPT } from "../extension/never-decrypt.js";
@@ -29,4 +30,25 @@ test("the built-in list is well formed and covers each kind of site", () => {
   for (const host of ["www.irs.gov", "www.tax.service.gov.uk", "www.nhs.uk", "secure.chase.com", "www.paypal.com"])
     assert.equal(route(host), "DIRECT", host);
   for (const host of ["notchase.com", "gov.example.com", "news.example"]) assert.match(route(host), /^PROXY/, host);
+});
+
+// The Windows app's own script does the same, in the JavaScript of 2009 (app/src/pac.rs puts it together).
+const forWindows = vm.createContext({});
+const script = readFileSync(new URL("../app/data/proxy.pac", import.meta.url), "utf8");
+vm.runInContext(`var PORT = 8123; var NEVER_DECRYPT = {"bank.example": 1, "gov": 1};${script}`, forWindows);
+const onWindows = (url, host = new URL(url).hostname) => forWindows.FindProxyForURL(url, host);
+
+test("the Windows app's script agrees with the extension's", () => {
+  for (const host of [
+    "example.com", "notbank.example", "8.8.8.8", "172.32.0.1", "2606:4700::1", "fd.example.com", "hasownproperty.example", "192.0.2.150",
+    "bank.example", "www.bank.example", "BANK.example.", "localhost", "a.localhost", "printer", "nas.local", "local.example",
+    "10.1.2.3", "127.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.0.1", "100.64.0.1", "::1", "fd00::1", "fe80::1",
+  ]) assert.equal(onWindows(`https://${host}/`, host), find(host), host);
+  assert.equal(onWindows("https://www.irs.gov/"), "DIRECT");
+  assert.equal(onWindows("https://gov.example.com/"), "PROXY 127.0.0.1:8123; DIRECT");
+});
+
+test("the Windows app's script leaves other protocols alone", () => {
+  for (const url of ["http://a.test/", "https://a.test/", "ws://a.test/", "WSS://a.test/"]) assert.match(onWindows(url), /^PROXY/, url);
+  assert.equal(onWindows("ftp://a.test/"), "DIRECT");
 });

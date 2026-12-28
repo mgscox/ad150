@@ -1,6 +1,6 @@
 # ad150
 
-Ad blocker for Safari, Chrome and Edge, as a Mac app. It decrypts the browser's traffic on the Mac, blocks by
+Ad blocker for Safari, Chrome and Edge, as a Mac app, and for Chrome and Edge as a Windows app. It decrypts the browser's traffic on the computer itself, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
 **ad150 Lite** is a second version, for the App Store: Safari only, with no decryption and nothing
@@ -15,6 +15,7 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | Folder | What it is |
 | --- | --- |
 | `app/` | Rust. The blocker, as a library for the Mac app's network extension. Also `ad150-app`, the same as a local proxy, and `ad150-host`, the native messaging host Chrome starts for it |
+| `windows/` | The Windows app: a window and an icon in the notification area, with the blocker inside. Rust |
 | `mac/` | The Mac app: a window, a system bar icon, the network extension that blocks, and the Safari extension. Swift. Both versions share all but an engine each |
 | `extension/` | Manifest V3 extension: PAC routing, hiding ads, page scripts, the popup. GPLv3 |
 | `store/` | The Chrome Web Store version: cookie banners only, sharing its code with `extension/`. [How to publish it](store/README.md) |
@@ -32,7 +33,8 @@ merge it. [The release workflow](.github/workflows/release.yml) then builds both
 and notarises the full one, and drafts a GitHub release with it. Try that download before publishing
 it: <https://ad150.app> links to `ad150.zip` in the latest release. To try the signing without a
 release, run the workflow by hand on `main`. ad150 Lite is only built, as it goes to the App Store.
-Windows and Linux have their places in the workflow, switched off, as there is no app for them yet.
+Linux has its place in the workflow, switched off, as there is no app for it. Windows has too, until
+there is a certificate to sign it with: [see below](#releasing-the-windows-app).
 
 The signing needs a GitHub environment called `release`, open to `main` only, with these secrets.
 `base64 -i FILE | gh secret set NAME --env release` puts a file in without showing it:
@@ -44,6 +46,34 @@ The signing needs a GitHub environment called `release`, open to `main` only, wi
 | `APP_PROFILE`, `NETWORK_PROFILE` | The Developer ID profiles for `com.ad150.mac` and `com.ad150.mac.Network`, in base64 |
 | `NOTARY_KEY` | The App Store Connect team key, as the text of its `.p8` file |
 | `NOTARY_KEY_ID`, `NOTARY_ISSUER` | The IDs beside that key |
+
+### Releasing the Windows app
+
+The installer is on <https://ad150.app>, at an address for each version **that must never change or go
+away**, as the Microsoft Store and the app itself point to it. It is not in git.
+
+1. On Windows, `windows\build.ps1` makes `windows\build\upload`, laid out as the site is: `windows.json`,
+   which tells the app about the new version, and `download\ad150-setup-VERSION-x64.exe`.
+2. Try that installer. Then copy both into `site/`. `site/download/` is ignored by git; commit
+   `site/windows.json`, which says what belongs there.
+3. **An upload replaces the whole site, so `site/download/` has to have every installer ever released.**
+   On a new computer, fetch the missing ones from their addresses or the GitHub releases first.
+4. Upload `site/` to the `ad150` project in Cloudflare by hand. It takes files up to 25 MB.
+5. Open the address in `windows.json`, and compare the download with the `sha256` there.
+6. For the Store, submit the new address: [the form](docs/windows-store.md#the-stores-form).
+
+`node tools/emulated-updates.mjs` rehearses the app's check for a new version, away from the real site.
+
+**To sign,** have the certificate in Windows' store, where a USB token or a signing service's program puts
+it, and give `build.ps1` its thumbprint with `-Thumbprint` or `AD150_SIGN_THUMBPRINT`. The name of the
+publisher is in `windows/Cargo.toml`, once for the program and the installer. For the workflow, take out
+`if: false` in its Windows job and add these to the `release` environment:
+
+| Secret | What it is |
+| --- | --- |
+| `WINDOWS_SIGN_THUMBPRINT` | The certificate's thumbprint, from its details in Windows |
+| `WINDOWS_SIGN_TIMESTAMP` | The address of the vendor's timestamp server. Without it, DigiCert's |
+| What the vendor asks for | Keys may no longer be plain files, so signing in to the vendor's service needs a step of its own. Its place is marked in the workflow |
 
 ## The Mac app
 
@@ -63,9 +93,26 @@ profiles the app still builds, but cannot be turned on.
 
 [How it works, and what has been tested](docs/milestone-4-product.md#the-mac-app-done).
 
+## The Windows app
+
+Needs Windows 11, Rust, Node, Visual Studio's C++ build tools, CMake, NASM and Inno Setup 6
+(`winget install JRSoftware.InnoSetup`). This makes an installer in `windows\build\upload\download` and
+installs nothing:
+
+    powershell -ExecutionPolicy Bypass -File windows\build.ps1
+
+Run it, open ad150 and click Turn On. It becomes
+the proxy in Windows' settings and filters Chrome and Edge only. The Chrome Web Store extension is
+optional, for cookie banners. The tests, which leave this PC's trusted certificates and proxy alone:
+
+    cd app
+    cargo test --workspace
+
+[How it works, and what has been tested](docs/windows-and-linux.md#the-windows-app).
+
 ## Run the tests
 
-Needs macOS, Rust, Node, openssl and Google Chrome. Set `CHROME` to use a beta, dev or
+On a Mac. Needs Rust, Node, openssl and Google Chrome. Set `CHROME` to use a beta, dev or
 canary build; the app refuses Chromium and Chrome for Testing
 (`app/data/browsers.json` says which browsers it allows).
 Rust comes from Homebrew's `rustup`, which is not on the PATH by default:

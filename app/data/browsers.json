@@ -10,5 +10,17 @@
       "team": "UBF8T346G9",
       "identifiers": ["com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary"]
     }
+  ],
+  "windows": [
+    {
+      "name": "Google Chrome",
+      "team": "Google LLC",
+      "identifiers": ["chrome.exe"]
+    },
+    {
+      "name": "Microsoft Edge",
+      "team": "Microsoft Corporation",
+      "identifiers": ["msedge.exe"]
+    }
   ]
 }

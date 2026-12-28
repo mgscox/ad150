@@ -13,7 +13,7 @@ on:
     branches: [main]
     paths: [app/Cargo.toml]
   pull_request:
-    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh]
+    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh, windows/build.ps1, windows/installer.iss]
   workflow_dispatch:
 
 permissions:
@@ -151,26 +151,46 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
           rm -rf "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/profiles"
 
-  # Ready for when there is an app: put its build in, and take out `if: false`. Whatever is
-  # uploaded as `release-…` goes into the release.
+  # Switched off until there is a certificate to sign with: take out `if: false` then. Whatever is uploaded
+  # as `release-…` goes into the release. People get the installer from https://ad150.app, where it is
+  # uploaded by hand: see Releasing in README.md.
   windows:
     name: Windows
     needs: version
     if: false
+    # if: github.ref == 'refs/heads/main' && (needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: windows-latest
-    timeout-minutes: 40
+    # It has the secrets, and only lets in main.
+    environment: release
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - run: rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST
-      - run: cargo build --locked --release --bin ad150-app
-        working-directory: app
-      - run: Compress-Archive app/target/release/ad150-app.exe ad150-windows-x64.zip
+      # For the encryption library, and for the installer.
+      - run: choco install nasm innosetup --yes --no-progress && "C:\Program Files\NASM" >> $env:GITHUB_PATH
+      # Everything that others wrote is built here, before there are any secrets around.
+      - run: windows/build.ps1
+      # Here goes the vendor's own step, which signs in to its service and puts the certificate in this
+      # user's store. Its key is not a file that could be a secret.
+      - name: Sign
+        env:
+          AD150_SIGN_THUMBPRINT: ${{ secrets.WINDOWS_SIGN_THUMBPRINT }}
+          AD150_SIGN_TIMESTAMP: ${{ secrets.WINDOWS_SIGN_TIMESTAMP }}
+        run: |
+          if (-not $env:AD150_SIGN_THUMBPRINT) { throw 'WINDOWS_SIGN_THUMBPRINT is missing from the release environment' }
+          windows/build.ps1
+      - run: |
+          New-Item files -ItemType Directory
+          Copy-Item windows/build/upload/windows.json, windows/build/upload/download/*.exe files
       - uses: actions/upload-artifact@v7
         with:
           name: release-windows
-          path: ad150-windows-x64.zip
+          path: files/
           if-no-files-found: error
 
+  # Ready for when there is an app.
   linux:
     name: Linux
     needs: version

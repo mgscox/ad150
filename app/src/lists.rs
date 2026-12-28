@@ -230,14 +230,17 @@ impl Store {
     }
 
     /// When each list was last known to be current, in seconds since 1970. Null for one
-    /// that has never arrived.
+    /// that has never arrived. Also whether the user wants it.
     pub fn dates(&self) -> Vec<Value> {
         let date = |source: &Source| {
             let modified = fs::metadata(self.path(source)).ok()?.modified().ok()?;
             Some(modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_secs())
         };
         let sources = self.sources();
-        sources.iter().map(|source| json!({"name": source.name, "updated": date(source)})).collect()
+        sources
+            .iter()
+            .map(|source| json!({"name": source.name, "updated": date(source), "on": source.on}))
+            .collect()
     }
 
     fn is_due(&self, source: &Source, now: SystemTime) -> bool {
@@ -565,7 +568,7 @@ mod tests {
     fn a_list_that_never_arrived_has_no_date() {
         let folder = Folder::new("no-date");
         let (updater, _asked) = updater(&folder, &[]);
-        assert_eq!(updater.lists.store.dates(), [json!({"name": "one", "updated": null})]);
+        assert_eq!(updater.lists.store.dates(), [json!({"name": "one", "updated": null, "on": true})]);
     }
 
     fn choose(folder: &Folder, choices: Value) {

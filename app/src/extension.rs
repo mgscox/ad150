@@ -17,10 +17,11 @@ use std::{collections::BTreeMap, sync::Mutex, time::Instant};
 
 /// Reserved for examples (RFC 5737), so no site is ever here.
 pub const HOST: &str = "192.0.2.150";
-/// Added to Chrome by hand, which follows from the key in the manifest, and from the Chrome Web
-/// Store, which gives its copy a key of its own.
+/// Added to Chrome by hand, which follows from the key in the manifest.
+pub const BY_HAND: &str = "chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl";
 const ORIGINS: [&str; 2] = [
-    "chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl",
+    BY_HAND,
+    // From the Chrome Web Store, which gives its copy a key of its own.
     "chrome-extension://bfeppbdanakpgkkbpnhligglmhcjjnji",
 ];
 const LARGEST: usize = 1024;
@@ -114,6 +115,19 @@ mod tests {
         assert!(ours("chrome-extension://bfeppbdanakpgkkbpnhligglmhcjjnji"));
         assert!(!ours("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
         assert!(!ours("https://site.test"));
+    }
+
+    /// Chrome's rule: the start of the key's SHA-256, in letters from a to p.
+    #[cfg(feature = "decrypting")]
+    #[test]
+    fn the_key_in_the_manifest_gives_the_id() {
+        use base64::{Engine, prelude::BASE64_STANDARD};
+        let manifest: Value = serde_json::from_str(include_str!("../../extension/manifest.json")).unwrap();
+        let key = BASE64_STANDARD.decode(manifest["key"].as_str().unwrap()).unwrap();
+        let hash = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &key);
+        let letters = hash.as_ref()[..16].iter().flat_map(|byte| [byte >> 4, byte & 15]);
+        let id: String = letters.map(|four| char::from(b'a' + four)).collect();
+        assert_eq!(BY_HAND, format!("chrome-extension://{id}"));
     }
 
     #[test]

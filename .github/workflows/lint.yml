@@ -24,14 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install "$RUST" --profile minimal --component rustfmt
-      - run: cargo "+$RUST" fmt --check
+      - run: cargo "+$RUST" fmt --all --check
         working-directory: app
       # One file at a time: `node --check` ignores all but the first.
       - run: git ls-files -z '*.js' '*.mjs' ':!vendor' | xargs -0 -n1 node --check
 
   clippy:
     name: Clippy and Swift formatting
-    # The app only builds on macOS so far. For the owner's own work this is their Mac mini M2, which has
+    # The Windows code is not checked here. For the owner's own work this is their Mac mini M2, which has
     # to be on and logged in. Others get GitHub's Mac: the mini's runner refuses their jobs itself, as a
     # pull request can change this file.
     runs-on: ${{ github.actor == 'mgscox' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "macOS", "ARM64", "ad150"]') || 'macos-26' }}

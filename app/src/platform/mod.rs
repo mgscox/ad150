@@ -14,11 +14,15 @@ mod unix;
 #[path = "macos.rs"]
 mod adapter;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod adapter;
+
+#[cfg(not(any(target_os = "macos", windows)))]
 compile_error!("no adapter for this system yet: see docs/windows-and-linux.md");
 
 /// Processes: who is who, and which of them holds a connection.
-pub use adapter::{Pid, children, is_browser, kill, owns_connection, parent};
+pub use adapter::{Held, Pid, family_owns_connection, hold, is_browser, is_shell, kill, parent};
 
 /// The control link between the app and the messaging host.
 pub use adapter::{Listener, Stream, connect, listen, peer};
@@ -31,13 +35,24 @@ pub use adapter::{AI_CANONNAME, verified_chain};
 
 /// For the Safari trial, which is only for macOS.
 #[cfg(target_os = "macos")]
-pub use adapter::is_signed_as;
+pub use adapter::{children, is_signed_as};
+
+/// For the Windows app, which says so if a browser would be refused, and starts again after a `kill`.
+#[cfg(windows)]
+pub use adapter::{KILLED, is_protected};
+
+/// For the same app, which is the proxy of every program on the PC and has to tell them apart.
+#[cfg(windows)]
+pub use adapter::{Program, caller_at, callers_of, program_of};
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{io::ErrorKind, path::PathBuf};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use std::{io::ErrorKind, path::PathBuf, time::Duration};
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        time::{sleep, timeout},
+    };
 
     /// Short, because the path of a socket may not be long.
     struct Folder(PathBuf);
@@ -76,7 +91,16 @@ mod tests {
         let first = listen(&folder.0).await.unwrap();
         assert_eq!(listen(&folder.0).await.err().unwrap().kind(), ErrorKind::AddrInUse);
         drop(first);
-        listen(&folder.0).await.unwrap();
+        // Another test may be starting a program just now. On Unix, that has a copy of all we have open
+        // until it is running, so the first may go on listening for a moment. Not asked too often: over
+        // a hundred callers that nobody answers fill its queue, and then it seems to be gone.
+        let again = async {
+            while let Err(error) = listen(&folder.0).await {
+                assert_eq!(error.kind(), ErrorKind::AddrInUse);
+                sleep(Duration::from_millis(50)).await;
+            }
+        };
+        timeout(Duration::from_secs(5), again).await.expect("the first still listens");
     }
 
     #[test]
