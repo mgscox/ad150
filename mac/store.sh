@@ -48,6 +48,7 @@ for size in 16 32 48 128; do
   [[ -f $extension/Contents/Resources/$(plutil -extract icons.$size raw "$extension/Contents/Resources/manifest.json") ]] || fail "The extension has no icon of $size."
 done
 [[ ! -e $extension/Contents/Resources/scriptlets ]] || fail "It has uBlock Origin's scripts, which are under the GPL."
+! grep -qa "scriptletGlobals" "$app/Contents/MacOS/ad150Lite" || fail "Its program has uBlock Origin's scripts, which are under the GPL."
 [[ $(xattr -lr "$app") != *com.apple.quarantine* ]] || fail "It has files marked as downloaded."
 ! grep -rlaE "/Users/$USER" "$app" || fail "It names a folder of this Mac."
 echo "Version $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"), build $AD150_BUILD."

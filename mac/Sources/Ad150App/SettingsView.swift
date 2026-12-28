@@ -10,6 +10,9 @@ final class SettingsTabs: NSTabViewController {
         tabStyle = .toolbar
         add(GeneralSettings(blocker: blocker), "General", "gearshape")
         add(ListSettings(blocker: blocker).frame(height: 560), "Filter Lists", "list.bullet.rectangle")
+        if blocker.edition.runsPageScripts {
+            add(PageSettings(blocker: blocker).frame(height: 400), "Page Scripts", "curlybraces")
+        }
     }
 
     required init?(coder: NSCoder) { nil }

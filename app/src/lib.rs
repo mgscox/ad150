@@ -17,6 +17,8 @@ pub mod http;
 #[cfg(feature = "decrypting")]
 pub mod https;
 #[cfg(feature = "decrypting")]
+pub mod in_page;
+#[cfg(feature = "decrypting")]
 pub mod intercept;
 pub mod link;
 pub mod lists;

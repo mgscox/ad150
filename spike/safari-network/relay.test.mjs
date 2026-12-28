@@ -10,6 +10,7 @@ import { createInterface } from "node:readline";
 import { before, describe, test } from "node:test";
 import { connect as startTls } from "node:tls";
 import { buildStore } from "../../tools/build-store.mjs";
+import { startChrome } from "../chrome.mjs";
 import { pages as banners } from "../cookie-banner-pages.mjs";
 import { prepare, startBrowser } from "../safari/harness.mjs";
 import { createWorld } from "../world.mjs";
@@ -51,11 +52,12 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
         const entry = JSON.parse(line);
         log.push(entry);
         if (entry.event === "listening") resolve(entry.port);
-        if (entry.event === "status") asked.shift()?.(entry);
+        if (["status", "chosen"].includes(entry.event)) asked.shift()?.(entry);
       });
     });
     const report = () => new Promise((resolve) => (asked.push(resolve), child.stdin.write("report\n")));
-    return { port, log, report, child };
+    const choose = (choice) => new Promise((resolve) => (asked.push(resolve), child.stdin.write(`choose ${JSON.stringify(choice)}\n`)));
+    return { port, log, report, choose, child };
   };
 
   const inWorld = (run) => async (t) => {
@@ -127,6 +129,67 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
     // A page cannot pass for the extension.
     await tab.evaluate(`fetch("https://192.0.2.150/", { method: "POST", mode: "no-cors", body: '{"ask":"handled"}' }).catch(() => {})`);
     assert.equal((await report()).banners, 1);
+  });
+
+  // As in the Mac app, but for macOS handing over the connections.
+  test("blocks in Chrome without any extension, and puts scripts into pages if told to", async (t) => {
+    const seen = "<script>window.seen = window.canRunAds</script>";
+    for (const inPage of [undefined, {}]) {
+      const world = await createWorld({ app: false, chrome: false, http2: true, pages: { "/seen": seen }, rules: "||ads.test^\none.test##+js(set, canRunAds, true)", inPage });
+      t.after(world.destroy);
+      const { port, log } = await startStand(t, world);
+      const chrome = await startChrome({ profile: join(world.dir, "profile"), args: [...world.trustArgs, `--proxy-server=127.0.0.1:${port}`] });
+      t.after(chrome.close);
+      const tab = await chrome.openPage();
+      assert.equal(await tab.load(`${world.url("one.test")}seen`), "ok");
+      assert.equal(await tab.evaluate("window.seen"), inPage && true);
+      const loads = (host) => tab.evaluate(`fetch("${world.url(host)}").then(({ ok }) => ok, () => false)`);
+      assert.deepEqual([await loads("ads.test"), await loads("two.test")], [false, true]);
+      assert.ok(log.some(({ host, action }) => host === "ads.test" && action === "blocked"));
+    }
+  });
+
+  // With ad150's Safari extension on, whose scripts would run as well as the app's.
+  test("runs each script once, and none on sites that the user takes off", async (t) => {
+    // Each time that the script runs halves the wait.
+    const waiting = `<script>window.seen = window.canRunAds; const start = performance.now();
+      window.waited = new Promise((resolve) => setTimeout(() => resolve(performance.now() - start), 4000))</script>`;
+    const body = `${waiting}<p id="promo" class="promo">ad</p><iframe id="frame"></iframe>`;
+    const world = await createWorld({ app: false, chrome: false, http2: true, pages: { "/page": body }, inPage: {},
+      rules: "one.test,two.test##+js(set, canRunAds, true)\none.test##+js(adjust-setTimeout, , *, 0.5)\none.test##.promo" });
+    t.after(world.destroy);
+    const { port, choose } = await startStand(t, world);
+    const browser = await startBrowser(parts, world.dir, world.dir);
+    t.after(browser.close);
+    browser.use(port);
+    const open = async (host) => assert.equal((await browser.go(`${world.url(host)}page`)).event, "loaded");
+    const seen = () => browser.run(`return [window.seen === true, document.getElementById("frame").contentWindow.canRunAds === true]`);
+    // The frame has no address of its own, so there it is the extension that runs them.
+    const waited = () => browser.run(`const start = performance.now(), { contentWindow } = document.getElementById("frame");
+      return Promise.all([window.waited, new Promise((resolve) => contentWindow.setTimeout(() => resolve(performance.now() - start), 4000))])`);
+
+    await open("one.test");
+    assert.deepEqual(await seen(), [true, true]);
+    for (const time of await waited()) assert.ok(time > 1900 && time < 3900, `${time} ms`);
+
+    // At once, without a new start, and from neither the app nor the extension. Hiding goes on.
+    assert.equal((await choose({ on: true, off: ["one.test"] })).wrong, 0);
+    await open("one.test");
+    assert.deepEqual(await seen(), [false, false]);
+    assert.ok((await waited()).every((time) => time > 3900));
+    assert.equal(await browser.run(`return document.getElementById("promo").offsetWidth`), 0);
+    await open("two.test");
+    assert.deepEqual(await seen(), [true, true]);
+    assert.equal((await choose({ on: false, off: [] })).wrong, 0);
+    await open("two.test");
+    assert.deepEqual(await seen(), [false, false]);
+    assert.equal((await choose({ on: true, off: [] })).wrong, 0);
+    // The browser kept this one from before, and shows it as it was until it is loaded again.
+    await open("one.test");
+    assert.deepEqual(await seen(), [false, false]);
+    await open("one.test");
+    assert.deepEqual(await seen(), [true, true]);
+    assert.equal((await choose({ on: true })).wrong, 1);
   });
 
   test("carries large pages whole, many at once", inWorld(async ({ browser, url }) => {

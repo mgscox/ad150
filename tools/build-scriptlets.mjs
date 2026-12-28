@@ -1,4 +1,4 @@
-// Builds the scripts the extension runs in pages, and the table of names the app
+// Builds the scripts the extension runs in pages, and the tables of names and sources the app
 // needs, from uBlock Origin's library:
 //   node tools/build-scriptlets.mjs
 import { writeFileSync } from "node:fs";
@@ -32,12 +32,14 @@ for (const [world, file] of [["MAIN", "main.js"], ["ISOLATED", "isolated.js"]]) 
 "use strict";
 // The app names the scripts for this page in a response header, which can be read
 // before any of the page's own code runs. Frames without an address of their own
-// use their parent's.
+// use their parent's. The app calls the header "ad150-done" where it has put the scripts
+// into the page itself, which leaves those frames.
 function wanted() {
   for (let frame = self; ; frame = frame.parent) {
     try {
       const [page] = frame.performance.getEntriesByType("navigation");
-      const entry = page?.serverTiming?.find(({ name }) => name === "ad150");
+      const entry = page?.serverTiming?.find(({ name }) => name === "ad150" || name === "ad150-done");
+      if (entry && entry.name !== "ad150" && frame === self) return [];
       if (entry) return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(entry.description), (c) => c.charCodeAt(0))));
       if (frame === frame.parent || !/^about:/.test(frame.location.href)) return [];
     } catch {
@@ -62,3 +64,20 @@ for (const [name, ...args] of list) {
 }
 writeFileSync(join(root, "app/data/scriptlets.json"), `${JSON.stringify(
   callable.map(({ name, aliases = [], requiresTrust = false }) => ({ name, aliases, trusted: requiresTrust })), null, 1)}\n`);
+
+// The same functions as data, for the app to write into pages itself (app/src/in_page.rs), which
+// needs them to be ASCII and unable to end the <script> they go in. Dependencies come first.
+const ascii = (source) => source.replace(/[^\x00-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`);
+const scriptlets = Object.fromEntries(builtinScriptlets.map((script) => {
+  const source = ascii(script.fn.toString());
+  if (/<\/script|<script|<!--/i.test(source)) throw new Error(`${script.name} cannot go in a page`);
+  return [script.name, {
+    function: script.fn.name, aliases: script.aliases ?? [], trusted: script.requiresTrust ?? false,
+    dependencies: dependencies(script).map(({ name }) => name), source,
+  }];
+}));
+writeFileSync(join(root, "app/data/scriptlet-sources.json"), `${JSON.stringify({
+  generated: "By tools/build-scriptlets.mjs from uBlock Origin 1.78.2. Do not edit.",
+  licence: "Copyright (C) Raymond Hill and contributors. GPLv3: see extension/LICENSE.",
+  scriptlets,
+}, null, 1)}\n`);

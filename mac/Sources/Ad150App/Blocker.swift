@@ -28,6 +28,9 @@ import UniformTypeIdentifiers
     private(set) var choices = ListChoices()
     /// What went wrong with adding a list.
     private(set) var listProblem: String?
+    private(set) var pageScripts = PageScripts()
+    /// What went wrong with adding a site that goes without them.
+    private(set) var siteProblem: String?
     /// How many rules Safari has no room for.
     private(set) var leftOut = 0
     /// Browsers on this Mac that ad150 can filter, by name.
@@ -91,6 +94,7 @@ import UniformTypeIdentifiers
         (engine, self.edition) = (nil, edition)
         (self.state, self.lists, self.history, self.banners) = (state, lists, history, banners)
         self.isFresh = isFresh
+        pageScripts.off = ["example.com"]
         browsers = ["Safari", "Google Chrome"]
         switchedOff = ["Google Chrome"]
         unsupported = ["Firefox"]
@@ -111,6 +115,7 @@ import UniformTypeIdentifiers
         findBrowsers()
         switchedOff = SwitchedOff.read()
         choices = ListChoices.read()
+        pageScripts = PageScripts.read()
         _ = copyFiles()
         opensAtLogin = SMAppService.mainApp.status == .enabled
         Task {
@@ -345,6 +350,39 @@ import UniformTypeIdentifiers
             switchedOff = names
         } catch { problem = error.localizedDescription }
     }
+
+    // MARK: Scripts in pages
+
+    func putScripts(_ wanted: Bool) {
+        var pageScripts = pageScripts
+        pageScripts.on = wanted
+        choose(pageScripts)
+    }
+
+    func putScripts(_ wanted: Bool, on site: String) {
+        var pageScripts = pageScripts
+        if wanted { pageScripts.off.remove(site) } else { pageScripts.off.insert(site) }
+        choose(pageScripts)
+    }
+
+    func addSite(typed: String) {
+        guard let site = PageScripts.site(typed: typed) else {
+            siteProblem = "That isn’t a site."
+            return
+        }
+        putScripts(false, on: site)
+    }
+
+    private func choose(_ wanted: PageScripts) {
+        siteProblem = nil
+        // The extension reads it when next asked for a report.
+        do {
+            try wanted.write()
+            pageScripts = wanted
+        } catch { siteProblem = error.localizedDescription }
+    }
+
+    // MARK: Removing it
 
     /// Takes everything back that the user agreed to.
     func removeAll() async {

@@ -18,7 +18,7 @@ final class FullEngine: Engine {
         ],
         approver: "macOS", whilePaused: "Your browsers are going straight to the internet.",
         withoutLogin: "Without this, blocking stops when the Mac restarts, until you open ad150.",
-        choosesBrowsers: true, isRemovable: true, stopsOnQuit: true,
+        choosesBrowsers: true, isRemovable: true, stopsOnQuit: true, runsPageScripts: true,
         promo: Promo.view)
     var hasStarted: (_ blocked: Int, _ banners: Int) -> Void = { _, _ in }
 
@@ -114,7 +114,8 @@ final class FullEngine: Engine {
         restart(manager.connection)
         // Before the first report, which is when it begins to filter.
         if !teller.hasLists, manager.connection.status == .connected { await teller.tellLists() }
-        let order = Order.report(off: SwitchedOff.read(), isTrusted: true)
+        let order = Order.report(
+            off: SwitchedOff.read(), isTrusted: true, pageScripts: PageScripts.read())
         guard manager.connection.status == .connected, let answer = await teller.tell(order) else {
             return restarts > 4
                 ? .failed("The blocker keeps stopping. Your browsers still work, but ads aren’t blocked.")

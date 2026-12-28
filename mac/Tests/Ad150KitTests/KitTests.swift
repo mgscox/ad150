@@ -100,15 +100,38 @@ import Testing
     #expect(own["address"] as? String == "https://a.test/x")
 }
 
+@Test func readsTheSiteInWhatIsTyped() {
+    func site(_ typed: String) -> String? { PageScripts.site(typed: typed) }
+    #expect(site(" https://www.YouTube.com/watch?v=a\n") == "youtube.com")
+    #expect(site("m.a.test") == "m.a.test")
+    #expect(site("a.test:8080/x") == "a.test")
+    #expect(site("bücher.example") == "xn--bcher-kva.example")
+    for typed in ["", "not one", "localhost", "www.com", "ftp://a.test", "https://", "a..test", "[::1]"] {
+        #expect(site(typed) == nil, "\(typed)")
+    }
+}
+
+@Test func writesPageScriptsAsTheBlockerReadsThem() throws {
+    var scripts = PageScripts()
+    scripts.off = ["a.test"]
+    let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(scripts)) as? [String: Any]
+    #expect(written?["on"] as? Bool == true)
+    #expect(written?["off"] as? [String] == ["a.test"])
+}
+
 @Test func keepsTheUsersOwnListsWhenRemoved() throws {
     let files = FileManager.default
     let folder = files.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? files.removeItem(at: folder) }
     try files.createDirectory(at: folder.appending(path: "lists"), withIntermediateDirectories: true)
-    for name in ["root.pem", "lists.json", "browsers-off.json", "lists/easylist.txt", "lists/own-1.txt"] {
+    for name in [
+        "root.pem", "lists.json", "browsers-off.json", "page-scripts.json", "lists/easylist.txt",
+        "lists/own-1.txt",
+    ] {
         try Data().write(to: folder.appending(path: name))
     }
     Shared.deleteDownloads(in: folder)
     let left = try files.subpathsOfDirectory(atPath: folder.path)
-    #expect(Set(left) == ["lists.json", "browsers-off.json", "lists", "lists/own-1.txt"])
+    #expect(
+        Set(left) == ["lists.json", "browsers-off.json", "page-scripts.json", "lists", "lists/own-1.txt"])
 }
