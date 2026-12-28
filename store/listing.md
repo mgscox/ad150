@@ -15,13 +15,15 @@ The name and the short description come from `manifest.json`.
 > • Hides banners that only let you accept or pay, without answering
 > • Switch it off for one site, or pause it everywhere, from its menu
 >
-> It knows six common kinds of banner: OneTrust, Cookiebot, Didomi, Sourcepoint, Quantcast and the one on Google’s own sites. Others stay for you to answer. Bank, health and government sites are left alone unless you turn it on there.
+> It knows six common kinds of banner. Others stay for you to answer. Bank, health and government sites are left alone unless you turn it on there.
 >
 > Everything happens on your computer. The developer receives nothing about the sites you visit.
 >
 > ad150 does not block ads by itself. If you use the separate ad150 app for Mac, it shows how many banners were dealt with. The app is not needed.
 >
 > Uses the engine and rules of Consent-O-Matic, by Aarhus University, under the MIT license.
+
+Do not list the banner makers by name here: the store rejected that as keyword spam (“Yellow Argon”).
 
 **Pictures**, in `listing/`: `screenshot-1.png`, `screenshot-2.png`, and `tile-small.png` as the small promo tile. The icon is `icons/128.png`.
 
