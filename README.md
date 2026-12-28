@@ -55,7 +55,8 @@ away**, as the Microsoft Store and the app itself point to it. It is not in git.
 1. On Windows, `windows\build.ps1` makes `windows\build\upload`, laid out as the site is: `windows.json`,
    which tells the app about the new version, and `download\ad150-setup-VERSION-x64.exe`.
 2. Try that installer. Then copy both into `site/`. `site/download/` is ignored by git; commit
-   `site/windows.json`, which says what belongs there.
+   `site/windows.json`, which says what belongs there. Put the new file's name in `site/_redirects` too:
+   the site's Download for Windows buttons go to `/download/windows`, which leads on to it.
 3. **An upload replaces the whole site, so `site/download/` has to have every installer ever released.**
    On a new computer, fetch the missing ones from their addresses or the GitHub releases first.
 4. Upload `site/` to the `ad150` project in Cloudflare by hand. It takes files up to 25 MB.
