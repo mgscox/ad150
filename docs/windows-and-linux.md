@@ -72,8 +72,9 @@ connection, but whether to let that process in is shared code.
 
 ### Firefox
 
-Works since 28 December 2026, on Linux only, and **only until Firefox is closed:** Mozilla has not signed the
-extension, so it can only be added for the time being, in `about:debugging`.
+Works since 28 December 2026. On Linux **only until Firefox is closed:** Mozilla has not signed the
+extension, so it can only be added for the time being, in `about:debugging`. [On Windows and on a
+Mac](#firefox-on-windows-and-on-a-mac) it needs no extension, and the apps have not been tried with it.
 
 - **It is the same extension with another manifest**, which `tools/build-firefox.mjs` makes. Firefox has no
   service worker for an extension, and knows one by a name in its manifest, `ad150@ad150.app`, not by a key.
@@ -112,6 +113,36 @@ system or version, and the containers of `linux/test/test.sh`, which have no Fir
 **To have Firefox keep it**, Mozilla has to sign it, which needs an account there. It need not be listed.
 Debian, Fedora and Arch build a Firefox that takes an unsigned extension from a folder of the system;
 Mozilla's own does not.
+
+### Firefox on Windows and on a Mac
+
+Firefox is in `data/browsers.json` for both since 28 December 2026: signed by Mozilla Corporation as
+`firefox.exe`, and by team `43AQ936H96` as `org.mozilla.firefox`. Only the release was looked at, not the
+Developer Edition or Nightly. **Neither app has been run with it**, only the blocker inside them.
+
+- **On Windows it needs no extension.** Firefox goes by Windows' proxy setting unless told otherwise, so it
+  gets ad150's script like any program. The app lists Firefox without a button to add an extension: the one
+  in the Chrome Web Store is not for it, so cookie banners stay.
+- **Firefox takes ad150's certificate from Windows' store by itself.** On Zenith, where the app was running,
+  a new profile listed "ad150 local root" among those it had from the system. Whether it then trusts a
+  page signed with it was not tried: the build that was tried had a certificate of its own.
+- **An administrator's proxy for Firefox** is read from its own policy, `Mozilla\Firefox\Proxy`, as the
+  others' are from theirs. Firefox set to "No proxy" by its user is passed by, and the app only says that
+  it has seen no traffic.
+- **On a Mac the app is handed Firefox's connections** as it is every listed browser's. The requirement
+  that its network extension checks holds for Firefox 162.0.2 (`codesign --verify -R`). Firefox takes
+  certificates from the keychain as on Windows, but there was none of ad150's there to see.
+
+**Tried on 28 December 2026, with Firefox 162.0.2 and no window, by `linux/test/firefox.py`:**
+
+- **Windows 11 (Zenith):** `ad150-app --every-program`, which is the proxy as the app has it, beside the
+  app that was running. Firefox was given the address of its script, and its certificate in the profile.
+  A page was decrypted, an ad's script blocked and another not, a government site not decrypted, and
+  three sites with bad certificates turned away; the fourth did not connect. The app's own tests passed.
+- **macOS 27.2 (Mac mini M2):** `ad150-app` with the Firefox extension and the messaging host, as on Linux.
+  All that passed on Linux passed, also after 75 seconds of nothing. That is not how the Mac app works.
+- **Not tried:** the Windows app and the Mac app themselves, with their windows, their own certificates
+  and a Firefox that someone uses. Nor what the Mac app puts into pages without an extension.
 
 ### Its installer
 

@@ -173,6 +173,11 @@ impl View {
         browser.is_filtered && self.state == State::Blocking
     }
 
+    /// Whether there is an extension to add to it. The one in the Chrome Web Store is not for Firefox.
+    pub fn takes_extension(browser: &Browser) -> bool {
+        browser.name != "Firefox"
+    }
+
     /// What to say beside a browser.
     pub fn browser_status(&self, browser: &Browser) -> String {
         let status = match () {
@@ -340,7 +345,7 @@ mod tests {
         assert_eq!(view(State::Blocking, &[false, false]).title(), "Waiting for a browser");
         assert_eq!(
             view(State::Blocking, &[]).detail(),
-            "ad150 works with Google Chrome, Microsoft Edge, Brave and Vivaldi. None of them is on this PC."
+            "ad150 works with Google Chrome, Microsoft Edge, Brave, Vivaldi and Firefox. None of them is on this PC."
         );
         assert_eq!(view(State::Paused, &[true]).title(), "Paused");
     }

@@ -1,18 +1,23 @@
 #!/usr/bin/python3
 """What a real Firefox makes of ad150, as browser.test.mjs asks of the others. Run by hand on a desktop
 with Firefox as a normal package: test.sh's containers have none. Needs the internet, and only Python.
-    firefox.py EXTENSION_FOLDER PROFILE [installed|without]
+    firefox.py EXTENSION_FOLDER PROFILE [installed|proxied|without]
 EXTENSION_FOLDER is extension-firefox as installed. PROFILE is a folder for a profile that ad150 looks in,
 such as ~/.config/mozilla/firefox/test: run it once with "without", which makes the profile, then have
 ad150 put its certificate there (log in again, or install.sh), then run it with "installed".
+"proxied" is for Windows, where ad150 is the PC's proxy and needs no extension: PAC is the address of
+its script, which Windows' setting would have, and EXTENSION_FOLDER is not used.
 IDLE=75 also waits that many seconds and looks again. QUICK=1 leaves out the sites with bad certificates.
+FIREFOX is the program, if not "firefox". ROOT is a certificate for Firefox to accept in this profile,
+where nothing else has seen to that. ENTERPRISE=1 says which certificates Firefox takes from the system.
 Firefox has no window, and gets the extension over Marionette, not in about:debugging."""
 import glob, json, os, socket, subprocess, sys, time
 ext, prof, phase = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else "installed")
 os.makedirs(prof, exist_ok=True)
 prefs = {"marionette.port": 2829, "browser.shell.checkDefaultBrowser": False, "browser.aboutwelcome.enabled": False,
          "datareporting.policy.dataSubmissionEnabled": False, "browser.cache.disk.enable": False, "browser.cache.memory.enable": False,
-         "network.captive-portal-service.enabled": False, "app.update.enabled": False, "devtools.console.stdout.content": True, "devtools.console.stdout.chrome": True}
+         "network.captive-portal-service.enabled": False, "app.update.enabled": False,
+         **({"network.proxy.type": 2, "network.proxy.autoconfig_url": os.environ["PAC"]} if phase == "proxied" else {}), "devtools.console.stdout.content": True, "devtools.console.stdout.chrome": True}
 open(prof + "/user.js", "w").write("".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in prefs.items()))
 env = dict(os.environ, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1")
 ff = subprocess.Popen([os.environ.get("FIREFOX", "firefox"), "--headless", "--marionette", "--no-remote", "--profile", prof], env=env,
@@ -53,7 +58,15 @@ def check(what, good, detail=""):
     global ok; ok = ok and bool(good); print(("PASS " if good else "FAIL ") + what + (": " + str(detail) if detail != "" else ""), flush=True)
 try:
     cmd("WebDriver:NewSession"); cmd("WebDriver:SetTimeouts", script=60000, pageLoad=60000)
-    print("Firefox", chrome("return Services.appinfo.version"))
+    print("Firefox", chrome("return Services.appinfo.version + ' ' + Services.appinfo.OS"))
+    if os.environ.get("ROOT"):
+        body = "".join(l.strip() for l in open(os.environ["ROOT"]) if "-----" not in l)
+        print("certificate", chrome("Cc['@mozilla.org/security/x509certdb;1'].getService(Ci.nsIX509CertDB).addCertFromBase64(%s, 'C,,'); return 'accepted in this profile'" % json.dumps(body)))
+    if os.environ.get("ENTERPRISE"):
+        print("from the system", chrome("""const db=Cc['@mozilla.org/security/x509certdb;1'].getService(Ci.nsIX509CertDB);
+          const roots=Cc['@mozilla.org/psm;1'].getService(Ci.nsINSSComponent).getEnterpriseRoots();
+          const names=roots.map(der=>db.constructX509(der).commonName);
+          return JSON.stringify({on:Services.prefs.getBoolPref('security.enterprise_roots.enabled'), count:names.length, ad150:names.filter(n=>/ad150/i.test(n))})"""))
     if phase == "installed":
         print("addon", cmd("Addon:Install", path=ext, temporary=True)["value"])
         host = chrome('return WebExtensionPolicy.getByID("ad150@ad150.app").mozExtensionHostname')
@@ -64,16 +77,16 @@ try:
         check("the extension reaches ad150 and routes through it", '"filtering"' in str(status), status)
         main = ff.pid
         fam = []
-        for p in glob.glob("/proc/[0-9]*"):
+        for p in glob.glob("/proc/[0-9]*"):  # Only Linux has these.
             try:
                 if "ad150" in os.readlink(p + "/exe"): fam.append((p[6:], os.readlink(p + "/exe"), [l.split()[1] for l in open(p + "/status") if l.startswith("PPid")][0]))
             except OSError: pass
         print("firefox pid", main, "ad150 processes", fam)
     seen = visit("https://example.com/")
-    check("a site that ad150 may decrypt", seen["outcome"] == "ok" and (("ad150" in str(seen.get("issuer"))) == (phase == "installed")), seen)
+    check("a site that ad150 may decrypt", seen["outcome"] == "ok" and (("ad150" in str(seen.get("issuer"))) == (phase != "without")), seen)
     ad, other = page(loads, [AD]), page(loads, [NOT_AD])
     check("a script that is no ad loads", other is True, other)
-    check("an ad is blocked" if phase == "installed" else "an ad loads without ad150", ad is (phase != "installed"), ad)
+    check("an ad is blocked" if phase != "without" else "an ad loads without ad150", ad is (phase == "without"), ad)
     if phase == "installed":
         hidden = page("""await new Promise(r=>setTimeout(r,1500)); const names=['ad-banner','adsbox','banner_ad','ad_unit','AdHeader','adsbygoogle','textads'];
           const made=names.map(n=>{const d=document.createElement('div'); d.className=n; d.textContent='x'; document.body.append(d); return d});

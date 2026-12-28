@@ -52,6 +52,7 @@ mod tests {
                 ("Microsoft Corporation", "msedge.exe"),
                 ("Brave Software, Inc.", "brave.exe"),
                 ("Vivaldi Technologies AS", "vivaldi.exe"),
+                ("Mozilla Corporation", "firefox.exe"),
             ],
             false => &[
                 ("EQHXZ8M8AV", "com.google.Chrome"),
@@ -63,6 +64,7 @@ mod tests {
                 ("S6N382Y83G", "company.thebrowser.Browser"),
                 // Arc's helper, which makes its connections, spells it this way.
                 ("S6N382Y83G", "company.thebrowser.browser"),
+                ("43AQ936H96", "org.mozilla.firefox"),
             ],
         };
         pub const UNKNOWN: &[&str] = &[

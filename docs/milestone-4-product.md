@@ -101,8 +101,10 @@ signature:
 | Brave | Release, Beta and Nightly | Release |
 | Vivaldi | Release | Release |
 | Arc | Release | No |
+| Firefox | Release | Release |
 
-To allow another one built on Chromium, put a `browsers.json` of the same shape in
+[Firefox](windows-and-linux.md#firefox-on-windows-and-on-a-mac) is the one not built on Chromium, and on
+Linux it is known by its path. To allow another one built on Chromium, put a `browsers.json` of the same shape in
 `~/Library/Application Support/ad150` and start ad150 again. A file with a mistake in it is
 ignored, and `ad150-app` prints why.
 

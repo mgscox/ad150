@@ -24,6 +24,11 @@
       "name": "Arc",
       "team": "S6N382Y83G",
       "identifiers": ["company.thebrowser.Browser", "company.thebrowser.browser"]
+    },
+    {
+      "name": "Firefox",
+      "team": "43AQ936H96",
+      "identifiers": ["org.mozilla.firefox"]
     }
   ],
   "linux": [
@@ -64,6 +69,11 @@
       "name": "Vivaldi",
       "team": "Vivaldi Technologies AS",
       "identifiers": ["vivaldi.exe"]
+    },
+    {
+      "name": "Firefox",
+      "team": "Mozilla Corporation",
+      "identifiers": ["firefox.exe"]
     }
   ]
 }

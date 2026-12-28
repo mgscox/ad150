@@ -217,6 +217,8 @@ impl Routing {
             text(hive, &key, "ProxyMode").is_some_and(|mode| mode != "system")
                 || ["ProxySettings", "ProxyServer", "ProxyPacUrl"].into_iter().any(has)
                 || number(hive, &key, "ProxyServerMode").is_some_and(|mode| mode != 3)
+                // Firefox has its own names for this.
+                || text(hive, &format!(r"{key}\Proxy"), "Mode").is_some_and(|mode| mode != "system")
         })
     }
 

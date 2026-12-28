@@ -105,7 +105,7 @@ const DOWNLOAD: usize = 189;
 const OPEN: usize = 200;
 
 const PROMISED: [&str; 5] = [
-    "Blocks ads in Chrome, Edge, Brave and Vivaldi",
+    "Blocks ads in Chrome, Edge, Brave, Vivaldi and Firefox",
     "Reads secure pages, only on this PC",
     "Skips known banking and health sites",
     "Becomes Windows’ proxy, and leaves other apps alone",
@@ -837,12 +837,14 @@ impl App {
                 place(id, left, y + 4, 200, 20);
                 place(id + 1, left, y + 24, right - left - 140, 20);
                 // Nothing to add once it has been heard from, on or off.
-                if browser.extension.is_none() || !browser.is_protected {
+                if (browser.extension.is_none() && View::takes_extension(browser)) || !browser.is_protected {
                     place(id + 2, right - 130, y + 10, 130, 28);
                 }
                 y += 48;
             }
-            if view.browsers.iter().any(|browser| browser.is_protected && browser.extension.is_none()) {
+            if view.browsers.iter().any(|browser| {
+                browser.is_protected && browser.extension.is_none() && View::takes_extension(browser)
+            }) {
                 place(BROWSERS_DETAIL, left, y + 4, right - left, 20);
                 y += 24;
             }
