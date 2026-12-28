@@ -42,6 +42,8 @@ fn children(pid: Pid) -> Vec<Pid> {
 /// Linux, so this goes by where they are.
 #[derive(Debug, PartialEq)]
 pub struct Browser {
+    /// What people call it.
+    pub name: String,
     /// The programs themselves, one for each release channel or distribution. Not the scripts
     /// or links that start them.
     pub paths: Vec<PathBuf>,
@@ -58,7 +60,9 @@ impl Browser {
         let paths = entry["paths"].as_array().filter(|paths| !paths.is_empty());
         let paths = paths.and_then(|paths| paths.iter().map(path).collect());
         let paths = paths.ok_or_else(|| format!("\"paths\" is missing or wrong in {entry}"))?;
-        Ok(Self { paths })
+        let paths: Vec<PathBuf> = paths;
+        let name = entry["name"].as_str().map(str::to_owned);
+        Ok(Self { name: name.unwrap_or_else(|| paths[0].display().to_string()), paths })
     }
 }
 
@@ -235,7 +239,7 @@ mod tests {
         }
 
         fn is(&self, path: &Path) -> bool {
-            is_browser(self.0.id() as Pid, &Browser { paths: vec![path.to_owned()] })
+            is_browser(self.0.id() as Pid, &Browser { name: String::new(), paths: vec![path.to_owned()] })
         }
     }
 

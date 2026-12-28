@@ -126,10 +126,10 @@ mod tests {
             r#"{"paths": ["/opt/../home/b"]}"#,
             r#"{"paths": ["/opt/b", 1]}"#,
         ];
-        pub const RIGHT: &str = r#"{"paths": ["/opt/example/b"]}"#;
+        pub const RIGHT: &str = r#"{"name": "Example", "paths": ["/opt/example/b"]}"#;
 
         pub fn right() -> Browser {
-            Browser { paths: vec!["/opt/example/b".into()] }
+            Browser { name: "Example".into(), paths: vec!["/opt/example/b".into()] }
         }
 
         pub fn names(browser: &Browser) -> Vec<&str> {

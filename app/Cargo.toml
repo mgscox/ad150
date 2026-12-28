@@ -4,9 +4,9 @@ version = "0.1.2"
 edition = "2024"
 license = "MIT"
 
-# The Windows app shares the lock file and the build folder.
+# The Windows app and the window for Linux share the lock file and the build folder.
 [workspace]
-members = ["../windows"]
+members = ["../windows", "../linux/gui"]
 
 [features]
 default = ["decrypting"]

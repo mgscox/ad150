@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds linux/dist/ad150-linux-x64.tar.gz, for one user, and linux/dist/ad150_VERSION_amd64.deb, for a
 # whole computer. Installs nothing.
-# Needs a 64-bit Intel or AMD Debian or Ubuntu, Rust, a C compiler, cmake, dpkg-dev, and Node 20.11 or later.
+# Needs a 64-bit Intel or AMD Debian or Ubuntu, Rust, a C compiler, cmake, dpkg-dev, libgtk-4-dev,
+# libadwaita-1-dev, and Node 20.11 or later.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
@@ -37,13 +38,14 @@ for (const { name } of browsers) {
 END
 )
 
-(cd "$root/app" && cargo build --locked --release --bins)
+# The blocker and its messaging host, and the window (linux/gui).
+(cd "$root/app" && cargo build --locked --release --bins -p ad150 -p ad150-linux)
 
 dist="$here/dist"
 folder="$dist/$name"
 rm -rf "${folder:?}" "${folder:?}.tar.gz" "${dist:?}"/ad150_*.deb "${dist:?}/deb"
 mkdir -p "$folder"
-for program in ad150-app ad150-host; do
+for program in ad150-app ad150-host ad150; do
   strip -o "$folder/$program" "$target/release/$program"
   needs=$(objdump -T "$folder/$program" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
   if [[ $(printf '%s\n' "GLIBC_$glibc" "$needs" | sort -V | tail -1) != "GLIBC_$glibc" ]]; then
@@ -51,7 +53,7 @@ for program in ad150-app ad150-host; do
     exit 1
   fi
 done
-cp "$here"/{install,uninstall,common,app,host}.sh "$here"/{ad150.service,com.ad150.host.json,com.ad150.host.firefox.json} "$folder/"
+cp "$here"/{install,uninstall,common,app,host}.sh "$here"/{ad150.service,com.ad150.host.json,com.ad150.host.firefox.json} "$here"/app.ad150.App.{desktop,png} "$folder/"
 sed "s/@VERSION@/$version/" "$here/README.txt" >"$folder/README.txt"
 # Complete as it is: the scripts in it are made by tools/ and kept in the repository.
 cp -R "$root/extension" "$folder/extension"
@@ -61,15 +63,20 @@ node "$root/tools/licences.mjs" "$folder" --linux
 cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$folder/Licences-Rust.html"
 
 chmod -R u=rwX,go=rX "$folder"
-chmod 755 "$folder"/{ad150-app,ad150-host,install.sh,uninstall.sh,app.sh,host.sh}
+chmod 755 "$folder"/{ad150-app,ad150-host,ad150,install.sh,uninstall.sh,app.sh,host.sh}
 tar -czf "$folder.tar.gz" --sort=name --owner=0 --group=0 --numeric-owner -C "$dist" "$name"
 echo "$folder.tar.gz"
 
 # The package has the same files, but for the scripts that install and remove, in a place that is root's.
 tree="$dist/deb"
 mkdir -p "$tree"/{DEBIAN,opt,etc/xdg/autostart,usr/lib/systemd/user/default.target.wants,usr/share/doc/ad150}
+mkdir -p "$tree"/usr/share/{applications,icons/hicolor/256x256/apps}
 rm "${folder:?}"/{install.sh,uninstall.sh,ad150.service}
 mv "$folder" "$tree/opt/ad150"
+# The window, where desktops look for apps and their icons.
+sed "s|@FOLDER@|/opt/ad150|" "$here/app.ad150.App.desktop" >"$tree/usr/share/applications/app.ad150.App.desktop"
+rm "$tree/opt/ad150/app.ad150.App.desktop"
+mv "$tree/opt/ad150/app.ad150.App.png" "$tree/usr/share/icons/hicolor/256x256/apps/"
 cp "$here"/deb/{user.sh,users.sh,ad150.desktop} "$tree/opt/ad150/"
 for manifest in com.ad150.host.json com.ad150.host.firefox.json; do
   sed "s|@FOLDER@|/opt/ad150|" "$here/$manifest" >"$tree/opt/ad150/$manifest"
@@ -91,7 +98,7 @@ printf 'ad150 (%s) stable; urgency=medium\n\n  * What is new: https://github.com
 # dpkg-shlibdeps wants to be in a source package.
 mkdir -p "$dist/source/debian"
 touch "$dist/source/debian/control"
-libraries=$(cd "$dist/source" && dpkg-shlibdeps -O "$tree"/opt/ad150/ad150-{app,host} | sed -n 's/^shlibs:Depends=//p')
+libraries=$(cd "$dist/source" && dpkg-shlibdeps -O "$tree"/opt/ad150/ad150{-app,-host,} | sed -n 's/^shlibs:Depends=//p')
 rm -rf "${dist:?}/source"
 [[ $libraries == *"libc6 (>= $glibc)"* ]] || { echo "The package would need $libraries, not glibc $glibc" >&2; exit 1; }
 size=$(du -k --apparent-size -s "$tree" | cut -f1)

@@ -7,6 +7,8 @@ pub mod browsers;
 pub mod callers;
 pub mod companion;
 pub mod control;
+#[cfg(target_os = "linux")]
+pub mod desk;
 pub mod directives;
 #[cfg(target_os = "macos")]
 pub mod embedded;

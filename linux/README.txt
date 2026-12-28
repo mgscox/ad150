@@ -54,6 +54,16 @@ To remove it:
 
     ~/.local/lib/ad150/uninstall.sh
 
+The window
+----------
+Open ad150 from your apps. It shows whether ad150 is blocking and in which browsers, how much it blocked
+today and in the last seven days, and how old the filter lists are. Its switch pauses ad150 until you
+turn it on or log in again. Under "Choose Lists…" you switch lists off and add your own, from a web
+address or a file.
+
+ad150 blocks whether the window is open or not. With the archive, the window needs GTK 4 and libadwaita
+1.2 or later, as GNOME has them; install.sh says if they are missing. The package brings them.
+
 The extension
 -------------
 Each user adds it by hand, in each browser, as it is not in the Web Store:
@@ -87,17 +97,19 @@ The first time, ad150 fetches its lists, 17 MB or more. Until it has them, it bl
 What it puts where
 ------------------
 For each user:
-    ~/.local/share/ad150    its certificate, the key to it, and the filter lists
+    ~/.local/share/ad150    its certificate, the key to it, the filter lists, and how much it blocked each day
     ~/.cache/ad150          the list of revoked certificates
 
 The package:
     /opt/ad150              the program, the extension, and this file
+    /usr/share/applications/app.ad150.App.desktop and its icon in /usr/share/icons, for the window
     /usr/lib/systemd/user/ad150.service, or /etc/xdg/autostart/ad150.desktop without systemd
     com.ad150.host.json, in native-messaging-hosts in /etc/opt/chrome, /etc/opt/edge, /etc/chromium
     and /usr/lib/mozilla
 
 The archive:
     ~/.local/lib/ad150      the program, the extension, and this file
+    ~/.local/share/applications/app.ad150.App.desktop and its icon in ~/.local/share/icons, for the window
     ~/.config/systemd/user/ad150.service, or ~/.config/autostart/ad150.desktop
     com.ad150.host.json, in the browser's NativeMessagingHosts folder in ~/.config, and for Firefox
     in ~/.mozilla/native-messaging-hosts
@@ -110,8 +122,7 @@ to your browsers. Only your user can read it, but that includes every program th
 
 What it does not have yet
 -------------------------
-- The window and the icon of the Mac version. The extension's button and its settings are all there is.
-- Filter lists of your own choice.
+- An icon in the top bar, as the Mac version has. The window is opened from your apps.
 - Updates of itself. The filter lists do update.
 - A way to add the extension for you, or to have Firefox keep it.
 - A version for ARM computers.

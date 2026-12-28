@@ -57,6 +57,7 @@ pub struct Local {
     #[cfg(windows)]
     programs: Option<Arc<AnyProgram>>,
     port: u16,
+    paired: Option<Arc<PairedBrowsers>>,
     extensions: Arc<Extensions>,
     store: Option<Arc<Store>>,
     in_use: Option<Arc<InUse>>,
@@ -111,10 +112,12 @@ impl Local {
         let callers: Arc<dyn Callers>;
         #[cfg(windows)]
         let mut programs = None;
+        let paired;
         match options.serves {
             Serves::Paired => {
                 let browsers = Arc::new(PairedBrowsers::new(allowed));
                 callers = browsers.clone();
+                paired = Some(browsers.clone());
                 tokio::spawn(control::serve(
                     link,
                     port,
@@ -129,6 +132,7 @@ impl Local {
                 let all = Arc::new(AnyProgram::new(allowed));
                 callers = all.clone();
                 programs = Some(all);
+                paired = None;
                 tokio::spawn(turn_away(link));
             }
         }
@@ -163,6 +167,7 @@ impl Local {
             #[cfg(windows)]
             programs,
             port,
+            paired,
             extensions,
             store,
             in_use,
@@ -184,6 +189,11 @@ impl Local {
     #[cfg(windows)]
     pub fn browsers(&self) -> Vec<String> {
         self.programs.as_ref().map(|programs| programs.browsers(self.port)).unwrap_or_default()
+    }
+
+    /// The names of the browsers whose extension has it as their proxy now.
+    pub fn paired(&self) -> Vec<String> {
+        self.paired.as_ref().map(|paired| paired.names()).unwrap_or_default()
     }
 
     /// Fetches every filter list now, whether it is due or not.

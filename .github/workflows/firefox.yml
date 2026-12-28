@@ -1,0 +1,43 @@
+name: Firefox extension
+
+# Firefox takes the extension with another manifest, which tools/build-firefox.mjs makes. This builds
+# it, has Mozilla's own check read it, and leaves ad150-firefox.xpi with the run. Mozilla has not signed
+# that file, so Firefox keeps it only until it closes: it is what to send them to sign, and what to
+# load in about:debugging. The Linux build in release.yml makes the same folder for its own files.
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/firefox.yml, "extension/**", tools/build-firefox.mjs]
+  pull_request:
+    paths: [.github/workflows/firefox.yml, "extension/**", tools/build-firefox.mjs]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firefox-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node tools/build-firefox.mjs build/ad150-firefox --zip
+      # Fails on what Mozilla would turn away. Its warnings are of the cookie banner script, which is
+      # not ours.
+      - run: npx --yes web-ext@10.10.0 lint --source-dir build/ad150-firefox
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firefox-extension
+          path: build/ad150-firefox.xpi
+          if-no-files-found: error

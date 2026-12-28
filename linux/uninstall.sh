@@ -27,7 +27,7 @@ if [ -f "$unit" ]; then
   rm -f "${unit:?}" "${config:?}/systemd/user/default.target.wants/ad150.service"
   if has_systemd; then systemctl --user daemon-reload; fi
 fi
-rm -f "${autostart:?}"
+rm -f "${autostart:?}" "${launcher:?}" "${icon:?}"
 say "Stopped ad150. It no longer starts when you log in"
 
 printf '%s\n' "$browsers" | while read -r folder _; do

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ad150
+GenericName=Ad Blocker
+Comment=See what ad150 blocks, pause it, and choose its filter lists
+Exec=@FOLDER@/ad150
+Icon=app.ad150.App
+Terminal=false
+Categories=Network;GTK;
+Keywords=ads;adblock;blocker;trackers;privacy;
+StartupNotify=true
