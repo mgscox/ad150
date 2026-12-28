@@ -58,22 +58,29 @@ jobs:
     name: Mac (both versions)
     needs: version
     if: github.event_name != 'push' || needs.version.outputs.release == 'true'
-    # GitHub's Mac, not the Mac mini, so that nothing on that ends up in a release.
-    runs-on: macos-26
+    # The Mac mini, as in lint.yml: GitHub often has no Mac free, and then cancels the job. This only
+    # shows that the apps build. The one for the release is built again below.
+    runs-on: ${{ github.actor == 'mgscox' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "macOS", "ARM64", "ad150"]') || 'macos-26' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - run: rustup toolchain install "$RUST" --profile minimal
       - name: Build
+        env:
+          RUSTUP_TOOLCHAIN: ${{ env.RUST }}
         run: |
           mac/build.sh
           mac/build.sh --lite
           for app in mac/build/*.app; do codesign --verify --deep --strict "$app"; done
+      # Safari there would offer the extensions in them.
+      - if: always()
+        run: rm -rf mac/build
 
   sign:
     name: Sign and notarise
     needs: [version, mac]
     if: github.ref == 'refs/heads/main' && (needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch')
+    # GitHub's Mac, which starts clean: nothing on the Mac mini ends up in a release or sees the secrets.
     runs-on: macos-26
     # It has the secrets, and only lets in main. See Releasing in README.md.
     environment: release

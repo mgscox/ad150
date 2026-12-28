@@ -32,7 +32,10 @@ config=release
 # ad150 Lite goes without the encryption that the full version brings, so it has a folder of its own.
 rust=()
 [[ -n $lite ]] && rust=(--no-default-features --target-dir target/lite)
-(cd "$root/app" && cargo rustc --locked --release --lib --crate-type staticlib $rust)
+# For the macOS that the Swift code is for (Package.swift), not the one on this Mac. Homebrew's Rust
+# brings a standard library built for this Mac's macOS, so rustup's is used where there is one.
+[[ -x /opt/homebrew/opt/rustup/bin/cargo ]] && path=(/opt/homebrew/opt/rustup/bin $path)
+(cd "$root/app" && MACOSX_DEPLOYMENT_TARGET=26.0 cargo rustc --locked --release --lib --crate-type staticlib $rust)
 swift build -c $config --package-path "$here" --product "$program"
 swift_bin=$(swift build -c $config --package-path "$here" --show-bin-path)
 
@@ -137,6 +140,8 @@ sign() {
   print -r -- "$4" | plutil -convert xml1 -o "$rights" -
   if [[ $identity != - && -n $3 ]]; then
     cp "$profiles/$3.provisionprofile" "$1/Contents/embedded.provisionprofile"
+    # A browser marks what it downloads, and the App Store turns down an app with the mark in it.
+    xattr -c "$1/Contents/embedded.provisionprofile"
     plutil -insert 'com\.apple\.application-identifier' -string "$team.$2" "$rights"
     plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" "$rights"
   fi
