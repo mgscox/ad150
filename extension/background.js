@@ -79,7 +79,7 @@ const hiding = (selectors) => selectors.map((selector) => `${selector}{display:n
 
 // Pages ask what to hide. Chrome vouches for `sender`; the message is only a request.
 async function answerPage(message, sender) {
-  if (message.ask === "handled") return app ? {} : tellMacApp({ ask: "handled" }); // Only that there was one, not where.
+  if (message.ask === "handled") return app ? ask({ ask: "handled" }) : tellMacApp({ ask: "handled" }); // Only that there was one, not where.
   // A frame with no address of its own belongs to the page that made it.
   const url = /^https?:/.test(sender.url) ? sender.url : `${sender.origin}/`;
   const [page, top] = await Promise.all([describe(hostOf(url)), describe(hostOf(sender.tab.url))]);

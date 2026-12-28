@@ -1,6 +1,6 @@
 //! The adapter for macOS.
 
-pub use super::unix::*;
+pub use super::{signed::Browser, unix::*};
 
 use libproc::{
     bsd_info::BSDInfo,
@@ -17,7 +17,6 @@ use security_framework::{
     secure_transport::SslProtocolSide,
     trust::SecTrust,
 };
-use serde_json::Value;
 use std::{
     net::{Ipv4Addr, SocketAddrV4},
     path::PathBuf,
@@ -48,35 +47,6 @@ pub fn is_signed_as(pid: Pid, requirement: &str) -> bool {
     })
 }
 
-/// How to tell a browser from a program that only says it is one.
-#[derive(Debug, PartialEq)]
-pub struct Browser {
-    /// The developer's team, which signs it.
-    pub team: String,
-    /// Its bundle identifiers, one for each release channel.
-    pub identifiers: Vec<String>,
-}
-
-impl Browser {
-    /// Reads an entry of `browsers.json`.
-    pub fn read(entry: &Value) -> Result<Self, String> {
-        // These go into a signature check, so nothing that could change its meaning gets through.
-        let plain = |value: &Value| {
-            let text = value.as_str().filter(|text| !text.is_empty())?;
-            text.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)).then(|| text.to_owned())
-        };
-        let read = || {
-            let identifiers =
-                entry["identifiers"].as_array().filter(|identifiers| !identifiers.is_empty())?;
-            Some(Self {
-                team: plain(&entry["team"])?,
-                identifiers: identifiers.iter().map(plain).collect::<Option<_>>()?,
-            })
-        };
-        read().ok_or_else(|| format!("\"team\" or \"identifiers\" is missing or wrong in {entry}"))
-    }
-}
-
 pub fn is_browser(pid: Pid, browser: &Browser) -> bool {
     let identifiers: Vec<_> = browser.identifiers.iter().map(|id| format!("identifier \"{id}\"")).collect();
     let (identifiers, team) = (identifiers.join(" or "), &browser.team);
@@ -86,8 +56,14 @@ pub fn is_browser(pid: Pid, browser: &Browser) -> bool {
     is_signed_as(pid, &requirement)
 }
 
+/// Whether `root` or one of its direct children holds the socket at `from`
+/// that is connected to `to`. Chrome's network process is such a child.
+pub fn family_owns_connection(root: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
+    std::iter::once(root).chain(children(root)).any(|pid| owns_connection(pid, from, to))
+}
+
 /// Whether the process holds the socket at `from` that is connected to `to`.
-pub fn owns_connection(pid: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
+fn owns_connection(pid: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
     let Ok(info) = pidinfo::<BSDInfo>(pid, 0) else {
         return false;
     };

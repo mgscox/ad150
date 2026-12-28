@@ -1,7 +1,7 @@
 //! Which browsers may use ad150: those in `data/browsers.json`, and any the user adds in a
 //! `browsers.json` of the same shape in ad150's folder.
 //!
-//! The user's file gives nothing away. Whoever can write there can already read the root key.
+//! The user's file gives nothing away. Whoever can write there can already sign with the root key.
 
 use crate::platform::{self, Browser, Pid};
 use serde_json::Value;
@@ -24,8 +24,9 @@ impl Browsers {
         Ok(())
     }
 
-    pub fn include(&self, pid: Pid) -> bool {
-        self.0.iter().any(|browser| platform::is_browser(pid, browser))
+    /// Which of them the process is, if any.
+    pub fn find(&self, pid: Pid) -> Option<&Browser> {
+        self.0.iter().find(|browser| platform::is_browser(pid, browser))
     }
 }
 
@@ -40,21 +41,31 @@ fn parse(text: &str) -> Result<Vec<Browser>, String> {
 mod tests {
     use super::*;
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     mod cases {
         use super::Browser;
 
-        pub const KNOWN: [&str; 2] = ["com.google.Chrome", "com.microsoft.edgemac"];
+        pub const KNOWN: [&str; 2] = match cfg!(windows) {
+            true => ["chrome.exe", "msedge.exe"],
+            false => ["com.google.Chrome", "com.microsoft.edgemac"],
+        };
         pub const UNKNOWN: [&str; 2] = ["org.chromium.Chromium", "com.google.chrome.for.testing"];
         pub const WRONG: [&str; 3] = [
             r#"{"team": "", "identifiers": ["com.example.b"]}"#,
-            r#"{"team": "X or anchor apple", "identifiers": ["com.example.b"]}"#,
+            match cfg!(windows) {
+                true => r#"{"team": "X; Y", "identifiers": ["com.example.b"]}"#,
+                false => r#"{"team": "X or anchor apple", "identifiers": ["com.example.b"]}"#,
+            },
             r#"{"team": "X\" or \"", "identifiers": ["com.example.b"]}"#,
         ];
         pub const RIGHT: &str = r#"{"team": "ABCDE12345", "identifiers": ["com.example.b"]}"#;
 
         pub fn right() -> Browser {
-            Browser { team: "ABCDE12345".into(), identifiers: vec!["com.example.b".into()] }
+            Browser {
+                name: "ABCDE12345".into(),
+                team: "ABCDE12345".into(),
+                identifiers: vec!["com.example.b".into()],
+            }
         }
 
         pub fn names(browser: &Browser) -> Vec<&str> {
@@ -93,8 +104,8 @@ mod tests {
         let known = |name: &str| browsers.0.iter().any(|browser| cases::names(browser).contains(&name));
         assert!(cases::KNOWN.into_iter().all(known));
         assert!(!cases::UNKNOWN.into_iter().any(known));
-        assert!(!browsers.include(std::process::id() as Pid));
-        assert!(!browsers.include(1));
+        assert!(browsers.find(std::process::id() as Pid).is_none());
+        assert!(browsers.find(1).is_none());
     }
 
     #[test]

@@ -1,0 +1,52 @@
+[package]
+name = "ad150-windows"
+# The version is the one in app/Cargo.toml (see build.rs).
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+workspace = "../app"
+
+# Who Windows says ad150 is by, in the program and the installer alike (see build.rs). The Store wants the
+# name of the account that submits it, and the certificate that signs it may not name another.
+[package.metadata.windows]
+publisher = "ad150"
+
+[lib]
+name = "ad150_windows"
+
+# Its tests are the library's. This only draws the window, and needs its manifest to start.
+[[bin]]
+name = "ad150"
+path = "src/main.rs"
+test = false
+
+[target.'cfg(windows)'.dependencies]
+ad150 = { path = "../app" }
+serde_json = "1.0.157"
+tokio = { version = "1.55.0", features = ["rt-multi-thread"] }
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Networking_WinHttp",
+    "Win32_Networking_WinInet",
+    "Win32_Security_Cryptography",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winresource = { version = "0.1.34", default-features = false }

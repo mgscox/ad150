@@ -107,17 +107,21 @@ describe(`cookie banners, ${version}`, { concurrency: 4, timeout: 50_000 }, () =
   }
 
   // Loads the page, then asks the worker again as the extension's own script there. The
-  // worker answers only after running the engine, so by then it would have started.
+  // worker answers only after running the engine, and the engine says that it started before
+  // the answer can come back. What it says is counted by the document it ran in, so an
+  // engine that was late starting in the page before this one is not taken for this one's.
   const started = async ({ url, extensionId }, tab) => {
-    const messages = [];
-    const listen = () => tab.event("Runtime.consoleAPICalled").then(({ args }) => (messages.push(args[0]?.value), listen()));
-    listen();
+    const looking = new Set();
+    const stop = tab.on("Runtime.consoleAPICalled", ({ args, executionContextId }) =>
+      args[0]?.value === "ad150 is looking for a cookie banner" && looking.add(executionContextId));
     const context = tab.event("Runtime.executionContextCreated", ({ context: { origin } }) => origin === `chrome-extension://${extensionId}`);
     await tab.load(`${url("one.test")}onetrust`);
+    const { id } = (await context).context;
     const { result } = await tab.send("Runtime.evaluate", {
-      expression: `chrome.runtime.sendMessage({ ask: "page" })`, contextId: (await context).context.id, awaitPromise: true, returnByValue: true,
+      expression: `chrome.runtime.sendMessage({ ask: "page" })`, contextId: id, awaitPromise: true, returnByValue: true,
     });
-    return { answered: result.value !== null, looking: messages.includes("ad150 is looking for a cookie banner") };
+    stop();
+    return { answered: result.value !== null, looking: looking.has(id) };
   };
 
   if (!fromStore) test("does nothing while the setting is off", rejecting(false, async (world, tab) => {

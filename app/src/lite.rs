@@ -48,7 +48,7 @@ pub unsafe extern "C" fn ad150_lite_start(dir: *const c_char, fetch: FetchWith) 
         return 0;
     }
     let path = dir.join(EXTENSION_RULES);
-    Embedded::run(Embedded::start(&dir, Library::Ours, ByApp(fetch), move |lists, wanted_now, events| {
+    Embedded::run(Embedded::start(&dir, Library::Ours, "", ByApp(fetch), move |lists, wanted_now, events| {
         match safari_rules::write(lists, &path, wanted_now) {
             Ok(Some(dropped)) => {
                 events.lifecycle(json!({"event": "rules left out", "count": dropped}));

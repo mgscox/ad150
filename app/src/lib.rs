@@ -17,19 +17,27 @@ pub mod http;
 #[cfg(feature = "decrypting")]
 pub mod https;
 #[cfg(feature = "decrypting")]
+pub mod in_page;
+#[cfg(feature = "decrypting")]
 pub mod intercept;
 pub mod link;
 pub mod lists;
 #[cfg(target_os = "macos")]
 pub mod lite;
+#[cfg(feature = "decrypting")]
+pub mod local;
 #[cfg(all(target_os = "macos", feature = "decrypting"))]
 pub mod network_extension;
+#[cfg(feature = "decrypting")]
+pub mod pac;
 #[cfg(feature = "decrypting")]
 pub mod pins;
 pub mod platform;
 pub mod process;
 #[cfg(feature = "decrypting")]
 pub mod proxy;
+#[cfg(feature = "decrypting")]
+pub mod releases;
 pub mod resolve;
 pub mod safari_rules;
 pub mod tape;

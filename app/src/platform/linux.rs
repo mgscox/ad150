@@ -30,7 +30,7 @@ pub fn parent(pid: Pid) -> Option<Pid> {
     status.lines().find_map(|line| line.strip_prefix("PPid:"))?.trim().parse().ok()
 }
 
-pub fn children(pid: Pid) -> Vec<Pid> {
+fn children(pid: Pid) -> Vec<Pid> {
     let processes = fs::read_dir("/proc").into_iter().flatten().flatten();
     processes
         .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
@@ -111,8 +111,14 @@ fn socket_number(from: SocketAddrV4, to: SocketAddrV4) -> Option<String> {
         .filter(|number| number != "0")
 }
 
+/// Whether `root` or one of its direct children holds the socket at `from`
+/// that is connected to `to`. Chrome's network process is such a child.
+pub fn family_owns_connection(root: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
+    std::iter::once(root).chain(children(root)).any(|pid| owns_connection(pid, from, to))
+}
+
 /// Whether the process holds the socket at `from` that is connected to `to`.
-pub fn owns_connection(pid: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
+fn owns_connection(pid: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
     let Some(number) = socket_number(from, to) else {
         return false;
     };

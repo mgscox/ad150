@@ -5,9 +5,10 @@
 
 use ad150::{
     authority::Authority,
-    callers::Callers,
+    callers::{Caller, Callers},
     events::Events,
     filter::{Filters, List, ListKind, Session},
+    in_page::InPage,
     link::{self, PROTOCOL},
     lists::{self, Https, InUse, Store, Updater},
     pins::Pins,
@@ -48,9 +49,9 @@ struct Safari {
 }
 
 impl Callers for Safari {
-    fn admit(&self, from: SocketAddrV4, to: SocketAddrV4) -> bool {
+    fn who(&self, from: SocketAddrV4, to: SocketAddrV4) -> Caller {
         // These helpers are children of launchd.
-        platform::children(1)
+        let is_safari = platform::children(1)
             .into_iter()
             // Paths prove nothing. This only saves looking closely at everything else.
             .filter(|pid| {
@@ -65,7 +66,8 @@ impl Callers for Safari {
                         Some(instead) => app == instead,
                         None => is_signed_as(app, r#"identifier "com.apple.Safari" and anchor apple"#),
                     }
-            })
+            });
+        if is_safari { Caller::Browser } else { Caller::Stranger }
     }
 }
 
@@ -188,7 +190,9 @@ pub async fn main() -> Result<()> {
     let filters = Arc::new(Filters::new(lists));
     let proxy = Arc::new(Proxy {
         extensions: None,
+        pac: None,
         filters: filters.clone(),
+        in_page: InPage::off(),
         authority: Authority::open(&dir)?,
         upstream: Upstream::new(roots, Pins::chrome())?,
         callers: Arc::new(Safari { instead }),

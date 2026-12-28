@@ -82,7 +82,9 @@
                         let panel = StatusPanel(blocker: blocker, openWindow: {}, openSettings: {})
                         await draw(panel, "\(folder)/panel-\(name)-\(suffix).png", look)
                     }
-                    for (tab, name) in ["settings", "settings-lists"].enumerated() {
+                    let tabs =
+                        ["settings", "settings-lists"] + (edition.runsPageScripts ? ["settings-pages"] : [])
+                    for (tab, name) in tabs.enumerated() {
                         let settings = SettingsTabs(states[0].1)
                         settings.selectedTabViewItemIndex = tab
                         await draw(settings, "\(folder)/\(name)-\(suffix).png", look)

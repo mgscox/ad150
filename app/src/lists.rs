@@ -155,6 +155,8 @@ pub struct Store {
     sources: RwLock<Vec<Source>>,
     /// The file with the user's choices.
     choices: Option<PathBuf>,
+    /// Rules of ad150's own, trusted as uBlock's are. They come with the app, not from the disk.
+    ours: &'static str,
 }
 
 impl Store {
@@ -165,7 +167,14 @@ impl Store {
             sources: RwLock::new(sources.clone()),
             offered: sources,
             choices: None,
+            ours: "",
         })
+    }
+
+    /// The same, with rules of ad150's own after the lists.
+    pub fn with_ours(mut self, rules: &'static str) -> Self {
+        self.ours = rules;
+        self
     }
 
     /// The same, but going by the user's choices in a file, which need not be there yet.
@@ -215,18 +224,23 @@ impl Store {
         };
         let mut sources = self.sources();
         sources.sort_by_key(|source| !source.name.starts_with(OWN));
-        sources.iter().filter(|source| source.on).filter_map(read).collect()
+        let ours =
+            (!self.ours.is_empty()).then(|| List { text: self.ours.to_owned(), kind: ListKind::Trusted });
+        sources.iter().filter(|source| source.on).filter_map(read).chain(ours).collect()
     }
 
     /// When each list was last known to be current, in seconds since 1970. Null for one
-    /// that has never arrived.
+    /// that has never arrived. Also whether the user wants it.
     pub fn dates(&self) -> Vec<Value> {
         let date = |source: &Source| {
             let modified = fs::metadata(self.path(source)).ok()?.modified().ok()?;
             Some(modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_secs())
         };
         let sources = self.sources();
-        sources.iter().map(|source| json!({"name": source.name, "updated": date(source)})).collect()
+        sources
+            .iter()
+            .map(|source| json!({"name": source.name, "updated": date(source), "on": source.on}))
+            .collect()
     }
 
     fn is_due(&self, source: &Source, now: SystemTime) -> bool {
@@ -408,6 +422,15 @@ mod tests {
         }
     }
 
+    #[test]
+    fn adds_the_apps_own_rules_as_trusted() {
+        let folder = Folder::new("ours");
+        let store = |ours| Store::open(&folder.0, defaults()).unwrap().with_ours(ours).load();
+        assert!(store("").is_empty());
+        let lists = store("a.test##+js(trusted-set-constant, a, 1)");
+        assert!(lists.len() == 1 && lists[0].kind == ListKind::Trusted);
+    }
+
     type Asked = mpsc::UnboundedReceiver<(String, Instant)>;
 
     fn updater(folder: &Folder, answers: &[Option<&'static str>]) -> (Updater<Script>, Asked) {
@@ -545,7 +568,7 @@ mod tests {
     fn a_list_that_never_arrived_has_no_date() {
         let folder = Folder::new("no-date");
         let (updater, _asked) = updater(&folder, &[]);
-        assert_eq!(updater.lists.store.dates(), [json!({"name": "one", "updated": null})]);
+        assert_eq!(updater.lists.store.dates(), [json!({"name": "one", "updated": null, "on": true})]);
     }
 
     fn choose(folder: &Folder, choices: Value) {

@@ -99,9 +99,11 @@ async fn answer(
 impl Embedded {
     /// Keeps its files in `dir`, and gets the lists through `fetch`. `changed` is given the lists now, and again when any changes, as
     /// `InUse::changed` says.
+    /// `ours` are rules of ad150's own to add to the lists.
     pub fn start(
         dir: &Path,
         library: Library,
+        ours: &'static str,
         fetch: impl Fetch,
         changed: impl Fn(Vec<List>, bool, Events) -> bool + Send + Sync + 'static,
     ) -> Result<Self> {
@@ -117,13 +119,16 @@ impl Embedded {
             true => None,
             false => {
                 let store = Store::open(&dir.join("lists"), lists::defaults())?;
-                Some(Arc::new(store.choosing(dir.join("lists.json"))))
+                Some(Arc::new(store.choosing(dir.join("lists.json")).with_ours(ours)))
             }
         };
         let load = || -> Result<Vec<List>> {
             Ok(match &store {
                 Some(store) => store.load(),
-                None => vec![List { text: std::fs::read_to_string(&rules)?, kind: ListKind::Ordinary }],
+                None => vec![
+                    List { text: std::fs::read_to_string(&rules)?, kind: ListKind::Ordinary },
+                    List { text: ours.to_owned(), kind: ListKind::Trusted },
+                ],
             })
         };
         let is_done = changed(load()?, false);

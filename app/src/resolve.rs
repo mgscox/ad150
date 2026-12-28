@@ -69,13 +69,28 @@ fn look_up(host: &str, port: u16) -> io::Result<Found> {
     let name = answers.iter().find_map(|answer| answer.canonname.as_deref()).map(normalise);
     Ok(Found {
         addresses: answers.iter().map(|answer| answer.sockaddr).collect(),
-        alias_of: name.filter(|name| !name.is_empty() && name != host),
+        // An address is not another name for anything, though Windows spells it differently.
+        alias_of: name.filter(|name| !name.is_empty() && name != host && host.parse::<IpAddr>().is_err()),
     })
 }
 
 impl Resolver {
-    /// Connects, and says what the hostname was another name for, if anything.
+    /// Connects, and says what the hostname was another name for, if anything. Never to this machine.
     pub async fn connect(&self, host: &str, port: u16) -> Result<(TcpStream, Option<String>), Unreachable> {
+        self.reach(host, port, false).await
+    }
+
+    /// As `connect`, for a program that could as well connect to this machine by itself.
+    pub async fn connect_anywhere(&self, host: &str, port: u16) -> Result<TcpStream, Unreachable> {
+        Ok(self.reach(host, port, true).await?.0)
+    }
+
+    async fn reach(
+        &self,
+        host: &str,
+        port: u16,
+        anywhere: bool,
+    ) -> Result<(TcpStream, Option<String>), Unreachable> {
         if let Some(found) = self.overrides.get(host) {
             if is_hidden(&found.addresses) {
                 return Err(Unreachable::Hidden);
@@ -87,7 +102,7 @@ impl Resolver {
         if is_hidden(&found.addresses) {
             return Err(Unreachable::Hidden);
         }
-        found.addresses.retain(|address| !is_this_machine(address.ip()));
+        found.addresses.retain(|address| anywhere || !is_this_machine(address.ip()));
         if found.addresses.is_empty() {
             return Err(io::Error::other("host has no address outside this machine").into());
         }
@@ -125,7 +140,8 @@ mod tests {
     fn looks_up_names_and_plain_addresses() {
         let found = look_up("localhost", 80).unwrap();
         assert!(found.addresses.iter().all(|address| address.ip().is_loopback() && address.port() == 80));
-        assert_eq!(found.alias_of, None);
+        // Windows gives this machine's name. Nothing comes of it: no one may connect here.
+        assert!(found.alias_of.is_none() || cfg!(windows));
         let found = look_up("192.0.2.1", 443).unwrap();
         assert_eq!(found.addresses, ["192.0.2.1:443".parse().unwrap()]);
         assert_eq!(found.alias_of, None);

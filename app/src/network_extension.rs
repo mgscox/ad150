@@ -6,9 +6,10 @@
 
 use crate::{
     authority::{Authority, RootKey},
-    callers::Callers,
+    callers::{Caller, Callers},
     embedded::{Embedded, Result},
     filter::Library,
+    in_page::InPage,
     lists::Https,
     pins::Pins,
     proxy::Proxy,
@@ -16,6 +17,7 @@ use crate::{
     upstream::Upstream,
 };
 use rustls_pki_types::{CertificateDer, pem::PemObject};
+use serde_json::json;
 use std::{
     collections::HashMap,
     ffi::{CStr, c_char, c_int},
@@ -30,8 +32,8 @@ use std::{
 struct Nobody;
 
 impl Callers for Nobody {
-    fn admit(&self, _: SocketAddrV4, _: SocketAddrV4) -> bool {
-        false
+    fn who(&self, _: SocketAddrV4, _: SocketAddrV4) -> Caller {
+        Caller::Stranger
     }
 }
 
@@ -47,9 +49,14 @@ fn start(dir: PathBuf, key: Option<RootKey>) -> Result<Embedded> {
         overrides.insert(host.to_owned(), Found { addresses: vec![address.parse()?], alias_of: None });
     }
     let fetch = Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
-    let embedded = Embedded::start(&dir, Library::Ublock, fetch, |_, _, _| true)?;
+    let (in_page, problem) = InPage::open(&dir);
+    let embedded = Embedded::start(&dir, Library::Ublock, in_page.rules(), fetch, |_, _, _| true)?;
+    if let Some(why) = problem {
+        embedded.events.lifecycle(json!({"event": "nothing is put into pages", "why": why}));
+    }
     let proxy = Proxy {
         filters: embedded.filters.clone(),
+        in_page,
         authority: match key {
             Some(key) => Authority::with_key(&dir, key)?,
             None => Authority::open(&dir)?,
@@ -58,6 +65,7 @@ fn start(dir: PathBuf, key: Option<RootKey>) -> Result<Embedded> {
         callers: Arc::new(Nobody),
         resolver: Resolver { overrides },
         events: embedded.events,
+        pac: None,
         extensions: Some(embedded.extensions.clone()),
     };
     PROXY.set(Arc::new(proxy)).map_err(|_| "it was started before")?;
@@ -89,6 +97,16 @@ pub unsafe extern "C" fn ad150_start(dir: *const c_char, public: *const u8, sign
         return 0;
     }
     Embedded::run(start(dir, key))
+}
+
+/// Goes by the user's choice about scripts in pages, as `InPage::choose` says. Returns 0 if it does.
+///
+/// # Safety
+/// `choice` must be a C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ad150_choose_page_scripts(choice: *const c_char) -> c_int {
+    let choice = unsafe { CStr::from_ptr(choice) }.to_string_lossy();
+    PROXY.get().map_or(1, |proxy| proxy.in_page.choose(&choice).is_err().into())
 }
 
 /// A new connection to the blocker, which the caller must close. Negative if there is none.
