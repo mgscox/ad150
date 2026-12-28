@@ -59,8 +59,8 @@ For then:
 - The cookie banner version (`store/`) has been submitted to the Chrome Web Store. We go on as if it is
   approved. It has not been submitted to Edge Add-ons.
 - Edge can add it from the Chrome Web Store, once the user allows other stores. The app says so.
-- It needs a small change to report to the Windows app, and so a new submission:
-  [what is missing](windows-and-linux.md#the-store-extension-on-windows).
+- It reports to the Windows app from version 1.0.1, which has to be in the store for that:
+  [the store extension on Windows](windows-and-linux.md#the-store-extension-on-windows).
 - **Add Extension** in the app opens the store page in that browser, as on the Mac.
 
 ### 3. Close the gaps in the app

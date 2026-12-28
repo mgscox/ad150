@@ -19,7 +19,7 @@ The name and the short description come from `manifest.json`.
 >
 > Everything happens on your computer. The developer receives nothing about the sites you visit.
 >
-> ad150 does not block ads by itself. If you use the separate ad150 app for Mac, it shows how many banners were dealt with. The app is not needed.
+> ad150 does not block ads by itself. If you use the separate ad150 app for Mac or Windows, it shows how many banners were dealt with. The app is not needed.
 >
 > Uses the engine and rules of Consent-O-Matic, by Aarhus University, under the MIT license.
 
@@ -35,8 +35,8 @@ Do not list the banner makers by name here: the store rejected that as keyword s
 | --- | --- |
 | `storage` | Keeps the user’s choices: whether the extension is paused, and the sites where it is switched on or off. |
 | `scripting` | Runs the packaged script that answers a cookie banner, and adds styles that hide a banner with no way to refuse. Only on pages where the extension is on. |
-| `alarms` | On a Mac only: once a minute, tells the optional ad150 app on the same Mac that the extension is on, so that the app can show it. |
-| Host permission, all sites | Cookie banners can be on any site, and often sit in frames from other sites. The extension has to find and answer them without a click on each page. It also sends the message above to 192.0.2.150, a reserved address that the ad150 app answers on the Mac itself. |
+| `alarms` | On a Mac or a Windows PC only: once a minute, tells the optional ad150 app on the same computer that the extension is on, so that the app can show it. |
+| Host permission, all sites | Cookie banners can be on any site, and often sit in frames from other sites. The extension has to find and answer them without a click on each page. It also sends the message above to 192.0.2.150, a reserved address that the ad150 app answers on the computer itself. |
 
 **Remote code:** No, I am not using remote code. All scripts are in the package.
 
@@ -48,4 +48,4 @@ Do not list the banner makers by name here: the store rejected that as keyword s
 
 > No account is needed. Open a site with a OneTrust, Cookiebot, Didomi, Sourcepoint or Quantcast banner, from a country where it is shown, such as the UK or Germany. The banner is refused within a few seconds. The menu switches the extension off for that site.
 >
-> On a Mac, the extension sends a short request to https://192.0.2.150/ once a minute, and when it has dealt with a banner. That address is reserved for documentation (RFC 5737), so without the optional ad150 app the request fails, which is expected. It holds the browser’s name and whether the extension is on, and no browsing data.
+> On a Mac or a Windows PC, the extension sends a short request to https://192.0.2.150/ once a minute, and when it has dealt with a banner. That address is reserved for documentation (RFC 5737), so without the optional ad150 app the request fails, which is expected. It holds the browser’s name and whether the extension is on, and no browsing data.

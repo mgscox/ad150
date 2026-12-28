@@ -13,7 +13,7 @@ on:
     branches: [main]
     paths: [app/Cargo.toml]
   pull_request:
-    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh, windows/build.ps1, windows/installer.iss, "linux/**", "!linux/test/**", app/data/browsers.json, tools/licences.mjs, tools/build-firefox.mjs]
+    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh, windows/build.ps1, windows/installer.iss, "linux/**", "!linux/test/**", app/data/browsers.json, tools/licences.mjs, tools/build-store.mjs, tools/build-firefox.mjs]
   workflow_dispatch:
 
 permissions:
@@ -258,9 +258,39 @@ jobs:
             linux/dist/ad150_*_amd64.deb
           if-no-files-found: error
 
+  # The Chrome extension for cookie banners, to add by hand while the Chrome Web Store has not approved
+  # a version (store/README.md). It has the key of extension/, and so the ID the apps know for a copy
+  # added by hand. The store's own upload has no key, and stays with the run.
+  extension:
+    name: Chrome extension
+    needs: version
+    if: github.event_name != 'push' || needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: |
+          node tools/build-store.mjs dist/ad150-chrome-extension --keyed --zip
+          node tools/build-store.mjs dist/store --zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-extension
+          path: dist/ad150-chrome-extension.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: chrome-web-store
+          path: dist/store.zip
+          if-no-files-found: error
+
   publish:
     name: Draft the release
-    needs: [version, sign, windows, linux]
+    needs: [version, sign, windows, linux, extension]
     # A platform that is switched off is skipped, which is fine. One that failed is not.
     if: ${{ !cancelled() && !failure() && needs.version.outputs.release == 'true' && needs.sign.result == 'success' }}
     runs-on: ubuntu-latest
