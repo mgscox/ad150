@@ -13,7 +13,7 @@ on:
     branches: [main]
     paths: [app/Cargo.toml]
   pull_request:
-    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh, windows/build.ps1, windows/installer.iss]
+    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh, windows/build.ps1, windows/installer.iss, linux/build.sh]
   workflow_dispatch:
 
 permissions:
@@ -190,23 +190,27 @@ jobs:
           path: files/
           if-no-files-found: error
 
-  # Ready for when there is an app.
+  # Builds what linux/build.sh does. Switched off until it is to be released: take out `if: false` then.
   linux:
     name: Linux
     needs: version
     if: false
     runs-on: ubuntu-latest
+    # Debian 12, because what is built on GitHub's own newer Linux does not run on older ones. The
+    # version is RUST above, which cannot be used here.
+    container: rust:1.100.0-bookworm
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
-      - run: cargo build --locked --release --bin ad150-app
-        working-directory: app
-      - run: tar -czf ad150-linux-x64.tar.gz -C app/target/release ad150-app
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: apt-get update && apt-get install -y --no-install-recommends cmake clang
+      - run: linux/build.sh
       - uses: actions/upload-artifact@v7
         with:
           name: release-linux
-          path: ad150-linux-x64.tar.gz
+          path: linux/dist/ad150-linux-x64.tar.gz
           if-no-files-found: error
 
   publish:

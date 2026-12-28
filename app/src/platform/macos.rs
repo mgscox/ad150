@@ -1,8 +1,7 @@
 //! The adapter for macOS.
 
-pub use super::unix::*;
+pub use super::{signed::Browser, unix::*};
 
-use crate::browsers::Browser;
 use libproc::{
     bsd_info::BSDInfo,
     file_info::{ListFDs, ProcFDType, pidfdinfo},
@@ -116,4 +115,14 @@ pub fn verified_chain(
         Ok(trust.chain().iter().map(|certificate| certificate.to_der()).collect())
     };
     evaluate().unwrap_or_default()
+}
+
+/// The library that checks sites leaves it to macOS, which looks for this as well.
+pub fn may_be_revoked(_sent: &[impl AsRef<[u8]>], _extra_roots: &[impl AsRef<[u8]>], _host: &str) -> bool {
+    false
+}
+
+/// macOS does this itself.
+pub async fn update_revocations() -> Option<Result<(), String>> {
+    None
 }

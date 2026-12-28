@@ -1,6 +1,7 @@
 //! The adapter for Windows.
 
-use crate::browsers::Browser;
+pub use super::signed::Browser;
+
 use std::{
     ffi::{OsStr, OsString, c_void},
     fs, io, mem,
@@ -967,6 +968,16 @@ pub fn verified_chain(
         Ok(if chain.is_good_for(host) { chain.certificates() } else { Vec::new() })
     };
     evaluate().unwrap_or_default()
+}
+
+/// The library that checks sites leaves it to Windows, and has it look for this as well.
+pub fn may_be_revoked(_sent: &[impl AsRef<[u8]>], _extra_roots: &[impl AsRef<[u8]>], _host: &str) -> bool {
+    false
+}
+
+/// Windows does this itself.
+pub async fn update_revocations() -> Option<Result<(), String>> {
+    None
 }
 
 #[cfg(test)]

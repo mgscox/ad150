@@ -18,7 +18,7 @@ use crate::{
     platform,
     proxy::Proxy,
     resolve::{Found, Resolver},
-    upstream::Upstream,
+    upstream::{Upstream, follow_revocations},
 };
 use rustls_pki_types::CertificateDer;
 use serde_json::{Value, json};
@@ -144,13 +144,18 @@ impl Local {
             events,
         });
         events.lifecycle(json!({"event": "listening", "port": port}));
+        let revocations = tokio::spawn(follow_revocations(events));
         let nudges = Arc::new(Nudges::default());
         let in_use =
             store.clone().map(|store| Arc::new(InUse::new(store, filters.clone(), true, |_, _| true)));
         if let Some(lists) = in_use.clone() {
             let fetch =
                 Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
-            tokio::spawn(Updater { lists, fetch, events }.run(nudges.clone()));
+            let (updater, nudges) = (Updater { lists, fetch, events }, nudges.clone());
+            tokio::spawn(async move {
+                let _ = revocations.await;
+                updater.run(nudges).await;
+            });
         }
         tokio::spawn(proxy.serve(listener));
         Ok(Self {

@@ -5,24 +5,31 @@
 //! another shape, does not compile. The tests here hold for any adapter.
 //!
 //! To add a system, write its adapter and name it here. `unix` has what macOS and Linux
-//! can share.
+//! can share, and `signed` what macOS and Windows can.
 
 #[cfg(unix)]
 mod unix;
 
+#[cfg(any(target_os = "macos", windows))]
+mod signed;
+
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
+mod adapter;
+
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
 mod adapter;
 
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod adapter;
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 compile_error!("no adapter for this system yet: see docs/windows-and-linux.md");
 
 /// Processes: who is who, and which of them holds a connection.
-pub use adapter::{Held, Pid, family_owns_connection, hold, is_browser, is_shell, kill, parent};
+pub use adapter::{Browser, Held, Pid, family_owns_connection, hold, is_browser, is_shell, kill, parent};
 
 /// The control link between the app and the messaging host.
 pub use adapter::{Listener, Stream, connect, listen, peer};
@@ -31,7 +38,7 @@ pub use adapter::{Listener, Stream, connect, listen, peer};
 pub use adapter::{create_private_dir, create_private_file, data_dir};
 
 /// The system's own view of certificates and hostnames.
-pub use adapter::{AI_CANONNAME, verified_chain};
+pub use adapter::{AI_CANONNAME, may_be_revoked, update_revocations, verified_chain};
 
 /// For the Safari trial, which is only for macOS.
 #[cfg(target_os = "macos")]

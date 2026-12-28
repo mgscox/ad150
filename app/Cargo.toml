@@ -36,6 +36,14 @@ libc = "0.2.192"
 libproc = "0.15.0"
 security-framework = { version = "3.7.0", features = ["macos-12"] }
 
+# What rustls-platform-verifier uses here, to look at the path it settled on, and the list of
+# revoked certificates that it lacks.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustls-native-certs = "0.8.5"
+rustls-pki-types = { version = "1.16.0", features = ["std"] }
+upki = { version = "1.0.5", features = ["fetch"] }
+webpki = { package = "rustls-webpki", version = "0.103.17", features = ["aws-lc-rs", "std"] }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = [
     "Wdk_System_Threading",

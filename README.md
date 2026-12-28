@@ -17,6 +17,7 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | `app/` | Rust. The blocker, as a library for the Mac app's network extension. Also `ad150-app`, the same as a local proxy, and `ad150-host`, the native messaging host Chrome starts for it |
 | `windows/` | The Windows app: a window and an icon in the notification area, with the blocker inside. Rust |
 | `mac/` | The Mac app: a window, a system bar icon, the network extension that blocks, and the Safari extension. Swift. Both versions share all but an engine each |
+| `linux/` | The Linux version: what puts `ad150-app`, `ad150-host` and the extension into a download, installs them and removes them. [How it works](docs/windows-and-linux.md#linux-as-built) |
 | `extension/` | Manifest V3 extension: PAC routing, hiding ads, page scripts, the popup. GPLv3 |
 | `store/` | The Chrome Web Store version: cookie banners only, sharing its code with `extension/`. [How to publish it](store/README.md) |
 | `store/lite/` | What the App Store gets of ad150 Lite: the text, pictures and answers. [How to send it](store/lite/README.md) |
@@ -33,7 +34,7 @@ merge it. [The release workflow](.github/workflows/release.yml) then builds both
 and notarises the full one, and drafts a GitHub release with it. Try that download before publishing
 it: <https://ad150.app> links to `ad150.zip` in the latest release. To try the signing without a
 release, run the workflow by hand on `main`. ad150 Lite is only built, as it goes to the App Store.
-Linux has its place in the workflow, switched off, as there is no app for it. Windows has too, until
+Linux has its place in the workflow, switched off, as it has not been released. Windows has too, until
 there is a certificate to sign it with: [see below](#releasing-the-windows-app).
 
 The signing needs a GitHub environment called `release`, open to `main` only, with these secrets.
@@ -111,6 +112,22 @@ optional, for cookie banners. The tests, which leave this PC's trusted certifica
 
 [How it works, and what has been tested](docs/windows-and-linux.md#the-windows-app).
 
+## The Linux version
+
+For Chrome, Edge and Chromium on 64-bit Intel or AMD computers, without a window or an icon yet. This
+builds `linux/dist/ad150-linux-x64.tar.gz` on such a computer, with Rust, cmake, clang and Node 20.11 or
+later. Build it on Debian 12, as a newer system makes programs that do not run on older ones:
+
+    linux/build.sh
+
+To install it, unpack that and run `install.sh` as yourself. [Its README](linux/README.txt) says what it
+puts where. The extension has to be added by hand.
+
+This installs, updates and removes it in containers, and tries it in all three browsers each time. It
+needs Docker and the internet, and takes about 15 minutes:
+
+    linux/test/test.sh
+
 ## Run the tests
 
 On a Mac. Needs Rust, Node, openssl and Google Chrome. Set `CHROME` to use a beta, dev or
@@ -144,5 +161,5 @@ ad150's own code is under the [MIT licence](LICENSE). These parts are other peop
   [MIT](vendor/consent-o-matic/LICENSE)
 - `app/data/chrome-pins.json`: Chromium, [BSD](app/data/chrome-pins.LICENSE)
 
-`extension/` and the full Mac app include uBlock Origin's scripts, so each as a whole is under the
-GPLv3. ad150 Lite and the Chrome Web Store version leave them out.
+`extension/`, the full Mac app and the Linux version include uBlock Origin's scripts, so each as a whole
+is under the GPLv3. ad150 Lite and the Chrome Web Store version leave them out.

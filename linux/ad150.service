@@ -1,0 +1,12 @@
+[Unit]
+Description=ad150, which blocks ads in Chrome, Edge and Chromium
+
+[Service]
+ExecStart=%h/.local/lib/ad150/app.sh
+# The extension ends an app that hangs, and counts on a new one.
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
