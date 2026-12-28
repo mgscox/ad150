@@ -22,6 +22,7 @@
   <a class="name" href="/"><img src="icon.png" alt="" width="44" height="44">ad150</a>
   <nav aria-label="Main"><ul>
     <li><a href="/#mac">Mac</a></li>
+    <li><a href="/#windows">Windows</a></li>
     <li><a href="/#lite">Lite</a></li>
     <li><a href="/#chrome">Chrome</a></li>
     <li><a href="/privacy">Privacy</a></li>
@@ -31,10 +32,11 @@
   <h1>Privacy policy</h1>
   <p>Last changed: 28 December 2026</p>
   <p>ad150 does its work on your computer. The developer receives nothing from any version of it: no browsing history, no page content, no usage figures. Nothing is sold, shared or passed to anyone.</p>
-  <p>This policy has a section for each version. <a href="#lists">Filter lists</a> covers the one thing the Mac apps go online for by themselves.</p>
+  <p>This policy has a section for each version. <a href="#lists">Filter lists</a> covers what the apps go online for by themselves, and <a href="#windows">ad150 for Windows</a> its check for a new version.</p>
   <ul class="toc">
     <li><a href="#chrome">ad150 for Chrome</a></li>
     <li><a href="#mac">ad150 for Mac</a></li>
+    <li><a href="#windows">ad150 for Windows</a></li>
     <li><a href="#lite">ad150 Lite</a></li>
     <li><a href="#lists">Filter lists</a></li>
     <li><a href="#website">This website</a></li>
@@ -50,8 +52,8 @@
       <li><strong>Your choices</strong>: whether ad150 is paused, and the sites where you switched it on or off. Chrome keeps these on your computer until you remove the extension.</li>
       <li><strong>A note in a page’s own temporary storage</strong>, on some sites that ask you to accept or pay. It lets ad150 finish with that banner, and goes when you close the tab.</li>
     </ul>
-    <h3>What it tells ad150 for Mac</h3>
-    <p>On a Mac, the extension tells the separate ad150 app, if you have it, that it is there and when it has dealt with a cookie banner. The message holds the browser’s name and whether the extension is on. It never says which site. It is addressed to 192.0.2.150, which is reserved for examples and belongs to nobody. The app answers it on your Mac. Without the app, nobody does.</p>
+    <h3>What it tells ad150 for Mac or Windows</h3>
+    <p>On a Mac or a Windows PC, the extension tells the separate ad150 app, if you have it, that it is there and when it has dealt with a cookie banner. The message holds the browser’s name and whether the extension is on. It never says which site. It is addressed to 192.0.2.150, which is reserved for examples and belongs to nobody. The app answers it on your computer. Without the app, nobody does.</p>
     <h3>Sharing</h3>
     <p>Nothing is sold, shared or passed to anyone. The use of information received from Chrome’s APIs adheres to the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Chrome Web Store User Data Policy</a>, including the Limited Use requirements.</p>
   </section>
@@ -81,6 +83,29 @@
     </ul>
   </section>
 
+  <section id="windows">
+    <h2>ad150 for Windows</h2>
+    <p>The Windows version blocks ads in Chrome and Edge. To do that it decrypts their traffic, on your PC and nowhere else.</p>
+    <h3>What it reads, on your PC only</h3>
+    <ul>
+      <li><strong>The secure traffic of Chrome and Edge.</strong> It compares the address of each request with the filter lists. It then blocks the request, or passes it on to the site it was meant for. Neither addresses nor pages are saved, or sent anywhere else.</li>
+      <li><strong>The pages those browsers load.</strong> Some ads can’t be blocked by their address, such as those in YouTube videos. For those, ad150 adds uBlock Origin’s scripts to a page as it passes. They run in the page, on your PC, and take the ads out of what the site sends. Nothing they read is saved or sent anywhere.</li>
+    </ul>
+    <h3>Windows’ proxy setting, and other programs</h3>
+    <p>While ad150 is on, it sets Windows’ proxy setting for your account to a script on your own PC, so that connections come to it. It puts the setting back when you pause it, quit it or choose Remove. Other programs that follow the setting connect through ad150 too. It does not decrypt them: it passes them on as they are, and saves nothing about them.</p>
+    <h3>What it never decrypts</h3>
+    <p>The same built-in list of banking, health and government sites as on a Mac, which is not complete. If ad150 can’t confirm that a site’s own certificate is good, it does not decrypt that connection either, and your browser judges the site.</p>
+    <h3>The certificate</h3>
+    <p>Decrypting needs a certificate that Windows trusts for your account, and Windows asks you before it is added. ad150 makes it on your PC. Its key is kept in Windows’ own key store, marked so that it can’t be copied out. Remove, in ad150’s window, takes back the certificate and the proxy setting, and deletes the key and the filter lists it has fetched. Windows asks you again before it deletes the certificate. Uninstalling does the same, and deletes what is listed below too.</p>
+    <h3>Looking for a new version</h3>
+    <p>Once a day, and when you press Check Now, ad150 asks this website for a small file that says which version is the newest. The site sees an ordinary request: your internet address, and that the program asking is called “ad150”. It says nothing about the sites you visit. You can switch this off in ad150’s window.</p>
+    <h3>What it keeps on your PC</h3>
+    <ul>
+      <li>Your settings, including any filter lists you add, and copies of the lists.</li>
+      <li>How many requests were blocked and cookie banners handled on each of up to 30 days. These are numbers only, never sites.</li>
+    </ul>
+  </section>
+
   <section id="lite">
     <h2>ad150 Lite</h2>
     <p>Lite blocks ads in Safari. It decrypts nothing and does not see your connections. Safari does the blocking, by rules that Lite writes from the filter lists.</p>
@@ -98,20 +123,20 @@
   </section>
 
   <section id="lists">
-    <h2>Filter lists, in both Mac apps</h2>
-    <p>Both Mac apps fetch their filter lists over HTTPS, and again when a list is due for an update or you press Update. The servers see an ordinary request: your internet address, which list is wanted, and that the program asking is called “ad150”. It says nothing about the sites you visit.</p>
+    <h2>Filter lists, in all three apps</h2>
+    <p>The apps for Mac and Windows fetch their filter lists over HTTPS, and again when a list is due for an update or you press Update. The servers see an ordinary request: your internet address, which list is wanted, and that the program asking is called “ad150”. It says nothing about the sites you visit.</p>
     <p>The included lists come from:</p>
     <ul>
       <li><code>ublockorigin.github.io</code>, or <code>ublockorigin.pages.dev</code> if that fails</li>
       <li><code>malware-filter.gitlab.io</code>, or <code>curbengh.github.io</code> if that fails</li>
       <li><code>pgl.yoyo.org</code></li>
     </ul>
-    <p>If you add a list from a URL, the app fetches it from that address in the same way, and the server there sees the same. A list you add from a file is copied on your Mac and not sent anywhere. A list you switch off is not fetched.</p>
+    <p>If you add a list from a URL, the app fetches it from that address in the same way, and the server there sees the same. A list you add from a file is copied on your computer and not sent anywhere. A list you switch off is not fetched.</p>
   </section>
 
   <section id="website">
     <h2>This website</h2>
-    <p>These pages set no cookies, have no analytics and load nothing from other companies. The site is hosted by Cloudflare, which sees an ordinary request for each page, as any web host does. The download buttons lead to GitHub and Google, which have privacy policies of their own. So does Buy Me a Coffee, where the link in ad150 for Mac leads.</p>
+    <p>These pages set no cookies, have no analytics and load nothing from other companies. The site is hosted by Cloudflare, which sees an ordinary request for each page, as any web host does. The Windows installer is downloaded from this site. The other download buttons lead to GitHub and Google, which have privacy policies of their own. So does Buy Me a Coffee, where the link in ad150 for Mac leads.</p>
   </section>
 
   <section id="contact">
