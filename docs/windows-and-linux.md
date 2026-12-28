@@ -214,8 +214,8 @@ Windows' own controls, through the `windows-sys` crate the adapter already had.
 - **"Automatically detect settings" stays as it was.** If a network does offer a proxy that way, Windows
   uses that one first, and ad150 is passed by.
 - **The extension is optional**, and is the Chrome Web Store one: cookie banners only. Add Extension opens
-  its page in that browser. It reports to the app as on the Mac, but see
-  [what is missing](#the-store-extension-on-windows).
+  its page in that browser. It reports to the app as on the Mac,
+  [from version 1.0.1](#the-store-extension-on-windows).
 - **There is no messaging host.** Turn On and Remove take away the registry keys an earlier version left.
 - **The certificate's key is in Windows' own keystore**, made there for this user and marked not to be
   copied out. Another program of the same user can still ask Windows to sign with it. Making a site's
@@ -386,9 +386,11 @@ the next one deletes, and Windows' own notes about programs that have been insta
 
 ### The store extension on Windows
 
-It refuses cookie banners, but tells only a Mac app that it is there: `store/background.js` asks for
-`os === "mac"`. So on Windows the app cannot show it or count banners. With `"win"` allowed too, in a
-temporary copy, both worked in Chrome. The published extension needs that change and a new submission.
+It refuses cookie banners in any version. Version 1.0.0 told only a Mac app that it is there:
+`store/background.js` asked for `os === "mac"`, so on Windows the app could not show it or count banners.
+From 1.0.1 it allows `"win"` too. Both worked in Chrome with a temporary copy that had the change. The
+app shows nothing of a copy older than that, so 1.0.1 has to be in the store:
+[how to publish it](../store/README.md#publishing-a-new-version).
 
 **Not there yet:**
 
