@@ -44,7 +44,7 @@ release, run the workflow by hand on `main`. ad150 Lite is only built, as it goe
 The release also gets the Linux version, as `ad150-linux-x64.tar.gz` and `ad150_VERSION_amd64.deb`,
 `ad150-chrome-extension.zip`, which is the cookie banner extension to
 [add by hand](store/README.md#adding-it-by-hand-while-the-store-has-not-approved-it) while the Chrome Web
-Store has not approved it, and `SHA256SUMS`. If Linux does not build, there is no release. It is not signed and needs no secrets, so a pull
+Store has not approved it, and `SHA256SUMS`. If Linux does not build, there is no release. Its programs are not signed and a pull request has no secrets, so a pull
 request that touches it builds the same files, and leaves them with the run. **Try the `.deb` on a real
 desktop before publishing:** the workflow only builds it. Windows has its place in the workflow, switched
 off until SignPath Foundation has agreed to sign it: [see below](#releasing-the-windows-app).
@@ -59,6 +59,15 @@ The signing needs a GitHub environment called `release`, open to `main` only, wi
 | `APP_PROFILE`, `NETWORK_PROFILE` | The Developer ID profiles for `com.ad150.mac` and `com.ad150.mac.Network`, in base64 |
 | `NOTARY_KEY` | The App Store Connect team key, as the text of its `.p8` file |
 | `NOTARY_KEY_ID`, `NOTARY_ISSUER` | The IDs beside that key |
+
+The Linux build of a release also has Mozilla sign the Firefox extension, with two secrets of the repository
+itself, not of the environment. They are the API credentials of an account at addons.mozilla.org. Without
+them, or if Mozilla does not sign, the release has the extension unsigned and the run has a warning:
+
+| Secret | What it is |
+| --- | --- |
+| `AMO_JWT_ISSUER` | The "JWT issuer" of those credentials |
+| `AMO_JWT_SECRET` | The "JWT secret" beside it |
 
 ### Releasing the Windows app
 

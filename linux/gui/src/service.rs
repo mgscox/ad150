@@ -42,9 +42,14 @@ impl Service {
         self.folder.join("extension")
     }
 
-    /// The file that Firefox is given, which takes another extension than the others.
-    pub fn firefox_extension(&self) -> PathBuf {
-        self.folder.join("extension-firefox/manifest.json")
+    /// The file that Firefox is given, which takes another extension than the others, and whether
+    /// Mozilla has signed it, so that Firefox keeps it. Only a release has that one.
+    pub fn firefox_extension(&self) -> (PathBuf, bool) {
+        let signed = self.folder.join("ad150-firefox.xpi");
+        match signed.is_file() {
+            true => (signed, true),
+            false => (self.folder.join("extension-firefox/manifest.json"), false),
+        }
     }
 
     /// How long after `start` it may take before `is_starting` knows.

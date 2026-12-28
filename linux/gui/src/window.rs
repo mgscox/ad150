@@ -292,7 +292,8 @@ impl Window {
     /// The extension is not in the Web Store, so the user has to add it by hand.
     fn explain_extension(&self) {
         let folder = self.service.extension().display().to_string();
-        let firefox = self.service.firefox_extension().display().to_string();
+        let (firefox, is_signed) = self.service.firefox_extension();
+        let firefox = firefox.display().to_string();
         let has_firefox = self.installed.iter().any(|name| name == "Firefox");
         let mut steps = format!(
             "In Chrome, Edge and Chromium:\n\
@@ -303,7 +304,15 @@ impl Window {
              {folder}\n\n\
              Then press the button “Open” or “Select”, not Enter, which may just close the window."
         );
-        if has_firefox {
+        if has_firefox && is_signed {
+            steps += &format!(
+                "\n\nIn Firefox, and again after each newer version of ad150, as Firefox keeps the one it has:\n\
+                 1. Press Ctrl+O. In the window that opens, press Ctrl+L and paste this file:\n\n\
+                 {firefox}\n\n\
+                 Then press the button “Open”.\n\
+                 2. Press “Add” when Firefox asks."
+            );
+        } else if has_firefox {
             steps += &format!(
                 "\n\nIn Firefox, each time it is opened, as it forgets the extension when it closes:\n\
                  1. Go to about:debugging, and press “This Firefox”.\n\
