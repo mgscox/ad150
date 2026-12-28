@@ -126,7 +126,7 @@ Found while building it ([what was tested](windows-and-linux.md)):
 
 | Field | Value |
 | --- | --- |
-| Package URL | `https://ad150.app/download/ad150-setup-VERSION-x64.exe`, as in `windows.json` |
+| Package URL | `https://ad150.app/download/vVERSION/ad150-setup-VERSION-x64.exe`, as in `windows.json`. It redirects to the GitHub release: if the Store wants no redirect, give it the address it leads to |
 | Architecture | x64 |
 | App type | EXE |
 | Installer parameters | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` |
@@ -147,7 +147,7 @@ its certificate, so ask reviewers in the notes to uninstall from Windows' settin
 1. The account, and with it the publisher's name.
 2. The certificate, and the vendor's step in the workflow.
 3. The privacy policy page. It has to say that the app asks ad150.app for a new version once a day.
-4. The upload of `windows.json` and the installer. Until then the app says that it could not find out.
+4. A published GitHub release with `windows.json` and the installer in it. Until then the app says that it could not find out.
 5. The clean PCs, the real settings and Microsoft Defender, as under 5 above.
 
 ## Not known yet

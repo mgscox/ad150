@@ -273,5 +273,15 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
+          # https://ad150.app sends the Windows app and its downloads to the latest release, so every
+          # release has the Windows files. If this run built none, they are the last release's.
+          if [ ! -e files/windows.json ]; then
+            gh release download --pattern windows.json --pattern 'ad150-setup-*-x64.exe' --dir files ||
+              echo "::warning::The last release has no Windows files to carry over. Add them to this draft before publishing it."
+          fi
+          # Under a name without the version, for the site's Download for Windows buttons.
+          for installer in files/ad150-setup-*-x64.exe; do
+            if [ -e "$installer" ]; then cp "$installer" files/ad150-setup-x64.exe; fi
+          done
           (cd files && sha256sum -- * > SHA256SUMS)
           gh release create "v$VERSION" files/* --draft --target "$GITHUB_SHA" --title "ad150 $VERSION" --generate-notes

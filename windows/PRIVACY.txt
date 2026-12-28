@@ -20,8 +20,9 @@ content, no usage figures.
 It goes online by itself for two things:
 
 - Filter lists, from the servers that publish them.
-- Once a day, a small file that says which version of ad150 is the newest. It comes from
-  https://ad150.app. A switch in ad150's window stops this.
+- Once a day, a small file that says which version of ad150 is the newest. It is asked of
+  https://ad150.app, which sends the request on to GitHub, where the versions are kept. A switch in
+  ad150's window stops this.
 
 Those servers see an ordinary request: your internet address, and that the program asking is called
 "ad150". It says nothing about the sites you visit.

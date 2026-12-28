@@ -1,6 +1,7 @@
 # Builds the installer and the file that tells ad150 about a new version. Installs nothing.
 #   powershell -ExecutionPolicy Bypass -File windows\build.ps1
-# Both go in windows\build\upload, laid out as on https://ad150.app: see Releasing in README.md.
+# Both go in windows\build\upload, and from there into the GitHub release, where https://ad150.app sends
+# whoever asks it for them: see Releasing in README.md.
 #
 # Needs Rust, Node, Inno Setup 6, and what aws-lc-sys builds with: Visual Studio's C++ tools, CMake and NASM.
 #
@@ -140,7 +141,8 @@ $version = (Get-Item (Join-Path $app 'ad150.exe')).VersionInfo.ProductVersion
 # What app\src\releases.rs reads. The last two are for whoever wants to check a download.
 $latest = [ordered]@{
     version = $version
-    download = "$site/download/$($installer.Name)"
+    # The app opens only addresses on ad150.app. site\_redirects sends this one on to the release.
+    download = "$site/download/v$version/$($installer.Name)"
     size = $installer.Length
     sha256 = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower()
 }
