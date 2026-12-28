@@ -4,7 +4,7 @@ Looked at on 24 December 2026, before writing an installer. **The engine and the
 now build, pass their tests and work with Chrome and Edge on Windows 11** (28 December 2026).
 [The Windows app](#the-windows-app) and [its installer](#the-installer) followed the same day. Nothing is
 signed yet. **The Linux version works** since that day too: it has an installer, but no
-window. See [Linux, as built](#linux-as-built). It has not been released.
+window. See [Linux, as built](#linux-as-built). It is in the release workflow, and has not been released.
 
 **Windows next, Linux later**, as the PRD says. Windows needs more code, but Chrome and the
 certificate store behave much as on a Mac. Linux needs less code, but cannot be as
@@ -72,8 +72,9 @@ connection, but whether to let that process in is shared code.
 
 ### Its installer
 
-`linux/build.sh` makes one download with everything in it, and `install.sh` in there sets it up for
-one user, without root. `linux/test/test.sh` tries all of this in containers.
+`linux/build.sh` makes an archive with everything in it, and `install.sh` in there sets it up for
+one user, without root. It also makes [a package](#its-package). `linux/test/test.sh` tries all of this in
+containers.
 
 - **Chrome, Edge and Chromium all accept a certificate from the user's own database**, with no flag, and
   stop once it is taken out. They were Chrome 159, Edge 159 and Chromium 156.
@@ -99,15 +100,64 @@ one user, without root. `linux/test/test.sh` tries all of this in containers.
   extension stays in the browser until the user removes it, and does nothing.
 - Built on Debian 12, it needs glibc 2.34 or later.
 - **Tried by hand on one real desktop:** Ubuntu 26.04 with Chrome 159, on 28 December 2026. It
-  installed, paired, and a news site loaded without ads. Other systems and desktops have only been
-  tried in containers, or not at all.
+  installed, paired, and a news site loaded without ads. A later build was then installed over it:
+  it kept its certificate, Chrome paired again by itself within a minute, and after the extension was
+  reloaded YouTube played without its video ads. Edge, `uninstall.sh` and a restart of the computer
+  have not been tried there. Other systems and desktops have only been tried in containers, or not
+  at all.
+- **Installing over an older one prints a warning from systemd**, that the service's file changed on
+  disk. It is harmless: `install.sh` reloads it straight after.
+
+### Its package
+
+`ad150_VERSION_amd64.deb` is for everyone on a computer with Debian, Ubuntu or Mint. `linux/deb/` has what
+only the package needs; the rest it shares with the archive.
+
+- **The files are root's**, in `/opt/ad150`. What ad150 makes is still each user's own: the certificate,
+  its key and the lists, in `~/.local/share/ad150`. Every user has another certificate.
+- **The browsers find the host** through `/etc/opt/chrome`, `/etc/opt/edge` and `/etc/chromium`, in
+  `native-messaging-hosts`. These are links to one file, as `dpkg` leaves real files in `/etc` behind.
+- **It starts for every user**, with a link in `/usr/lib/systemd/user/default.target.wants`. Whoever is
+  logged in gets it at once. Without systemd, `/etc/xdg/autostart` starts it at the next login. It never
+  runs as root, or for the login screen and other accounts of the system.
+- **`user.sh` does what has to be done for a user, as that user.** The service has it put the certificate in
+  the user's database, for websites only, each time it starts. If it is there already, nothing changes.
+- **So every user's browsers accept a certificate, also those of someone who never adds the extension.** The
+  README says how one user opts out.
+- **Removing takes it all back, on `remove` and not only on `purge`:** for each user, as that user, the trust
+  goes first, then the program, the key and the lists. Debian's custom is to leave what users have. A key
+  that can pose as any site is worse to leave than a list that has to be fetched again.
+- **If a certificate can neither be taken out nor lose its key, the package stays installed**, and says for whom.
+  Deleting that key by hand is enough to go on.
+- **What it cannot do:** reach a home folder that is not there or is locked at that moment. It names each one that it knows of.
+  `apt purge` afterwards looks again, and deletes the key. A user from a company's directory who is
+  neither listed by the system, nor logged in, nor has a folder in `/home`, is missed without a word.
+- **An upgrade keeps the certificates**, has systemd read the service anew, and starts the new version for
+  everyone who is logged in, except those who masked the service.
+- **A copy from the archive wins.** systemd and the browsers look in the home folder first, so the package
+  leaves such a user alone, says so, and does not remove that copy's certificate either. The
+  archive's `install.sh` refuses where the package is.
+- **After changing from the archive to the package,** a Chrome 159 that stayed open paired with the package by
+  itself. It also accepts a new certificate without a restart. The extension still has to be added again,
+  as the folder it was loaded from is gone.
+- **It does not add the extension**, and leaves the browsers' policies alone.
+
+**Tried on 28 December 2026** in Debian 12 containers, with and without systemd, in Chrome 159, Edge 159 and
+Chromium 156: installing, upgrading, removing and purging, with seven users. An open Chrome went on without ad150
+once the package was removed. On Ubuntu 26.04 it was installed after the archive's copy was removed: the
+service ran, the certificate was accepted for websites only, and the Chrome that was open paired. **Not
+tried:** other desktops, a desktop without systemd, encrypted home folders, and a company's directory of users.
+
+`lintian` has two complaints that stay: `dir-or-file-in-opt` and `dir-or-file-in-etc-opt`. Debian's own
+packages may not use `/opt`, but it is the place for other people's, and Chrome and Edge look nowhere else
+than in `/etc/opt`.
 
 ## What it means for the installer
 
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
 | Trusting the certificate | Keychain | Current User > Trusted Root, which Chrome reads | Chromium's own database, `~/.local/share/pki/nssdb`, or `~/.pki/nssdb` if there is one |
-| Telling Chrome about the host | A file in Chrome's folder | A registry key naming the file | A file in `~/.config/google-chrome` |
+| Telling Chrome about the host | A file in Chrome's folder | A registry key naming the file | A file in `~/.config/google-chrome`, or for everyone in `/etc/opt/chrome` |
 | Adding the extension | Web Store only, and the user confirms | Web Store only, and the user confirms | By hand, or a signed copy without asking ([above](#its-installer)) |
 | Starting at login | Login item | Startup entry | A systemd user service, or the desktop's autostart folder |
 
@@ -125,7 +175,8 @@ On Windows 11, 28 December 2026, with Chrome and Edge as installed and a throwaw
   without them.
 - **A browser is known by who signed its program and the name it was built with**, such as
   "Google LLC" and `chrome.exe`. Both are in `data/browsers.json`. See
-  [what that proves](#is-it-really-the-browser).
+  [what that proves](#is-it-really-the-browser). Chrome, Edge, Brave and Vivaldi are there.
+  [Opera is not](milestone-4-product.md#which-browsers).
 - **Admitting a connection takes 0.15 to 0.4 ms** with some 370 processes running, as measured on
   different runs. It took about 15 ms, nearly all of it spent listing the processes. The adapter now
   asks Windows who owns the one connection and who started that process.
@@ -255,6 +306,23 @@ changed by it later that day, on Windows 10 (above).
 | Another script in the test key | Not blocking, with its address. On again when it was gone |
 | Remove | Certificate, key, setting and sign-in entry gone |
 
+**Brave and Vivaldi,** on Windows 10 on 28 December 2026, installed for all users with `winget` and run without
+a window and with throwaway profiles, with ad150 turned on for real:
+
+| | example.com's certificate | Its `/js/flyad.js`, which a list blocks |
+| --- | --- | --- |
+| Brave, Vivaldi, Chrome and Edge | ad150's | 403, from ad150 |
+| Opera, which ad150 does not know | The site's own | 404, from the site |
+| `curl` through the proxy | The site's own | 404, from the site |
+
+PayPal went direct in all of them. In each, the network process was a direct child of the browser and ran the same
+program. The window's list named the four that were filtered. Not tried: ad150's extension in Brave or Vivaldi, and
+how Brave's own blocker and ad150's get on. What Brave stops itself should never reach ad150, or its count.
+
+**Defender took an earlier build of 0.1.2 for a trojan** on that PC, that same morning: `Bearfoos.A!ml`, which is a
+guess by its model and not a known program. It stopped ad150, and deleted the program and its shortcut. The proxy
+setting stayed, and browsers went direct. The builds are not signed, which makes that more likely.
+
 **Not tried with it:** a company proxy, a proxy found by the network, signing out
 with it on, Add Extension, and apps from the Microsoft Store, which Windows may keep from reaching a proxy
 on the same PC. They should go direct.
@@ -338,7 +406,7 @@ temporary copy, both worked in Chrome. The published extension needs that change
 2. ~~Answer the Windows questions.~~ Done, on another machine than the VM below.
 3. ~~Write the Windows parts~~, then run the Chrome tests and the bad-certificate comparison there.
 4. ~~Write the Windows app and its installer.~~ Done, apart from a signature.
-5. ~~The engine on Linux, with an answer for revoked certificates, and its installer.~~ Done. A release,
+5. ~~The engine on Linux, with an answer for revoked certificates, and its installer and package.~~ Done. A release,
    a window and an icon are not.
 
 ## Where to test Windows

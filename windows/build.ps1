@@ -107,7 +107,10 @@ if ($Stage -eq 'Programs') {
     # Told where a signed uninstaller is to be, Inno Setup writes it there unsigned and stops with an
     # error, for someone to sign it. The installer stage finds it there by the same name.
     & $iscc @options "/DUninstaller=$unsigned" $script
-    if (-not (Test-Path (Join-Path $unsigned 'uninst-*.e32'))) { throw 'Inno Setup left no uninstaller to sign' }
+    $uninstaller = @(Get-Item (Join-Path $unsigned 'uninst-*.e32'))
+    if ($uninstaller.Count -ne 1) { throw "Inno Setup left $($uninstaller.Count) uninstallers to sign, not one" }
+    # SignPath knows a program by the end of its name.
+    Rename-Item -LiteralPath $uninstaller[0].FullName -NewName ($uninstaller[0].Name + '.exe')
     Get-ChildItem $unsigned -File | Select-Object FullName, Length | Format-List
     # Not Inno Setup's, which GitHub would take for this script's.
     exit 0
@@ -118,8 +121,13 @@ if ($Stage -eq 'Latest') {
 } else {
     if ($Stage -eq 'Installer') {
         $programs = Join-Path $signed 'programs'
-        Copy-Item (Find-Signed $programs 'ad150.exe').FullName $app -Force
-        $options += "/DUninstaller=$((Find-Signed $programs 'uninst-*.e32').DirectoryName)"
+        Copy-Item -LiteralPath (Find-Signed $programs 'ad150.exe').FullName $app -Force
+        # Under the name that Inno Setup gave it, and looks for.
+        $uninstaller = Find-Signed $programs 'uninst-*.e32.exe'
+        $named = Join-Path $signed 'uninstaller'
+        New-Item $named -ItemType Directory -Force | Out-Null
+        Copy-Item -LiteralPath $uninstaller.FullName (Join-Path $named $uninstaller.BaseName) -Force
+        $options += "/DUninstaller=$named"
     }
     if ($Thumbprint) {
         Invoke-Checked $signtool @sign (Join-Path $app 'ad150.exe')

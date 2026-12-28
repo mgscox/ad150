@@ -37,10 +37,10 @@ extension Blocker {
 extension Blocker.State {
     var symbol: String {
         switch self {
-        case .new, .asking, .confirming, .starting: "shield"
-        case .blocking: "shield.lefthalf.filled"
-        case .paused, .removing: "shield.slash"
-        case .failed: "exclamationmark.shield"
+        case .new, .asking, .confirming, .starting: "xmark.rectangle"
+        case .blocking: "xmark.rectangle.fill"
+        case .paused, .removing: "rectangle.slash"
+        case .failed: "exclamationmark.triangle"
         }
     }
 
@@ -122,7 +122,7 @@ extension Color {
     }
 }
 
-/// The shield in its rings: the state at a glance.
+/// The mark in its rings: the state at a glance.
 struct Emblem: View {
     var state: Blocker.State
     var size: CGFloat = 112

@@ -30,6 +30,8 @@ use tokio::{
 
 /// As many headers as Chrome takes.
 const HEADER_COUNT: usize = 256;
+/// Which browser it is, from the Mac app's network extension, the only one that `converse` serves.
+const BROWSER: &str = "ad150-browser";
 
 pub struct Proxy {
     pub filters: Arc<Filters>,
@@ -73,7 +75,7 @@ impl Proxy {
 
     /// Serves one connection from a browser already known to be welcome.
     pub async fn converse(self: Arc<Self>, stream: impl AsyncRead + AsyncWrite + Send + Unpin + 'static) {
-        self.converse_with(Caller::Browser, stream).await;
+        self.converse_with(Caller::Browser(None), stream).await;
     }
 
     async fn converse_with(
@@ -123,9 +125,16 @@ impl Proxy {
         if request.method() == Method::CONNECT {
             let port = request.uri().port_u16().unwrap_or(443);
             if let Some(extensions) = self.extensions.clone().filter(|_| host == extension::HOST) {
+                let browser = match &conversation.caller {
+                    Caller::Browser(Some(name)) => Some(name.clone()),
+                    _ => {
+                        request.headers().get(BROWSER).and_then(|name| name.to_str().ok()).map(str::to_owned)
+                    }
+                };
+                let extension = Some((extensions, browser));
                 tokio::spawn(async move {
                     if let Ok(client) = hyper::upgrade::on(request).await {
-                        let _ = intercept::stand_in(&self.authority, client, &host, Some(extensions)).await;
+                        let _ = intercept::stand_in(&self.authority, client, &host, extension).await;
                     }
                 });
                 return empty(StatusCode::OK);

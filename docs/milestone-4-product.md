@@ -93,16 +93,36 @@ notarised also works, installed from a zip as a download.
 ## Which browsers
 
 `ad150-app` serves the browsers in `app/data/browsers.json`, each known by its developer's
-signature: Google Chrome and Microsoft Edge, in all their release channels. To allow another
-one built on Chromium, put a `browsers.json` of the same shape in
+signature:
+
+| | Mac | Windows |
+| --- | --- | --- |
+| Google Chrome, Microsoft Edge | All release channels | All release channels |
+| Brave | Release, Beta and Nightly | Release |
+| Vivaldi | Release | Release |
+| Arc | Release | No |
+
+To allow another one built on Chromium, put a `browsers.json` of the same shape in
 `~/Library/Application Support/ad150` and start ad150 again. A file with a mistake in it is
 ignored, and `ad150-app` prints why.
 
 - **The Mac app has the same list, and Safari.** It does not read `browsers.json` from that
   folder.
-- **Blocking in Chrome and Edge has not been tried in the Mac app** with its certificate trusted. In
-  Chrome, only the extension's link to the app has. Edge's
-  identifiers come from Homebrew's package and its team from other Microsoft apps.
+- **Blocking in Chrome, Edge, Brave, Vivaldi and Arc has not been tried in the Mac app** with its
+  certificate trusted. In Chrome, only the extension's link to the app has. Edge's identifiers come from Homebrew's package and its team from other Microsoft apps.
+- **An entry is only as good as where it came from**, since ad150 decrypts for whatever matches it. Those for
+  Brave, Vivaldi and Arc were read on 28 December 2026 from what their makers offer for download: on a Mac with
+  `codesign` and `spctl`, which also said that Apple had notarised them, and on Windows from the installed
+  program's signature. The whole requirement was then checked against each app and its helper.
+- **Arc has two identifiers** because its helper, which makes its connections, spells the name with a small b.
+- **Left out: Opera.** On Windows its program does not say what it was called when it was built, which is half of
+  what ad150 goes by. On a Mac it could be told apart, but its built-in VPN is a proxy on port 443. ad150 would
+  decrypt the connection to it, and turn down what is asked for inside. Also left out, as no copy was looked at:
+  Vivaldi's snapshots, and Arc on Windows.
+- **Brave expects certain keys for its own services**, beyond Chrome's list. ad150 does not have those, so it
+  checks these sites as it does any other.
+- **The extension takes every browser but Edge for Chrome**, and says so to the app. The app goes by the browser
+  that the message came from instead, so that needs no new version of the extension.
 
 ## Page scripts without an extension: done
 

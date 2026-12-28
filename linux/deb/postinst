@@ -1,0 +1,29 @@
+#!/bin/sh
+# Starts ad150 for everyone who is logged in. The others get it when they log in: the package has the link
+# that systemd goes by, and an entry in /etc/xdg/autostart for desktops without systemd.
+set -e
+# After a removal that failed, too: the package is still here, so it goes on.
+case $1 in configure | abort-remove) ;; *) exit 0 ;; esac
+# shellcheck source=linux/deb/users.sh
+. /opt/ad150/users.sh
+rm -f "$removing"
+
+while IFS=: read -r name uid home _; do
+  # One user's trouble does not make the installation fail.
+  if [ -n "$name" ] && has_manager "$uid"; then as_user "$name" "$uid" "$home" /opt/ad150/user.sh restart || :; fi
+done <<END
+$(people)
+END
+
+if [ "$1" = configure ]; then
+  echo "
+ad150 runs for every user of this computer, from their next login if not already. It blocks nothing
+until a user adds its extension to the browser. That has to be done by hand:
+  1. Close the browser if it is open, and open it again.
+  2. Go to chrome://extensions, or edge://extensions in Edge.
+  3. If ad150 is there from an earlier version of this package, press the round arrow on it, or
+     \"Reload\" in Edge. That is all. If it is there from ad150's archive, remove it.
+  4. Turn on \"Developer mode\", and leave it on.
+  5. Press \"Load unpacked\", and choose the folder /opt/ad150/extension
+This is also in /opt/ad150/README.txt."
+fi

@@ -1,0 +1,16 @@
+# The package has a link to this in default.target.wants, which starts it for every user who logs in.
+# So it needs no [Install] part, and whoever does not want it masks it.
+[Unit]
+Description=ad150, which blocks ads in Chrome, Edge and Chromium
+Documentation=file:///opt/ad150/README.txt
+ConditionUser=!@system
+
+[Service]
+ExecCondition=/opt/ad150/user.sh may-start
+ExecStart=/opt/ad150/app.sh
+# Without the certificate accepted ad150 still runs, and the journal says what went wrong.
+ExecStartPost=-/opt/ad150/user.sh trust
+# The extension ends an app that hangs, and counts on a new one.
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes

@@ -1,6 +1,7 @@
 # ad150
 
-Ad blocker for Safari, Chrome and Edge, as a Mac app, and for Chrome and Edge as a Windows app. It decrypts the browser's traffic on the computer itself, blocks by
+Ad blocker for Chromium-based browsers including Chrome, Edge and Brave, as a Mac app and a Windows app, and for Safari on a Mac.
+[Which browsers it knows](docs/milestone-4-product.md#which-browsers). It decrypts the browser's traffic on the computer itself, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
 **ad150 Lite** is a second version, for the App Store: Safari only, with no decryption and nothing
@@ -17,7 +18,7 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | `app/` | Rust. The blocker, as a library for the Mac app's network extension. Also `ad150-app`, the same as a local proxy, and `ad150-host`, the native messaging host Chrome starts for it |
 | `windows/` | The Windows app: a window and an icon in the notification area, with the blocker inside. Rust |
 | `mac/` | The Mac app: a window, a system bar icon, the network extension that blocks, and the Safari extension. Swift. Both versions share all but an engine each |
-| `linux/` | The Linux version: what puts `ad150-app`, `ad150-host` and the extension into a download, installs them and removes them. [How it works](docs/windows-and-linux.md#linux-as-built) |
+| `linux/` | The Linux version: what puts `ad150-app`, `ad150-host` and the extension into an archive and a `.deb`, installs them and removes them. [How it works](docs/windows-and-linux.md#linux-as-built) |
 | `extension/` | Manifest V3 extension: PAC routing, hiding ads, page scripts, the popup. GPLv3 |
 | `store/` | The Chrome Web Store version: cookie banners only, sharing its code with `extension/`. [How to publish it](store/README.md) |
 | `store/lite/` | What the App Store gets of ad150 Lite: the text, pictures and answers. [How to send it](store/lite/README.md) |
@@ -34,8 +35,12 @@ merge it. [The release workflow](.github/workflows/release.yml) then builds both
 and notarises the full one, and drafts a GitHub release with it. Try that download before publishing
 it: <https://ad150.app> links to `ad150.zip` in the latest release. To try the signing without a
 release, run the workflow by hand on `main`. ad150 Lite is only built, as it goes to the App Store.
-Linux has its place in the workflow, switched off, as it has not been released. Windows has too, until
-SignPath Foundation has agreed to sign it: [see below](#releasing-the-windows-app).
+
+The release also gets the Linux version, as `ad150-linux-x64.tar.gz` and `ad150_VERSION_amd64.deb`, and
+`SHA256SUMS`. If Linux does not build, there is no release. It is not signed and needs no secrets, so a pull
+request that touches it builds the same files, and leaves them with the run. **Try the `.deb` on a real
+desktop before publishing:** the workflow only builds it. Windows has its place in the workflow, switched
+off until SignPath Foundation has agreed to sign it: [see below](#releasing-the-windows-app).
 
 The signing needs a GitHub environment called `release`, open to `main` only, with these secrets.
 `base64 -i FILE | gh secret set NAME --env release` puts a file in without showing it:
@@ -137,7 +142,7 @@ installs nothing:
     powershell -ExecutionPolicy Bypass -File windows\build.ps1
 
 Run it, open ad150 and click Turn On. It becomes
-the proxy in Windows' settings and filters Chrome and Edge only. The Chrome Web Store extension is
+the proxy in Windows' settings and filters Chrome, Edge, Brave and Vivaldi only. The Chrome Web Store extension is
 optional, for cookie banners. The tests, which leave this PC's trusted certificates and proxy alone:
 
     cd app
@@ -148,16 +153,17 @@ optional, for cookie banners. The tests, which leave this PC's trusted certifica
 ## The Linux version
 
 For Chrome, Edge and Chromium on 64-bit Intel or AMD computers, without a window or an icon yet. This
-builds `linux/dist/ad150-linux-x64.tar.gz` on such a computer, with Rust, cmake, clang and Node 20.11 or
-later. Build it on Debian 12, as a newer system makes programs that do not run on older ones:
+builds `ad150-linux-x64.tar.gz`, for one user, and `ad150_VERSION_amd64.deb`, for everyone on a computer
+with Debian or Ubuntu, both in `linux/dist`. It needs such a computer, with Rust, cmake, clang, dpkg-dev and
+Node 20.11 or later. Build it on Debian 12, as a newer system makes programs that do not run on older ones:
 
     linux/build.sh
 
-To install it, unpack that and run `install.sh` as yourself. [Its README](linux/README.txt) says what it
-puts where. The extension has to be added by hand.
+To install it, unpack the first and run `install.sh` as yourself, or run `sudo apt install` with the path to
+the second. [Its README](linux/README.txt) says what each puts where. The extension has to be added by hand.
 
-This installs, updates and removes it in containers, and tries it in all three browsers each time. It
-needs Docker and the internet, and takes about 15 minutes:
+This installs, updates and removes both in containers, and tries them in all three browsers each time. It
+needs Docker and the internet, and takes about half an hour:
 
     linux/test/test.sh
 

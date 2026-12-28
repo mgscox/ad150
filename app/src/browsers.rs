@@ -45,11 +45,33 @@ mod tests {
     mod cases {
         use super::Browser;
 
-        pub const KNOWN: [&str; 2] = match cfg!(windows) {
-            true => ["chrome.exe", "msedge.exe"],
-            false => ["com.google.Chrome", "com.microsoft.edgemac"],
+        /// Who has to have signed each, too.
+        pub const KNOWN: &[(&str, &str)] = match cfg!(windows) {
+            true => &[
+                ("Google LLC", "chrome.exe"),
+                ("Microsoft Corporation", "msedge.exe"),
+                ("Brave Software, Inc.", "brave.exe"),
+                ("Vivaldi Technologies AS", "vivaldi.exe"),
+            ],
+            false => &[
+                ("EQHXZ8M8AV", "com.google.Chrome"),
+                ("UBF8T346G9", "com.microsoft.edgemac"),
+                ("KL8N8XSYF4", "com.brave.Browser"),
+                ("KL8N8XSYF4", "com.brave.Browser.beta"),
+                ("KL8N8XSYF4", "com.brave.Browser.nightly"),
+                ("4XF3XNRN6Y", "com.vivaldi.Vivaldi"),
+                ("S6N382Y83G", "company.thebrowser.Browser"),
+                // Arc's helper, which makes its connections, spells it this way.
+                ("S6N382Y83G", "company.thebrowser.browser"),
+            ],
         };
-        pub const UNKNOWN: [&str; 2] = ["org.chromium.Chromium", "com.google.chrome.for.testing"];
+        pub const UNKNOWN: &[&str] = &[
+            "org.chromium.Chromium",
+            "com.google.chrome.for.testing",
+            "com.operasoftware.Opera",
+            "opera.exe",
+            "chrome_proxy.exe",
+        ];
         pub const WRONG: [&str; 3] = [
             r#"{"team": "", "identifiers": ["com.example.b"]}"#,
             match cfg!(windows) {
@@ -71,16 +93,24 @@ mod tests {
         pub fn names(browser: &Browser) -> Vec<&str> {
             browser.identifiers.iter().map(String::as_str).collect()
         }
+
+        pub fn signer(browser: &Browser) -> &str {
+            &browser.team
+        }
     }
 
     #[cfg(target_os = "linux")]
     mod cases {
         use super::Browser;
 
-        pub const KNOWN: [&str; 3] =
-            ["/opt/google/chrome/chrome", "/opt/microsoft/msedge/msedge", "/usr/lib/chromium/chromium"];
+        /// Nobody signs them here.
+        pub const KNOWN: &[(&str, &str)] = &[
+            ("", "/opt/google/chrome/chrome"),
+            ("", "/opt/microsoft/msedge/msedge"),
+            ("", "/usr/lib/chromium/chromium"),
+        ];
         // The first is a script, which is not what runs in the end.
-        pub const UNKNOWN: [&str; 2] = ["/usr/bin/google-chrome", "/snap/bin/chromium"];
+        pub const UNKNOWN: &[&str] = &["/usr/bin/google-chrome", "/snap/bin/chromium"];
         pub const WRONG: [&str; 4] = [
             r#"{"paths": []}"#,
             r#"{"paths": ["opt/b"]}"#,
@@ -96,14 +126,23 @@ mod tests {
         pub fn names(browser: &Browser) -> Vec<&str> {
             browser.paths.iter().filter_map(|path| path.to_str()).collect()
         }
+
+        pub fn signer(_: &Browser) -> &str {
+            ""
+        }
     }
 
     #[test]
     fn knows_the_usual_browsers_and_nothing_else() {
         let browsers = Browsers::built_in();
-        let known = |name: &str| browsers.0.iter().any(|browser| cases::names(browser).contains(&name));
-        assert!(cases::KNOWN.into_iter().all(known));
-        assert!(!cases::UNKNOWN.into_iter().any(known));
+        let of =
+            |name: &str| browsers.0.iter().filter(|it| cases::names(it).contains(&name)).collect::<Vec<_>>();
+        for (signer, name) in cases::KNOWN {
+            assert!(matches!(*of(name), [browser] if cases::signer(browser) == *signer), "{name}");
+        }
+        for name in cases::UNKNOWN {
+            assert!(of(name).is_empty(), "{name}");
+        }
         assert!(browsers.find(std::process::id() as Pid).is_none());
         assert!(browsers.find(1).is_none());
     }

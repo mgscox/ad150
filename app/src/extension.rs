@@ -26,7 +26,7 @@ const ORIGINS: [&str; 2] = [
 ];
 const LARGEST: usize = 1024;
 /// Far more than there are browsers to name.
-const MOST: usize = 8;
+const MOST: usize = 16;
 
 /// What the extensions have said. Never which sites they were on.
 #[derive(Default)]
@@ -66,11 +66,14 @@ impl Extensions {
         heard.browsers.iter().map(entry).collect()
     }
 
-    fn hear(&self, message: &Value) -> bool {
+    /// `browser` is the one that it came from, if ad150 knows. It goes before what the extension says,
+    /// which takes every browser but Edge for Chrome.
+    fn hear(&self, message: &Value, browser: Option<&str>) -> bool {
         match message["ask"].as_str() {
             Some("handled") => self.handled(),
             Some("here") => {
-                let (Some(browser), Some(on)) = (message["browser"].as_str(), message["on"].as_bool()) else {
+                let browser = browser.or(message["browser"].as_str());
+                let (Some(browser), Some(on)) = (browser, message["on"].as_bool()) else {
                     return false;
                 };
                 let browsers = &mut self.0.lock().unwrap().browsers;
@@ -84,7 +87,7 @@ impl Extensions {
         true
     }
 
-    pub async fn answer(&self, request: Request<Incoming>) -> hyper::Response<Body> {
+    pub async fn answer(&self, request: Request<Incoming>, browser: Option<&str>) -> hyper::Response<Body> {
         let ours =
             request.method() == Method::POST && request.headers().get(header::ORIGIN).is_some_and(is_ours);
         if !ours {
@@ -94,7 +97,7 @@ impl Extensions {
             return empty(StatusCode::BAD_REQUEST);
         };
         match serde_json::from_slice(&body.to_bytes()) {
-            Ok(message) if self.hear(&message) => empty(StatusCode::OK),
+            Ok(message) if self.hear(&message, browser) => empty(StatusCode::OK),
             _ => empty(StatusCode::BAD_REQUEST),
         }
     }
@@ -133,15 +136,24 @@ mod tests {
     #[test]
     fn hears_only_what_it_knows() {
         let extensions = Extensions::default();
-        assert!(extensions.hear(&json!({"ask": "here", "browser": "Google Chrome", "on": true})));
-        assert!(extensions.hear(&json!({"ask": "here", "browser": "Google Chrome", "on": false})));
-        assert!(extensions.hear(&json!({"ask": "handled", "browser": "Google Chrome"})));
-        assert!(!extensions.hear(&json!({"ask": "here", "browser": "Google Chrome"})));
-        assert!(!extensions.hear(&json!({"ask": "page", "url": "https://site.test/"})));
+        assert!(extensions.hear(&json!({"ask": "here", "browser": "Google Chrome", "on": true}), None));
+        assert!(extensions.hear(&json!({"ask": "here", "browser": "Google Chrome", "on": false}), None));
+        assert!(extensions.hear(&json!({"ask": "handled", "browser": "Google Chrome"}), None));
+        assert!(!extensions.hear(&json!({"ask": "here", "browser": "Google Chrome"}), None));
+        assert!(!extensions.hear(&json!({"ask": "page", "url": "https://site.test/"}), None));
         assert_eq!(extensions.banners(), 1);
         assert_eq!(extensions.browsers(), [json!({"browser": "Google Chrome", "on": false, "ago": 0})]);
+        // Brave's says that it is in Chrome.
+        assert!(
+            extensions.hear(&json!({"ask": "here", "browser": "Google Chrome", "on": true}), Some("Brave"))
+        );
+        let both = [("Brave", true), ("Google Chrome", false)];
+        assert_eq!(
+            extensions.browsers(),
+            both.map(|(name, on)| json!({"browser": name, "on": on, "ago": 0}))
+        );
         for number in 0..20 {
-            extensions.hear(&json!({"ask": "here", "browser": number.to_string(), "on": true}));
+            extensions.hear(&json!({"ask": "here", "browser": number.to_string(), "on": true}), None);
         }
         assert_eq!(extensions.browsers().len(), MOST);
     }

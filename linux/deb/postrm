@@ -1,0 +1,26 @@
+#!/bin/sh
+# prerm has taken everything back by now. This has systemd forget the service, and on `purge` looks once
+# more for users whose home folder was not there then.
+set -e
+case $1 in remove | purge) ;; *) exit 0 ;; esac
+# @users.sh@
+
+# shellcheck disable=SC2154 # users.sh says what it is.
+rm -f "$removing"
+while IFS=: read -r name uid home _; do
+  [ -n "$name" ] || continue
+  if [ "$1" = remove ]; then
+    if has_manager "$uid"; then as_user "$name" "$uid" "$home" systemctl --user daemon-reload || :; fi
+  elif [ -d "$home" ]; then
+    # Not from under a copy of the user's own. certutil may be gone by now, but without its key the
+    # certificate is of no use to anyone.
+    # shellcheck disable=SC2016
+    as_user "$name" "$uid" "$home" sh -c '
+      data=$HOME/.local/share/ad150 cache=$HOME/.cache/ad150
+      if [ -e "$HOME/.local/lib/ad150/ad150-app" ]; then exit 0; fi
+      if [ ! -e "$data" ] && [ ! -e "$cache" ]; then exit 0; fi
+      rm -rf "$data" "$cache" && echo "Removed $data, with the key of ad150'\''s certificate in it"' || :
+  fi
+done <<END
+$(people)
+END
