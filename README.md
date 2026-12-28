@@ -1,6 +1,6 @@
 # ad150
 
-**ad150** is an Ad blocker for Safari and Chromium-based browsers including Chrome, Edge and Brave, and for Firefox, as a Mac app, a Windows app and a Linux version without a window, and for Safari on a Mac.
+**ad150** is an Ad blocker for Safari and Chromium-based browsers including Chrome, Edge and Brave, and for Firefox, as a Mac app, a Windows app and a Linux app, and for Safari on a Mac.
 [Which browsers it knows](docs/milestone-4-product.md#which-browsers). It decrypts the browser's traffic on the computer itself, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
@@ -14,7 +14,7 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 
 ## Build status
 - Mac is the leading development environment - all features are present in `ad150` which is available from [Ad150 Releases](https://github.com/mgscox/ad150/releases). The `ad150 Lite` version for Safari available in the Apple App Store is constrained by Apple's limitations on store-based apps.
-- [Windows 10/11 and Linux](docs/windows-and-linux.md): both built. Windows installer is not currently signed (work-in-progress), and Linux has no GUI but a `.deb` version is available from [Ad150 Releases](https://github.com/mgscox/ad150/releases).
+- [Windows 10/11 and Linux](docs/windows-and-linux.md): both built. Windows installer is not currently signed (work-in-progress), and Linux has a window of its own, as a `.deb` and an archive from [Ad150 Releases](https://github.com/mgscox/ad150/releases). The window is in releases after 0.1.2.
 
 ## Structure
 
