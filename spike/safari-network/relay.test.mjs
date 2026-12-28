@@ -117,7 +117,8 @@ describe("the network extension's relay", { timeout: 60_000 }, () => {
       assert.fail(JSON.stringify(await report()));
     };
     const choose = (on) => world.worker.evaluate(`chrome.storage.local.set({ rejectCookies: ${on} })`);
-    const said = (on) => ({ extensions: [entry] }) => entry?.browser === "Google Chrome" && entry.on === on;
+    // The extension says "Google Chrome" in Brave too, and the network extension knows better.
+    const said = (on) => ({ extensions: [entry] }) => entry?.browser === "Brave" && entry.on === on;
     await choose(false);
     await until(said(false));
     await choose(true);

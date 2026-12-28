@@ -9,6 +9,21 @@
       "name": "Microsoft Edge",
       "team": "UBF8T346G9",
       "identifiers": ["com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary"]
+    },
+    {
+      "name": "Brave",
+      "team": "KL8N8XSYF4",
+      "identifiers": ["com.brave.Browser", "com.brave.Browser.beta", "com.brave.Browser.nightly"]
+    },
+    {
+      "name": "Vivaldi",
+      "team": "4XF3XNRN6Y",
+      "identifiers": ["com.vivaldi.Vivaldi"]
+    },
+    {
+      "name": "Arc",
+      "team": "S6N382Y83G",
+      "identifiers": ["company.thebrowser.Browser", "company.thebrowser.browser"]
     }
   ],
   "linux": [
@@ -35,6 +50,16 @@
       "name": "Microsoft Edge",
       "team": "Microsoft Corporation",
       "identifiers": ["msedge.exe"]
+    },
+    {
+      "name": "Brave",
+      "team": "Brave Software, Inc.",
+      "identifiers": ["brave.exe"]
+    },
+    {
+      "name": "Vivaldi",
+      "team": "Vivaldi Technologies AS",
+      "identifiers": ["vivaldi.exe"]
     }
   ]
 }

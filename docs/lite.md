@@ -4,7 +4,7 @@ Two Mac apps from one set of code. The full version is a download, and Lite is f
 
 | | ad150 | ad150 Lite |
 | --- | --- | --- |
-| Browsers | Safari, Chrome, Edge | Safari |
+| Browsers | Safari, Chrome, Edge, Brave, Vivaldi, Arc | Safari |
 | Who blocks | Our network extension, which decrypts | Safari, by rules we write for it |
 | Hides what is left, refuses cookie banners | Yes | Yes |
 | Page scripts | uBlock Origin's (GPLv3) | Our own |

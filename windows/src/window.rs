@@ -105,7 +105,7 @@ const DOWNLOAD: usize = 189;
 const OPEN: usize = 200;
 
 const PROMISED: [&str; 5] = [
-    "Blocks ads in Chrome and Edge",
+    "Blocks ads in Chrome, Edge, Brave and Vivaldi",
     "Reads secure pages, only on this PC",
     "Skips known banking and health sites",
     "Becomes Windows’ proxy, and leaves other apps alone",

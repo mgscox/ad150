@@ -1,14 +1,14 @@
 ad150 for Windows
 
-Blocks ads and trackers in Google Chrome and Microsoft Edge, on this PC.
+Blocks ads and trackers in Chromium-based browsers including Chrome, Edge and Brave, on this PC.
 
 1. Open ad150 from the Start menu.
 2. Click Turn On. Windows asks whether to trust a certificate called "ad150 local root".
    ad150 made it on this PC, and needs it to block ads on secure pages. Choose Yes.
 
 ad150 becomes the proxy in Windows' settings, and puts back what was there when you pause, quit or
-remove it. Only Chrome and Edge are filtered. Other programs pass through untouched. If you already
-use a proxy, as with some VPNs, ad150 leaves that alone and stays off.
+remove it. Only Chrome, Edge, Brave and Vivaldi are filtered. Other programs pass through
+untouched. If you already use a proxy, as with some VPNs, ad150 leaves that alone and stays off.
 
 A browser that was installed for you only is not supported: install it for all users of the PC.
 

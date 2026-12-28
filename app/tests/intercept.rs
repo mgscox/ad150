@@ -409,12 +409,12 @@ async fn shown_to(caller: Caller, name: &str) -> (Vec<u8>, Vec<u8>) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn as_the_proxy_of_the_pc_decrypts_browsers_only() {
-    let (shown, theirs) = shown_to(Caller::Browser, "site.test").await;
+    let (shown, theirs) = shown_to(Caller::Browser(None), "site.test").await;
     assert_ne!(shown, theirs);
     let (shown, theirs) = shown_to(Caller::Other, "site.test").await;
     assert_eq!(shown, theirs);
     // The script sends these past the proxy, but a browser might not go by it.
-    let (shown, theirs) = shown_to(Caller::Browser, "www.paypal.com").await;
+    let (shown, theirs) = shown_to(Caller::Browser(None), "www.paypal.com").await;
     assert_eq!(shown, theirs);
 }
 

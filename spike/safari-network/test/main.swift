@@ -28,7 +28,9 @@ listener.newConnectionHandler = { connection in
     let line = String(decoding: data ?? Data(), as: UTF8.self).split(separator: " ")
     guard line.count > 1, line[0] == "CONNECT", let relay = Relay(Handed(connection)) else { return connection.forceCancel() }
     let parts = line[1].split(separator: ":")
-    relay.start(host: String(parts[0]), port: String(parts[1]))
+    // The network extension says which browser it is, when that is ad150's extension in one.
+    let browser = parts[0] == "192.0.2.150" ? "Brave" : nil
+    relay.start(host: String(parts[0]), port: String(parts[1]), browser: browser)
   }
 }
 listener.stateUpdateHandler = { if $0 == .ready { print(#"{"event":"listening","port":\#(listener.port!.rawValue)}"#) } }
