@@ -64,14 +64,17 @@ public struct Edition: Sendable {
     var stopsOnQuit: Bool
     /// Whether to ask before opening at login, as the App Store wants. Otherwise turning it on is enough.
     var asksBeforeLogin: Bool
+    /// Whether it puts scripts into pages, which the user can then switch off.
+    var runsPageScripts: Bool
     /// Something the version would like the user to know of.
     var promo: (@MainActor @Sendable (Place) -> AnyView)?
 
     public init(
         name: String, promises: [Promise], approver: String, whilePaused: String, withoutLogin: String,
         choosesBrowsers: Bool, isRemovable: Bool, stopsOnQuit: Bool, asksBeforeLogin: Bool = false,
-        promo: (@MainActor @Sendable (Place) -> AnyView)? = nil
+        runsPageScripts: Bool = false, promo: (@MainActor @Sendable (Place) -> AnyView)? = nil
     ) {
+        self.runsPageScripts = runsPageScripts
         (self.promo, self.asksBeforeLogin) = (promo, asksBeforeLogin)
         (self.name, self.promises) = (name, promises)
         (self.approver, self.whilePaused) = (approver, whilePaused)

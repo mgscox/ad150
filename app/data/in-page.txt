@@ -1,0 +1,13 @@
+! Title: ad150's own rules for pages
+! In uBlock Origin's filter syntax, and trusted as uBlock's own lists are. They add to those lists,
+! and are only read while in-page.json has "enabled" on. Prefer a rule that uBlock already has.
+!
+! Not used yet: the rules that uBlock keeps for `network_machine`. Take the text from uBlock's
+! lists when they are wanted, and leave them commented out until they have been tried.
+!
+! YouTube answers a click on another video from /youtubei/v1/get_watch: a list, with the player's
+! answer in one of its entries. uBlock takes the adverts out of it with `$replace` rules, which
+! ad150 cannot run, so these do the same from inside the page.
+www.youtube.com##+js(json-prune-fetch-response, [].playerResponse.adPlacements [].playerResponse.adSlots [].playerResponse.playerAds, , propsToMatch, /get_watch?)
+www.youtube.com##+js(json-prune-xhr-response, [].playerResponse.adPlacements [].playerResponse.adSlots [].playerResponse.playerAds, , propsToMatch, /get_watch?)
+www.youtube.com##+js(trusted-rpfr, '"adPlacements"', '"no_ads"', /get_watch?)

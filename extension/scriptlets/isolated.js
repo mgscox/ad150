@@ -4,12 +4,14 @@
 "use strict";
 // The app names the scripts for this page in a response header, which can be read
 // before any of the page's own code runs. Frames without an address of their own
-// use their parent's.
+// use their parent's. The app calls the header "ad150-done" where it has put the scripts
+// into the page itself, which leaves those frames.
 function wanted() {
   for (let frame = self; ; frame = frame.parent) {
     try {
       const [page] = frame.performance.getEntriesByType("navigation");
-      const entry = page?.serverTiming?.find(({ name }) => name === "ad150");
+      const entry = page?.serverTiming?.find(({ name }) => name === "ad150" || name === "ad150-done");
+      if (entry && entry.name !== "ad150" && frame === self) return [];
       if (entry) return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(entry.description), (c) => c.charCodeAt(0))));
       if (frame === frame.parent || !/^about:/.test(frame.location.href)) return [];
     } catch {

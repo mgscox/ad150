@@ -261,7 +261,7 @@ impl Site {
         ours.then(|| address("https", host, *port, path))
     }
 
-    async fn answer(&self, request: Request<Incoming>) -> hyper::Result<Response<Body>> {
+    async fn answer(&self, mut request: Request<Incoming>) -> hyper::Result<Response<Body>> {
         let Some(url) = self.url(&request) else {
             return Ok(empty(StatusCode::MISDIRECTED_REQUEST));
         };
@@ -276,9 +276,10 @@ impl Site {
             return Ok(empty(StatusCode::FORBIDDEN));
         }
         let headers = request.headers().clone();
-        let mut response = self.send(request).await?;
-        self.proxy.filters.attach_scripts(&url, &headers, response.headers_mut());
-        Ok(response)
+        let Proxy { filters, in_page, .. } = &*self.proxy;
+        let script = in_page.prepare(filters, &url, &mut request);
+        let response = self.send(request).await?;
+        Ok(in_page.finish(filters, &url, &headers, script, response))
     }
 
     async fn send(&self, request: Request<Incoming>) -> hyper::Result<Response<Body>> {

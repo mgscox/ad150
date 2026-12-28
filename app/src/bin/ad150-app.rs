@@ -5,6 +5,7 @@ use ad150::{
     control,
     events::Events,
     filter::{Filters, List, ListKind},
+    in_page::InPage,
     lists::{self, Https, InUse, Store, Updater},
     pins::Pins,
     platform,
@@ -64,14 +65,24 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         events.lifecycle(json!({"event": "browsers.json ignored", "why": why}));
     }
     let browsers = Arc::new(PairedBrowsers::new(allowed));
+    let (in_page, problem) = InPage::open(&dir);
+    if let Some(why) = problem {
+        events.lifecycle(json!({"event": "nothing is put into pages", "why": why}));
+    }
     let store = match lists.is_empty() {
-        true => Some(Arc::new(Store::open(&dir.join("lists"), lists::defaults())?)),
-        false => None,
+        true => {
+            Some(Arc::new(Store::open(&dir.join("lists"), lists::defaults())?.with_ours(in_page.rules())))
+        }
+        false => {
+            lists.push(List { text: in_page.rules().to_owned(), kind: ListKind::Trusted });
+            None
+        }
     };
     let filters = Arc::new(Filters::new(store.as_ref().map_or(lists, |store| store.load())));
     let proxy = Arc::new(Proxy {
         extensions: None,
         filters: filters.clone(),
+        in_page,
         authority: Authority::open(&dir)?,
         upstream: Upstream::new(roots, Pins::chrome())?,
         callers: browsers.clone(),

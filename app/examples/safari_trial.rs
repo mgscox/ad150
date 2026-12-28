@@ -8,6 +8,7 @@ use ad150::{
     callers::Callers,
     events::Events,
     filter::{Filters, List, ListKind, Session},
+    in_page::InPage,
     link::{self, PROTOCOL},
     lists::{self, Https, InUse, Store, Updater},
     pins::Pins,
@@ -189,6 +190,7 @@ async fn main() -> Result<()> {
     let proxy = Arc::new(Proxy {
         extensions: None,
         filters: filters.clone(),
+        in_page: InPage::off(),
         authority: Authority::open(&dir)?,
         upstream: Upstream::new(roots, Pins::chrome())?,
         callers: Arc::new(Safari { instead }),

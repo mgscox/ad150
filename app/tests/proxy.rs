@@ -79,3 +79,21 @@ async fn will_not_reach_back_into_this_machine() {
         assert!(head.starts_with("HTTP/1.1 502"), "{host}: {head}");
     }
 }
+
+#[tokio::test]
+async fn puts_scripts_into_plain_http_pages() {
+    let reply = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 9\r\n\r\n<head><p>";
+    let (address, seen) = origin(reply).await;
+    let rules = "site.test##+js(set, canRunAds, true)";
+    let sites = &[("site.test", address)];
+    let proxy = start(Settings { sites, rules, in_page: in_page(), ..Default::default() }).await;
+    let mut client = TcpStream::connect(proxy.address).await.unwrap();
+    let page =
+        "Accept: text/html\r\nAccept-Encoding: gzip\r\nUpgrade-Insecure-Requests: 1\r\nConnection: close\r\n";
+    let head = ask(&mut client, "GET http://site.test/", page).await.to_ascii_lowercase();
+    assert!(head.starts_with("http/1.1 200") && !head.contains("content-length"), "{head}");
+    let mut body = String::new();
+    client.read_to_string(&mut body).await.unwrap();
+    assert!(body.contains("setConstant(\"canRunAds\",\"true\")"));
+    assert!(seen.await.unwrap().to_ascii_lowercase().contains("accept-encoding: identity"));
+}

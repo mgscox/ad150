@@ -101,12 +101,12 @@ impl Drop for Session {
     }
 }
 
-fn text<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
+pub(crate) fn text<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
     headers.get(name).and_then(|value| value.to_str().ok()).unwrap_or("")
 }
 
 /// What the page wants the response for, in the engine's vocabulary.
-fn kind(headers: &HeaderMap) -> &'static str {
+pub(crate) fn kind(headers: &HeaderMap) -> &'static str {
     if headers.contains_key("ping-to") {
         return "ping";
     }
@@ -174,12 +174,25 @@ fn source<'a>(url: &'a str, headers: &'a HeaderMap) -> &'a str {
     }
 }
 
-fn host_of(url: &str) -> Option<String> {
+pub(crate) fn host_of(url: &str) -> Option<String> {
     Some(normalise(url.parse::<Uri>().ok()?.host()?))
 }
 
-fn within(host: &str, site: &str) -> bool {
+pub(crate) fn within(host: &str, site: &str) -> bool {
     host.strip_suffix(site).is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+}
+
+const SERVER_TIMING: &str = "server-timing";
+
+/// Takes out what a site sends in the header that `attach_scripts` uses, if it poses as ours.
+pub(crate) fn drop_posing(response: &mut HeaderMap) {
+    let posing = |value: &HeaderValue| value.as_bytes().windows(5).any(|part| part == b"ad150");
+    let theirs: Vec<_> =
+        response.get_all(SERVER_TIMING).iter().filter(|value| !posing(value)).cloned().collect();
+    response.remove(SERVER_TIMING);
+    for value in theirs {
+        response.append(SERVER_TIMING, value);
+    }
 }
 
 impl Rules {
@@ -335,33 +348,44 @@ impl Filters {
 
     /// Tells the extension which scripts to run in a page, in a header it can read
     /// before the page starts. The site's own entries stay, except any posing as ours.
-    pub fn attach_scripts(&self, url: &str, request: &HeaderMap, response: &mut HeaderMap) {
-        const SERVER_TIMING: &str = "server-timing";
-        let ours = self.scripts(url, request, response);
-        let posing = |value: &HeaderValue| value.as_bytes().windows(5).any(|part| part == b"ad150");
-        let theirs: Vec<_> =
-            response.get_all(SERVER_TIMING).iter().filter(|value| !posing(value)).cloned().collect();
+    /// Where they are `in_page` already, only frames without an address of their own still need them.
+    pub fn attach_scripts(&self, url: &str, request: &HeaderMap, response: &mut HeaderMap, in_page: bool) {
+        let ours = self.scripts(url, request, response, in_page);
+        drop_posing(response);
+        let theirs: Vec<_> = response.get_all(SERVER_TIMING).iter().cloned().collect();
         response.remove(SERVER_TIMING);
         for value in ours.into_iter().chain(theirs) {
             response.append(SERVER_TIMING, value);
         }
     }
 
+    /// Which scripts the rules want run in a page, each with its arguments. None where ad150 is
+    /// switched off.
+    pub(crate) fn calls(&self, url: &str, request: &HeaderMap) -> Vec<Value> {
+        let page = host_of(url);
+        if page.is_none_or(|page| self.is_off(&page))
+            || self.is_off(&host_of(source(url, request)).unwrap_or_default())
+        {
+            return Vec::new();
+        }
+        let rules = self.rules();
+        rules.calls(&rules.engine.url_cosmetic_resources(url).injected_script)
+    }
+
     /// Only responses that are pages get any.
-    fn scripts(&self, url: &str, request: &HeaderMap, response: &HeaderMap) -> Option<HeaderValue> {
+    fn scripts(
+        &self,
+        url: &str,
+        request: &HeaderMap,
+        response: &HeaderMap,
+        in_page: bool,
+    ) -> Option<HeaderValue> {
         let is_page = matches!(kind(request), "document" | "subdocument")
             && matches!(
                 text(response, "content-type").split(';').next()?.trim(),
                 "text/html" | "application/xhtml+xml"
             );
-        if !is_page
-            || self.is_off(&host_of(url)?)
-            || self.is_off(&host_of(source(url, request)).unwrap_or_default())
-        {
-            return None;
-        }
-        let rules = self.rules();
-        let calls = rules.calls(&rules.engine.url_cosmetic_resources(url).injected_script);
+        let calls = if is_page { self.calls(url, request) } else { Vec::new() };
         if calls.is_empty() {
             return None;
         }
@@ -369,7 +393,9 @@ impl Filters {
         if encoded.len() > SCRIPTS_LIMIT {
             return None;
         }
-        HeaderValue::try_from(format!("ad150;desc=\"{encoded}\"")).ok()
+        // tools/build-scriptlets.mjs has the reader of both names.
+        let name = if in_page { "ad150-done" } else { "ad150" };
+        HeaderValue::try_from(format!("{name};desc=\"{encoded}\"")).ok()
     }
 }
 
@@ -504,7 +530,7 @@ mod tests {
     fn scripts(filters: &Filters, url: &str) -> Value {
         let page = headers(&[("sec-fetch-dest", "document")]);
         let html = headers(&[("content-type", "text/html; charset=utf-8")]);
-        let Some(header) = filters.scripts(url, &page, &html) else { return Value::Null };
+        let Some(header) = filters.scripts(url, &page, &html, false) else { return Value::Null };
         let encoded =
             header.to_str().unwrap().strip_prefix("ad150;desc=\"").unwrap().strip_suffix('"').unwrap();
         serde_json::from_slice(&BASE64_STANDARD.decode(encoded).unwrap()).unwrap()
@@ -521,7 +547,7 @@ mod tests {
         let image = headers(&[("sec-fetch-dest", "image")]);
         assert!(
             filters
-                .scripts("https://site.test/", &image, &headers(&[("content-type", "text/html")]))
+                .scripts("https://site.test/", &image, &headers(&[("content-type", "text/html")]), false)
                 .is_none()
         );
     }
@@ -534,7 +560,7 @@ mod tests {
             let mut response =
                 headers(&[("content-type", "text/html"), ("server-timing", "ad150;desc=\"W10=\"")]);
             response.append("server-timing", HeaderValue::from_static("db;dur=5"));
-            filters.attach_scripts(url, &request, &mut response);
+            filters.attach_scripts(url, &request, &mut response, false);
             let values: Vec<_> = response.get_all("server-timing").iter().collect();
             assert_eq!(values.len(), entries, "{url}");
             assert_eq!(values[entries - 1], "db;dur=5");

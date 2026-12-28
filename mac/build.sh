@@ -107,17 +107,17 @@ kit="$here/Sources/Ad150Kit"
 network="Library/SystemExtensions/$id.Network.systemextension"
 if [[ -z $lite ]]; then
   part Network "$network" SYSX "$here"/Extensions/Network/*.swift "$here/Extensions/Safari/Link.swift" \
-    "$kit"/{Browser,ListChoices,Shared,Wire}.swift -import-objc-header "$here/Sources/CAd150/include/ad150.h" \
+    "$kit"/{Browser,ListChoices,PageScripts,Shared,Wire}.swift -import-objc-header "$here/Sources/CAd150/include/ad150.h" \
     "$root/app/target/release/libad150.a" -lbsm -framework Security -framework CoreFoundation -framework SystemConfiguration
   # macOS refuses to install it without this, which it may show when it asks the user.
   plutil -insert NSSystemExtensionUsageDescription -string "Blocks ads and trackers in your browsers." \
     "$app/Contents/$network/Contents/Info.plist"
   # The service is how the app and the Safari extension reach it (Wire.swift).
-  plutil -insert NetworkExtension -json "{\"NEMachServiceName\": \"$group.blocker.$version\", \"NEProviderClasses\":
+  plutil -insert NetworkExtension -json "{\"NEMachServiceName\": \"$group.blocker.${AD150_BUILD:-$version}\", \"NEProviderClasses\":
     {\"com.apple.networkextension.app-proxy\": \"ad150_network.Provider\"}}" "$app/Contents/$network/Contents/Info.plist"
 fi
 part Safari PlugIns/Safari.appex 'XPC!' "$here"/Extensions/Safari/*.swift \
-  "$here/Extensions/Safari/${${lite:+lite}:-full}/Asking.swift" "$kit"/{ListChoices,Shared,Wire}.swift \
+  "$here/Extensions/Safari/${${lite:+lite}:-full}/Asking.swift" "$kit"/{ListChoices,PageScripts,Shared,Wire}.swift \
   -application-extension -Xlinker -e -Xlinker _NSExtensionMain
 plutil -insert NSExtension -json '{"NSExtensionPointIdentifier": "com.apple.Safari.web-extension",
   "NSExtensionPrincipalClass": "ad150_safari.SafariWebExtensionHandler"}' "$app/Contents/PlugIns/Safari.appex/Contents/Info.plist"

@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "destinations": ["document", "subdocument"],
+  "contentTypes": ["text/html"],
+  "charsets": [
+    "utf-8", "utf8", "us-ascii", "ascii",
+    "iso-8859-1", "latin1", "iso-8859-2", "iso-8859-5", "iso-8859-7", "iso-8859-9", "iso-8859-15",
+    "windows-1250", "windows-1251", "windows-1252", "windows-1253", "windows-1254", "windows-1255", "windows-1256", "windows-1257", "windows-1258", "windows-874",
+    "koi8-r", "koi8-u", "shift_jis", "euc-jp", "euc-kr", "big5", "gbk", "gb2312", "gb18030"
+  ],
+  "prefixLimit": 65536,
+  "removeHeaders": ["content-length", "etag", "last-modified", "accept-ranges", "digest", "content-digest", "repr-digest", "content-md5"],
+  "skipSites": [],
+  "keepPolicySites": [],
+  "groups": [
+    { "id": "youtube", "enabled": true, "sites": ["youtube.com", "youtube-nocookie.com", "youtubekids.com"] }
+  ]
+}

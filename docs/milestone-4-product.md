@@ -104,8 +104,39 @@ ignored, and `ad150-app` prints why.
   Chrome, only the extension's link to the app has. Edge's
   identifiers come from Homebrew's package and its team from other Microsoft apps.
 
+## Page scripts without an extension: done
+
+The app puts uBlock's scripts into pages itself, so that they run in any browser it filters. It is
+on by default. `app/data/in-page.json` has the settings and `app/data/in-page.txt` the rules of
+ad150's own. `app/src/in_page.rs` explains both. An `in-page.json` in ad150's folder replaces the
+built-in one at the next start.
+
+- **How:** before the page's own scripts, in frames, under strict Content Security Policies, over
+  HTTP/1.1 and HTTP/2.
+- **Switching it off:** Settings, Page Scripts, has a switch for all sites, and a list of sites that go
+  without. The app keeps the choice in `page-scripts.json` and sends it with each report, so it counts
+  within a second or so. A page from before keeps its scripts, or goes without, until it is reloaded. On
+  those sites neither the app nor the extension runs scripts. Blocking, hiding
+  and cookie banners go on. A frame goes by its own site, not by that of the page around it.
+- **It is a list of its own.** The one that `extension/` keeps stops all of ad150 on a site.
+- **With ad150's extension as well**, each script runs once. The app names the scripts in a header for
+  the extension, and the header says when they are in the page already. The extension then runs them only in
+  frames without an address of their own. It still runs them all in pages that the app could not
+  change.
+- **Tried by hand on YouTube**, in Chrome and Safari on 28 December 2026, signed out and with a Premium
+  account: no adverts before or during videos, also after a click on another video in the sidebar.
+  Shorts, comments, embedded videos, history, likes and subscribing worked. The header and the
+  settings above are newer, and have only been tested with test pages.
+- **Not tried:** an account without Premium.
+- **Pages with a script are asked for uncompressed.** One that comes compressed anyway is left to the
+  extension.
+- **Not reached without the extension:** frames without an address of their own. **Not reached at all:**
+  pages a site serves from its own offline copy, and sites on the never-decrypt list.
+- **Hiding what is left of ads** still takes the extension.
+- **Pages can tell**, from a mark on `document` and from the header.
+
 ## Still to do
 
 - [Windows and Linux](windows-and-linux.md), looked at before the installer
 - The installer
-- Hiding and page scripts in Chrome and Edge through the Mac app
+- Hiding in Chrome and Edge through the Mac app

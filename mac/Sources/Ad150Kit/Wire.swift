@@ -6,7 +6,7 @@ import Foundation
 public enum Order: Codable, Equatable, Sendable {
     /// Answered with lines for `Report`, or nothing if the blocker is not running. Until it has
     /// been told that the user trusts the certificate, it leaves that user's browsers alone.
-    case report(off: Set<String>, isTrusted: Bool)
+    case report(off: Set<String>, isTrusted: Bool, pageScripts: PageScripts = PageScripts())
     case updateLists
     /// The user's choice of lists, and the text of those that came from a file, by their ids.
     case readLists(ListChoices, texts: [String: Data])

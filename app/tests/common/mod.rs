@@ -5,6 +5,7 @@ use ad150::{
     callers::Callers,
     events::Events,
     filter::{Filters, List, ListKind},
+    in_page::InPage,
     pins::Pins,
     proxy::Proxy,
     resolve::{Found, Resolver},
@@ -31,6 +32,14 @@ impl Callers for Everyone {
     fn admit(&self, _from: SocketAddrV4, _to: SocketAddrV4) -> bool {
         self.0
     }
+}
+
+/// The app's own settings for putting scripts into pages, switched on whatever they say.
+pub fn in_page() -> InPage {
+    let settings = include_str!("../../data/in-page.json");
+    let mut settings: serde_json::Value = serde_json::from_str(settings).unwrap();
+    settings["enabled"] = true.into();
+    InPage::parse(&settings.to_string(), include_str!("../../data/scriptlet-sources.json")).unwrap()
 }
 
 /// A folder of our own, removed at the end.
@@ -62,11 +71,21 @@ pub struct Settings<'a> {
     pub roots: Vec<CertificateDer<'static>>,
     pub pins: Pins,
     pub admit: bool,
+    /// Besides the ones all tests have.
+    pub rules: &'a str,
+    pub in_page: InPage,
 }
 
 impl Default for Settings<'_> {
     fn default() -> Self {
-        Self { sites: &[], roots: vec![], pins: Pins::chrome(), admit: true }
+        Self {
+            sites: &[],
+            roots: vec![],
+            pins: Pins::chrome(),
+            admit: true,
+            rules: "",
+            in_page: InPage::off(),
+        }
     }
 }
 
@@ -77,8 +96,9 @@ pub async fn start(settings: Settings<'_>) -> Running {
     let address = listener.local_addr().unwrap();
     let proxy = Proxy {
         extensions: None,
+        in_page: settings.in_page,
         filters: Arc::new(Filters::new([List {
-            text: "||ads.test^\n/ads/*".into(),
+            text: format!("||ads.test^\n/ads/*\n{}", settings.rules),
             kind: ListKind::Ordinary,
         }])),
         authority: Authority::open(&folder.0).unwrap(),

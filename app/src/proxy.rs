@@ -5,6 +5,7 @@ use crate::{
     extension::{self, Extensions},
     filter::Filters,
     http::{Body, address, empty, normalise, strip_hop_by_hop},
+    in_page::InPage,
     intercept,
     resolve::{Resolver, Unreachable},
     upstream::Upstream,
@@ -23,6 +24,7 @@ use tokio::{
 
 pub struct Proxy {
     pub filters: Arc<Filters>,
+    pub in_page: InPage,
     pub authority: Authority,
     pub upstream: Upstream,
     pub callers: Arc<dyn Callers>,
@@ -75,7 +77,7 @@ impl Proxy {
         tokio::task::spawn_blocking(move || callers.admit(from, to)).await.unwrap_or(false)
     }
 
-    async fn handle(self: Arc<Self>, request: Request<Incoming>) -> Response<Body> {
+    async fn handle(self: Arc<Self>, mut request: Request<Incoming>) -> Response<Body> {
         let host = normalise(request.uri().host().unwrap_or(""));
         if host.is_empty() {
             return empty(StatusCode::BAD_REQUEST);
@@ -134,11 +136,11 @@ impl Proxy {
         match server {
             Some((server, _)) => {
                 let headers = request.headers().clone();
-                let Ok(mut response) = forward(request, server).await else {
-                    return empty(StatusCode::BAD_GATEWAY);
-                };
-                self.filters.attach_scripts(&url, &headers, response.headers_mut());
-                response
+                let script = self.in_page.prepare(&self.filters, &url, &mut request);
+                match forward(request, server).await {
+                    Ok(response) => self.in_page.finish(&self.filters, &url, &headers, script, response),
+                    Err(_) => empty(StatusCode::BAD_GATEWAY),
+                }
             }
             None => empty(StatusCode::BAD_GATEWAY),
         }
