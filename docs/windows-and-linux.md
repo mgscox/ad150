@@ -211,7 +211,8 @@ to the windows, and the names for screen readers were read back, but no screen r
 
 **Page scripts** (YouTube's video ads) are in the engine, so Chrome and Edge get them on Windows too, on by
 default. The Windows app has no switch for them yet: only an `in-page.json` in ad150's folder turns them off.
-Not tried in the Windows app.
+Tried on Windows 10 with 0.1.2 on 28 December 2026: YouTube's video ads were gone in Chrome and in Edge.
+That build was installed over 0.1.1 without a window, the first upgrade between two versions.
 
 **Not tried:** going over from a key in a file on a PC where it is trusted, signing
 out and in again, a screen that is really set to more than 100%, the message by the clock about a new
