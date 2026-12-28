@@ -79,8 +79,12 @@ Each user adds it by hand, in each browser, as it is not in the Web Store:
 After a newer version, press the round arrow on ad150 there, or "Reload" in Edge.
 After removing ad150, remove it there too. It does nothing any more.
 
-In Firefox it is another folder, and Firefox forgets the extension each time it closes, as Mozilla has not
-signed it yet. So this has to be done again whenever Firefox is opened:
+In Firefox it is another file. If ad150's folder has ad150-firefox.xpi, Mozilla has signed it, and Firefox
+keeps it: press Ctrl+O in Firefox, open that file, and press "Add". The folder is /opt/ad150 with the
+package, and /home/YOUR NAME/.local/lib/ad150 with the archive.
+
+Without that file, Firefox forgets the extension each time it closes. So this has to be done again
+whenever Firefox is opened:
 
   1. Go to about:debugging, and press "This Firefox".
   2. Press "Load Temporary Add-on". In the window that opens, press Ctrl+L and paste this:

@@ -250,7 +250,11 @@ jobs:
           node-version: 24
       # GTK and libadwaita are for the window.
       - run: apt-get update && apt-get install -y --no-install-recommends cmake clang dpkg-dev libgtk-4-dev libadwaita-1-dev
+      # Mozilla signs the Firefox extension for a release only, as it signs each version once.
       - run: linux/build.sh
+        env:
+          AMO_JWT_ISSUER: ${{ needs.version.outputs.release == 'true' && secrets.AMO_JWT_ISSUER || '' }}
+          AMO_JWT_SECRET: ${{ needs.version.outputs.release == 'true' && secrets.AMO_JWT_SECRET || '' }}
       - uses: actions/upload-artifact@v7
         with:
           name: release-linux

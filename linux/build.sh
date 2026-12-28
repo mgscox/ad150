@@ -57,7 +57,21 @@ cp "$here"/{install,uninstall,common,app,host}.sh "$here"/{ad150.service,com.ad1
 sed "s/@VERSION@/$version/" "$here/README.txt" >"$folder/README.txt"
 # Complete as it is: the scripts in it are made by tools/ and kept in the repository.
 cp -R "$root/extension" "$folder/extension"
-node "$root/tools/build-firefox.mjs" "$folder/extension-firefox"
+node "$root/tools/build-firefox.mjs" "$folder/extension-firefox" --version "$version"
+# With Mozilla's keys, as a release has, Mozilla signs it, and Firefox then keeps it. They sign a version
+# once only, so a second build of one version goes without, as does any build without the keys.
+if [ -n "${AMO_JWT_ISSUER:-}" ] && [ -n "${AMO_JWT_SECRET:-}" ]; then
+  signed=$(mktemp -d)
+  if WEB_EXT_API_KEY=$AMO_JWT_ISSUER WEB_EXT_API_SECRET=$AMO_JWT_SECRET npx --yes web-ext@10.10.0 sign \
+    --channel unlisted --no-input --source-dir "$folder/extension-firefox" --artifacts-dir "$signed" >&2 &&
+    [ "$(find "$signed" -name '*.xpi' | wc -l)" -eq 1 ]; then
+    cp "$signed"/*.xpi "$folder/ad150-firefox.xpi"
+    echo "Mozilla signed the Firefox extension" >&2
+  else
+    echo "::warning::Mozilla did not sign the Firefox extension, so this build has it unsigned." >&2
+  fi
+  rm -rf "$signed"
+fi
 node "$root/tools/licences.mjs" "$folder" --linux
 # Rust's own library is in both programs too.
 cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$folder/Licences-Rust.html"

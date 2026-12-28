@@ -44,6 +44,9 @@ for file in ad150-app ad150-host ad150 app.sh host.sh common.sh uninstall.sh REA
   rm -rf "${lib:?}/${file:?}"
   cp -R "$here/$file" "$lib/$file"
 done
+# The Firefox extension as Mozilla signed it, which only a release has.
+rm -f "$lib/ad150-firefox.xpi"
+if [ -f "$here/ad150-firefox.xpi" ]; then cp "$here/ad150-firefox.xpi" "$lib/"; fi
 say "Put ad150 in $lib"
 
 # The window, among the desktop's apps. It is not needed for blocking.
@@ -120,7 +123,7 @@ say "$window
 if [ -n "$upgrade" ]; then
   say "ad150 was here already, so it kept its certificate. In each browser that has the extension, open
 chrome://extensions and press the round arrow on ad150, or in Edge edge://extensions and \"Reload\".
-Then you are done. Firefox has to be given the extension again, as below.
+Then you are done. Firefox has to be given the extension again, as below, unless it kept it.
 "
 fi
 if [ -n "$found" ]; then
@@ -139,6 +142,14 @@ if has_firefox; then
 and run this again.
 "
   fi
+  if [ -f "$lib/ad150-firefox.xpi" ]; then
+    say "To add the extension to Firefox, once:
+  1. In Firefox, press Ctrl+O. In the window that opens, press Ctrl+L and paste this:
+     $lib/ad150-firefox.xpi
+     Then press the button \"Open\".
+  2. Press \"Add\" when Firefox asks.
+"
+  else
   say "To add the extension to Firefox. Mozilla has not signed it yet, so Firefox forgets it each time it closes,
 and this has to be done again:
   1. Close Firefox if it is open, and open it again.
@@ -147,6 +158,7 @@ and this has to be done again:
      $lib/extension-firefox/manifest.json
      Then press the button \"Open\" or \"Select\".
 "
+  fi
 fi
 say "
 The first time, ad150 fetches its lists, 17 MB or more. Until it has them, it blocks nothing.
