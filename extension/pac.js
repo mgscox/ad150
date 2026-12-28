@@ -30,3 +30,17 @@ function FindProxyForURL(url, host) {
 export function buildPac({ port, neverDecrypt }) {
   return `const PORT = ${Number(port)};\nconst NEVER_DECRYPT = ${JSON.stringify(neverDecrypt)};\n${FindProxyForURL}`;
 }
+
+// Firefox takes no script. It asks the extension about each request, and the function above answers
+// here too, going by these.
+let PORT;
+let NEVER_DECRYPT;
+
+/** Where Firefox should send a request: the same as the script says, in Firefox's words. */
+export function proxiesFor(url, { port, neverDecrypt }) {
+  [PORT, NEVER_DECRYPT] = [Number(port), neverDecrypt];
+  // The script is given an IPv6 address without its brackets.
+  const host = new URL(url).hostname.replace(/^\[|\]$/g, "");
+  if (FindProxyForURL(url, host) === "DIRECT") return { type: "direct" };
+  return [{ type: "http", host: "127.0.0.1", port: PORT }, { type: "direct" }];
+}

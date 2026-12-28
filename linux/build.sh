@@ -12,8 +12,8 @@ version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/app/Cargo.toml" | head -1)
 target=${CARGO_TARGET_DIR:-$root/app/target}
 
 [[ $(uname -sm) == "Linux x86_64" ]] || { echo "This builds on 64-bit Intel or AMD Linux only." >&2; exit 1; }
-# The scripts repeat two things that are decided elsewhere. This also says in which folders of the whole
-# system the allowed browsers look for the host.
+# The scripts repeat three things that are decided elsewhere. This also says in which folders of the whole
+# system the allowed browsers look for the host, and for which file.
 folders=$(node --input-type=module - "$root" <<'END'
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -21,14 +21,18 @@ const read = (path) => readFileSync(`${process.argv[2]}/${path}`, "utf8");
 const digest = createHash("sha256").update(Buffer.from(JSON.parse(read("extension/manifest.json")).key, "base64")).digest("hex");
 const id = digest.slice(0, 32).replace(/./g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
 if (JSON.parse(read("linux/com.ad150.host.json")).allowed_origins.join() !== `chrome-extension://${id}/`) throw new Error(`com.ad150.host.json allows another extension than ${id}`);
-const known = read("linux/common.sh").match(/^browsers="([^"]*)"/m)[1].split("\n").map((line) => line.split(" ")[1]);
+const { ID } = await import(`${process.argv[2]}/tools/build-firefox.mjs`);
+if (JSON.parse(read("linux/com.ad150.host.firefox.json")).allowed_extensions.join() !== ID) throw new Error(`com.ad150.host.firefox.json allows another extension than ${ID}`);
+const listed = (name) => read("linux/common.sh").match(new RegExp(`^${name}="([^"]*)"`, "m"))[1].split("\n");
+const known = [...listed("browsers").map((line) => line.split(" ")[1]), ...listed("firefoxes")];
 const browsers = JSON.parse(read("app/data/browsers.json")).linux;
 const allowed = browsers.flatMap(({ paths }) => paths);
 if (known.sort().join() !== allowed.sort().join()) throw new Error("common.sh and browsers.json name different browsers");
-const folders = { "Google Chrome": "etc/opt/chrome", "Microsoft Edge": "etc/opt/edge", "Chromium": "etc/chromium" };
+// Firefox wants another file than the rest, as it knows an extension by another kind of name.
+const folders = { "Google Chrome": "etc/opt/chrome", "Microsoft Edge": "etc/opt/edge", "Chromium": "etc/chromium", "Firefox": "usr/lib/mozilla" };
 for (const { name } of browsers) {
   if (!folders[name]) throw new Error(`Where does ${name} look for hosts? See build.sh`);
-  console.log(`${folders[name]}/native-messaging-hosts`);
+  console.log(`${folders[name]}/native-messaging-hosts com.ad150.host${name === "Firefox" ? ".firefox" : ""}.json`);
 }
 END
 )
@@ -47,10 +51,11 @@ for program in ad150-app ad150-host; do
     exit 1
   fi
 done
-cp "$here"/{install,uninstall,common,app,host}.sh "$here"/{ad150.service,com.ad150.host.json} "$folder/"
+cp "$here"/{install,uninstall,common,app,host}.sh "$here"/{ad150.service,com.ad150.host.json,com.ad150.host.firefox.json} "$folder/"
 sed "s/@VERSION@/$version/" "$here/README.txt" >"$folder/README.txt"
 # Complete as it is: the scripts in it are made by tools/ and kept in the repository.
 cp -R "$root/extension" "$folder/extension"
+node "$root/tools/build-firefox.mjs" "$folder/extension-firefox"
 node "$root/tools/licences.mjs" "$folder" --linux
 # Rust's own library is in both programs too.
 cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$folder/Licences-Rust.html"
@@ -66,13 +71,15 @@ mkdir -p "$tree"/{DEBIAN,opt,etc/xdg/autostart,usr/lib/systemd/user/default.targ
 rm "${folder:?}"/{install.sh,uninstall.sh,ad150.service}
 mv "$folder" "$tree/opt/ad150"
 cp "$here"/deb/{user.sh,users.sh,ad150.desktop} "$tree/opt/ad150/"
-sed "s|@FOLDER@|/opt/ad150|" "$here/com.ad150.host.json" >"$tree/opt/ad150/com.ad150.host.json"
+for manifest in com.ad150.host.json com.ad150.host.firefox.json; do
+  sed "s|@FOLDER@|/opt/ad150|" "$here/$manifest" >"$tree/opt/ad150/$manifest"
+done
 # Links, as dpkg would leave files in /etc behind when it removes the package.
 ln -s /opt/ad150/ad150.desktop "$tree/etc/xdg/autostart/ad150.desktop"
-for hosts in $folders; do
+while read -r hosts manifest; do
   mkdir -p "$tree/$hosts"
-  ln -s /opt/ad150/com.ad150.host.json "$tree/$hosts/com.ad150.host.json"
-done
+  ln -s "/opt/ad150/$manifest" "$tree/$hosts/com.ad150.host.json"
+done <<<"$folders"
 cp "$here/deb/ad150.service" "$tree/usr/lib/systemd/user/"
 # This has it start for every user.
 ln -s ../ad150.service "$tree/usr/lib/systemd/user/default.target.wants/ad150.service"
