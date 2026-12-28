@@ -1,14 +1,17 @@
-// Writes the notices that other people's code in the Mac apps asks for: Licences.txt, with the
+// Writes the notices that other people's code in the apps asks for: Licences.txt, with the
 // licences in full, and Credits.html, which macOS shows under About.
-//   node tools/licences.mjs FOLDER [--lite]
+//   node tools/licences.mjs FOLDER              the Mac app
+//   node tools/licences.mjs FOLDER --lite       ad150 Lite
+//   node tools/licences.mjs FOLDER --linux      the programs for Linux: other libraries, and no Credits.html
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-const [folder, lite] = process.argv.slice(2);
+const [folder, edition] = process.argv.slice(2);
+const [lite, linux] = [edition === "--lite", edition === "--linux"];
 const root = resolve(import.meta.dirname, "..");
 const { packages, resolve: tree } = JSON.parse(execFileSync("cargo", ["metadata", "--locked", "--format-version", "1",
-  "--filter-platform", "aarch64-apple-darwin", ...(lite ? ["--no-default-features"] : [])], { cwd: join(root, "app"), maxBuffer: 1e9, stdio: ["ignore", "pipe", "inherit"] }));
+  "--filter-platform", linux ? "x86_64-unknown-linux-gnu" : "aarch64-apple-darwin", ...(lite ? ["--no-default-features"] : [])], { cwd: join(root, "app"), maxBuffer: 1e9, stdio: ["ignore", "pipe", "inherit"] }));
 const nodes = new Map(tree.nodes.map((node) => [node.id, node]));
 const used = new Set();
 const use = (id) => {
@@ -42,7 +45,7 @@ It contains the code below, by others. None of it was changed. What is under the
 as source from the address beside it.
 
 ${[...texts].map(([text, names]) => `${line}\n${names.join("\n")}\n${line}\n\n${text}\n`).join("\n")}`);
-writeFileSync(join(folder, "Credits.html"), `<meta charset="utf-8"><style>body { font: 11px -apple-system; text-align: center; }</style>
+if (!linux) writeFileSync(join(folder, "Credits.html"), `<meta charset="utf-8"><style>body { font: 11px -apple-system; text-align: center; }</style>
 <p><a href="https://github.com/mgscox/ad150">Open source</a>, under the ${lite ? "MIT licence" : "GPLv3"}. Blocks with adblock-rust, by Brave, and
 answers cookie banners with Consent-O-Matic, by Aarhus University.${lite ? "" : " Has uBlock Origin’s page scripts."}</p>
 <p>All licences are in Licences.txt, inside the app.</p>

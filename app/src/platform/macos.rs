@@ -2,7 +2,6 @@
 
 pub use super::unix::*;
 
-use crate::browsers::Browser;
 use libproc::{
     bsd_info::BSDInfo,
     file_info::{ListFDs, ProcFDType, pidfdinfo},
@@ -18,6 +17,7 @@ use security_framework::{
     secure_transport::SslProtocolSide,
     trust::SecTrust,
 };
+use serde_json::Value;
 use std::{
     net::{Ipv4Addr, SocketAddrV4},
     path::PathBuf,
@@ -46,6 +46,35 @@ pub fn is_signed_as(pid: Pid, requirement: &str) -> bool {
             .and_then(|code| code.check_validity(Flags::NONE, &requirement))
             .is_ok()
     })
+}
+
+/// How to tell a browser from a program that only says it is one.
+#[derive(Debug, PartialEq)]
+pub struct Browser {
+    /// The developer's team, which signs it.
+    pub team: String,
+    /// Its bundle identifiers, one for each release channel.
+    pub identifiers: Vec<String>,
+}
+
+impl Browser {
+    /// Reads an entry of `browsers.json`.
+    pub fn read(entry: &Value) -> Result<Self, String> {
+        // These go into a signature check, so nothing that could change its meaning gets through.
+        let plain = |value: &Value| {
+            let text = value.as_str().filter(|text| !text.is_empty())?;
+            text.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)).then(|| text.to_owned())
+        };
+        let read = || {
+            let identifiers =
+                entry["identifiers"].as_array().filter(|identifiers| !identifiers.is_empty())?;
+            Some(Self {
+                team: plain(&entry["team"])?,
+                identifiers: identifiers.iter().map(plain).collect::<Option<_>>()?,
+            })
+        };
+        read().ok_or_else(|| format!("\"team\" or \"identifiers\" is missing or wrong in {entry}"))
+    }
 }
 
 pub fn is_browser(pid: Pid, browser: &Browser) -> bool {
@@ -110,4 +139,14 @@ pub fn verified_chain(
         Ok(trust.chain().iter().map(|certificate| certificate.to_der()).collect())
     };
     evaluate().unwrap_or_default()
+}
+
+/// The library that checks sites leaves it to macOS, which looks for this as well.
+pub fn may_be_revoked(_sent: &[impl AsRef<[u8]>], _extra_roots: &[impl AsRef<[u8]>], _host: &str) -> bool {
+    false
+}
+
+/// macOS does this itself.
+pub async fn update_revocations() -> Option<Result<(), String>> {
+    None
 }

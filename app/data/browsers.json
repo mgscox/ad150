@@ -10,5 +10,19 @@
       "team": "UBF8T346G9",
       "identifiers": ["com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary"]
     }
+  ],
+  "linux": [
+    {
+      "name": "Google Chrome",
+      "paths": ["/opt/google/chrome/chrome", "/opt/google/chrome-beta/chrome", "/opt/google/chrome-unstable/chrome", "/opt/google/chrome-canary/chrome"]
+    },
+    {
+      "name": "Microsoft Edge",
+      "paths": ["/opt/microsoft/msedge/msedge", "/opt/microsoft/msedge-beta/msedge", "/opt/microsoft/msedge-dev/msedge", "/opt/microsoft/msedge-canary/msedge"]
+    },
+    {
+      "name": "Chromium",
+      "paths": ["/usr/lib/chromium/chromium", "/usr/lib/chromium-browser/chromium-browser", "/usr/lib64/chromium/chromium", "/usr/lib64/chromium-browser/chromium-browser"]
+    }
   ]
 }

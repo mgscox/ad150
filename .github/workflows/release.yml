@@ -13,7 +13,7 @@ on:
     branches: [main]
     paths: [app/Cargo.toml]
   pull_request:
-    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh]
+    paths: [.github/workflows/release.yml, app/Cargo.toml, app/Cargo.lock, mac/build.sh, linux/build.sh]
   workflow_dispatch:
 
 permissions:
@@ -144,8 +144,9 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
           rm -rf "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/profiles"
 
-  # Ready for when there is an app: put its build in, and take out `if: false`. Whatever is
-  # uploaded as `release-…` goes into the release.
+  # Whatever is uploaded as `release-…` goes into the release. Windows is ready for when there is an
+  # app: put its build in, and take out `if: false`. Linux builds what linux/build.sh does, and only
+  # waits for its `if: false` to go.
   windows:
     name: Windows
     needs: version
@@ -169,17 +170,21 @@ jobs:
     needs: version
     if: false
     runs-on: ubuntu-latest
+    # Debian 12, because what is built on GitHub's own newer Linux does not run on older ones. The
+    # version is RUST above, which cannot be used here.
+    container: rust:1.100.0-bookworm
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
-      - run: cargo build --locked --release --bin ad150-app
-        working-directory: app
-      - run: tar -czf ad150-linux-x64.tar.gz -C app/target/release ad150-app
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: apt-get update && apt-get install -y --no-install-recommends cmake clang
+      - run: linux/build.sh
       - uses: actions/upload-artifact@v7
         with:
           name: release-linux
-          path: ad150-linux-x64.tar.gz
+          path: linux/dist/ad150-linux-x64.tar.gz
           if-no-files-found: error
 
   publish:

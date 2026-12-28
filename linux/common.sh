@@ -1,0 +1,83 @@
+# What install.sh and uninstall.sh share. Each reads this; it does nothing by itself.
+# shellcheck shell=sh disable=SC2034
+
+# Chrome keeps its profile, with bookmarks and passwords, in a folder that may be ours to make.
+umask 077
+
+say() { printf '%s\n' "$*"; }
+stop() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+if [ "$(id -u)" = 0 ]; then
+  stop "Run this as yourself, not as root or with sudo. ad150 is installed for one user, and needs no administrator."
+fi
+case ${HOME:-} in
+  *[\"\\]*) stop "ad150 cannot be installed in a home folder with a quote or a backslash in its name." ;;
+  /?*) ;;
+  *) stop "HOME does not say where your home folder is." ;;
+esac
+
+lib="$HOME/.local/lib/ad150"
+# Fixed here, not taken from XDG_DATA_HOME: the app and the browser may not see the same settings.
+# app.sh and host.sh say the same.
+data="$HOME/.local/share/ad150"
+cache="$HOME/.cache/ad150"
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+unit="$config/systemd/user/ad150.service"
+autostart="$config/autostart/ad150.desktop"
+nickname="ad150 local root"
+
+# Each browser's folder for settings, and its program. The programs are those that ad150 accepts
+# (app/data/browsers.json); build.sh checks that none is missing.
+browsers="google-chrome /opt/google/chrome/chrome
+google-chrome-beta /opt/google/chrome-beta/chrome
+google-chrome-unstable /opt/google/chrome-unstable/chrome
+google-chrome-canary /opt/google/chrome-canary/chrome
+microsoft-edge /opt/microsoft/msedge/msedge
+microsoft-edge-beta /opt/microsoft/msedge-beta/msedge
+microsoft-edge-dev /opt/microsoft/msedge-dev/msedge
+microsoft-edge-canary /opt/microsoft/msedge-canary/msedge
+chromium /usr/lib/chromium/chromium
+chromium /usr/lib/chromium-browser/chromium-browser
+chromium /usr/lib64/chromium/chromium
+chromium /usr/lib64/chromium-browser/chromium-browser"
+
+# The certificate databases of Chrome, Edge and Chromium that exist. They use the first of these
+# that there is; older versions know only the first.
+databases() {
+  for database in "$HOME/.pki/nssdb" "${XDG_DATA_HOME:-$HOME/.local/share}/pki/nssdb"; do
+    if [ -f "$database/cert9.db" ]; then printf '%s\n' "$database"; fi
+  done
+}
+
+# Takes every certificate of ours out of a database, also one from an earlier installation.
+distrust() {
+  while certutil -D -d "sql:$1" -n "$nickname" 2>/dev/null; do :; done
+}
+
+has_systemd() { systemctl --user show-environment >/dev/null 2>&1; }
+
+# Our programs that are running, by number. The browser starts ad150-host, and does so again later.
+running() {
+  real=$(cd "$lib" 2>/dev/null && pwd -P) || return 0
+  for process in /proc/[0-9]*; do
+    case $(readlink "$process/exe" 2>/dev/null) in
+      "$real/ad150-app" | "$real/ad150-app (deleted)" | "$real/ad150-host" | "$real/ad150-host (deleted)")
+        printf '%s\n' "${process#/proc/}"
+        ;;
+    esac
+  done
+}
+
+stop_programs() {
+  if has_systemd && [ -f "$unit" ]; then systemctl --user stop ad150.service; fi
+  tries=0
+  while [ -n "$(running)" ]; do
+    for process in $(running); do kill "$process" 2>/dev/null || :; done
+    tries=$((tries + 1))
+    if [ "$tries" -gt 50 ]; then stop "ad150 is running, and does not stop. Restart the computer, then run this again."; fi
+    sleep 0.1
+  done
+}

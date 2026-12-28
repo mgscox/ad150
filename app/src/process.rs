@@ -38,7 +38,7 @@ mod tests {
         listener.accept().unwrap();
         let from = v4(mine.local_addr().unwrap());
 
-        let mut child = Command::new("/usr/bin/nc")
+        let mut child = Command::new("nc")
             .args(["127.0.0.1", &to.port().to_string()])
             .stdin(Stdio::piped())
             .spawn()

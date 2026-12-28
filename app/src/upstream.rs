@@ -2,18 +2,21 @@
 
 use crate::{
     authority::bare,
+    events::Events,
     http::normalise,
     pins::{Pins, fingerprint},
-    platform::verified_chain,
+    platform::{may_be_revoked, update_revocations, verified_chain},
 };
 use rustls_pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls_platform_verifier::Verifier;
+use serde_json::json;
 use std::{
     fmt,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering::Relaxed},
     },
+    time::Duration,
 };
 use tokio::net::TcpStream;
 use tokio_rustls::{
@@ -57,8 +60,11 @@ impl Rules {
         let verified =
             self.system.verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)?;
         let host = normalise(&server_name.to_str());
+        let sent: Vec<_> = std::iter::once(end_entity).chain(intermediates).collect();
+        if may_be_revoked(&sent, &self.extra_roots, &host) {
+            return Err(CertificateError::UnknownRevocationStatus.into());
+        }
         if self.pins.cover(&host) {
-            let sent: Vec<_> = std::iter::once(end_entity).chain(intermediates).collect();
             // A site can send any certificates it likes alongside its own, so what it
             // sent proves nothing. What counts is the path the system settled on.
             let chain: Vec<_> = verified_chain(&sent, &self.extra_roots, &host)
@@ -123,6 +129,27 @@ impl ResolvesClientCert for WasAsked {
     fn has_certs(&self) -> bool {
         true
     }
+}
+
+const REVOCATIONS_EVERY: Duration = Duration::from_secs(2 * 60 * 60);
+const TRY_AGAIN_IN: Duration = Duration::from_secs(60);
+
+/// Keeps the list of revoked certificates up to date, where the system leaves that to us.
+/// Returns after the first try, as no site can be trusted before there is a list.
+pub async fn follow_revocations(events: Events) {
+    let update = async move || {
+        let result = update_revocations().await?;
+        let Err(why) = result else { return Some(REVOCATIONS_EVERY) };
+        events.lifecycle(json!({"event": "revoked certificates not updated", "why": why}));
+        Some(TRY_AGAIN_IN)
+    };
+    let mut next = update().await;
+    tokio::spawn(async move {
+        while let Some(wait) = next {
+            tokio::time::sleep(wait).await;
+            next = update().await;
+        }
+    });
 }
 
 impl Upstream {

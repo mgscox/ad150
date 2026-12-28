@@ -142,7 +142,7 @@ async fn watch(dir: PathBuf) -> Result<()> {
 }
 
 #[tokio::main]
-async fn main() -> Result<()> {
+pub async fn main() -> Result<()> {
     let (mut port, mut pac_port, mut requests, mut serve) = (0u16, 0u16, false, false);
     let (mut dir, mut pac, mut instead, mut store) = (None, None, None, None);
     let (mut lists, mut roots, mut overrides) = (Vec::new(), Vec::new(), HashMap::new());

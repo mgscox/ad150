@@ -10,7 +10,7 @@ use ad150::{
     platform,
     proxy::Proxy,
     resolve::{Found, Resolver},
-    upstream::Upstream,
+    upstream::{Upstream, follow_revocations},
 };
 use rustls_pki_types::{CertificateDer, pem::PemObject};
 use serde_json::json;
@@ -82,13 +82,16 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     let port = listener.local_addr()?.port();
     tokio::spawn(control::serve(control, port, browsers, filters.clone(), events));
     events.lifecycle(json!({"event": "listening", "port": port}));
+    let revocations = tokio::spawn(follow_revocations(events));
     if let Some(store) = store {
         let fetch =
             Https { resolver: Resolver::default(), upstream: Upstream::new(Vec::new(), Pins::chrome())? };
-        tokio::spawn(
-            Updater { lists: Arc::new(InUse::new(store, filters, true, |_, _| true)), fetch, events }
-                .run(Arc::default()),
-        );
+        let updater =
+            Updater { lists: Arc::new(InUse::new(store, filters, true, |_, _| true)), fetch, events };
+        tokio::spawn(async move {
+            let _ = revocations.await;
+            updater.run(Arc::default()).await;
+        });
     }
     proxy.serve(listener).await;
     Ok(())

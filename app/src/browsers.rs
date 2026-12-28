@@ -3,18 +3,9 @@
 //!
 //! The user's file gives nothing away. Whoever can write there can already read the root key.
 
-use crate::platform::{self, Pid};
+use crate::platform::{self, Browser, Pid};
 use serde_json::Value;
 use std::{fs, io, path::Path};
-
-/// How the system can tell a browser from a program that only says it is one.
-#[derive(Debug, PartialEq)]
-pub struct Browser {
-    /// The developer's team, which signs it.
-    pub team: String,
-    /// Its bundle identifiers, one for each release channel.
-    pub identifiers: Vec<String>,
-}
 
 pub struct Browsers(Vec<Browser>);
 
@@ -42,36 +33,66 @@ fn parse(text: &str) -> Result<Vec<Browser>, String> {
     let file: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
     let system = std::env::consts::OS;
     let browsers = file[system].as_array().ok_or_else(|| format!("it has no list called \"{system}\""))?;
-    browsers.iter().map(browser).collect()
-}
-
-fn browser(entry: &Value) -> Result<Browser, String> {
-    // These go into a signature check, so nothing that could change its meaning gets through.
-    let plain = |value: &Value| {
-        let text = value.as_str().filter(|text| !text.is_empty())?;
-        text.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)).then(|| text.to_owned())
-    };
-    let read = || {
-        let identifiers = entry["identifiers"].as_array().filter(|identifiers| !identifiers.is_empty())?;
-        Some(Browser {
-            team: plain(&entry["team"])?,
-            identifiers: identifiers.iter().map(plain).collect::<Option<_>>()?,
-        })
-    };
-    read().ok_or_else(|| format!("\"team\" or \"identifiers\" is missing or wrong in {entry}"))
+    browsers.iter().map(Browser::read).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "macos")]
+    mod cases {
+        use super::Browser;
+
+        pub const KNOWN: [&str; 2] = ["com.google.Chrome", "com.microsoft.edgemac"];
+        pub const UNKNOWN: [&str; 2] = ["org.chromium.Chromium", "com.google.chrome.for.testing"];
+        pub const WRONG: [&str; 3] = [
+            r#"{"team": "", "identifiers": ["com.example.b"]}"#,
+            r#"{"team": "X or anchor apple", "identifiers": ["com.example.b"]}"#,
+            r#"{"team": "X\" or \"", "identifiers": ["com.example.b"]}"#,
+        ];
+        pub const RIGHT: &str = r#"{"team": "ABCDE12345", "identifiers": ["com.example.b"]}"#;
+
+        pub fn right() -> Browser {
+            Browser { team: "ABCDE12345".into(), identifiers: vec!["com.example.b".into()] }
+        }
+
+        pub fn names(browser: &Browser) -> Vec<&str> {
+            browser.identifiers.iter().map(String::as_str).collect()
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    mod cases {
+        use super::Browser;
+
+        pub const KNOWN: [&str; 3] =
+            ["/opt/google/chrome/chrome", "/opt/microsoft/msedge/msedge", "/usr/lib/chromium/chromium"];
+        // The first is a script, which is not what runs in the end.
+        pub const UNKNOWN: [&str; 2] = ["/usr/bin/google-chrome", "/snap/bin/chromium"];
+        pub const WRONG: [&str; 4] = [
+            r#"{"paths": []}"#,
+            r#"{"paths": ["opt/b"]}"#,
+            r#"{"paths": ["/opt/../home/b"]}"#,
+            r#"{"paths": ["/opt/b", 1]}"#,
+        ];
+        pub const RIGHT: &str = r#"{"paths": ["/opt/example/b"]}"#;
+
+        pub fn right() -> Browser {
+            Browser { paths: vec!["/opt/example/b".into()] }
+        }
+
+        pub fn names(browser: &Browser) -> Vec<&str> {
+            browser.paths.iter().filter_map(|path| path.to_str()).collect()
+        }
+    }
+
     #[test]
-    fn knows_chrome_and_edge_and_nothing_else() {
+    fn knows_the_usual_browsers_and_nothing_else() {
         let browsers = Browsers::built_in();
-        let known =
-            |id: &str| browsers.0.iter().any(|browser| browser.identifiers.iter().any(|known| known == id));
-        assert!(known("com.google.Chrome") && known("com.microsoft.edgemac"));
-        assert!(!known("org.chromium.Chromium") && !known("com.google.chrome.for.testing"));
+        let known = |name: &str| browsers.0.iter().any(|browser| cases::names(browser).contains(&name));
+        assert!(cases::KNOWN.into_iter().all(known));
+        assert!(!cases::UNKNOWN.into_iter().any(known));
         assert!(!browsers.include(std::process::id() as Pid));
         assert!(!browsers.include(1));
     }
@@ -84,21 +105,16 @@ mod tests {
         let built_in = browsers.0.len();
         assert_eq!(browsers.add_from(&dir), Ok(()));
 
-        let entry = |team: &str| {
-            format!(
-                r#"{{"{}": [{{"team": "{team}", "identifiers": ["com.example.b"]}}]}}"#,
-                std::env::consts::OS
-            )
-        };
-        for wrong in ["", "{}", &entry(""), &entry("X or anchor apple"), &entry(r#"X\" or \""#)] {
+        let file = |entry: &str| format!(r#"{{"{}": [{entry}]}}"#, std::env::consts::OS);
+        let wrong = cases::WRONG.map(file);
+        for wrong in ["", "{}"].into_iter().chain(wrong.iter().map(String::as_str)) {
             fs::write(dir.join("browsers.json"), wrong).unwrap();
             assert!(browsers.add_from(&dir).is_err(), "{wrong}");
             assert_eq!(browsers.0.len(), built_in);
         }
-        fs::write(dir.join("browsers.json"), entry("ABCDE12345")).unwrap();
+        fs::write(dir.join("browsers.json"), file(cases::RIGHT)).unwrap();
         assert_eq!(browsers.add_from(&dir), Ok(()));
-        let added = Browser { team: "ABCDE12345".into(), identifiers: vec!["com.example.b".into()] };
-        assert_eq!(browsers.0.last(), Some(&added));
+        assert_eq!(browsers.0.last(), Some(&cases::right()));
         fs::remove_dir_all(dir).unwrap();
     }
 }
