@@ -1,8 +1,10 @@
 # Windows and Linux
 
-Looked at on 24 December 2026, before writing an installer. **Nothing has been built or run
-on either system yet.** This comes from reading our code, the libraries and the browsers'
-documentation.
+Looked at on 24 December 2026, before writing an installer. **The engine and the messaging host
+now build, pass their tests and work with Chrome and Edge on Windows 11** (28 December 2026).
+[The Windows app](#the-windows-app) and [its installer](#the-installer) followed the same day. Nothing is
+signed yet. What is said about Linux comes only from
+reading our code, the libraries and the browsers' documentation.
 
 **Windows next, Linux later**, as the PRD says. Windows needs more code, but Chrome and the
 certificate store behave much as on a Mac. Linux needs less code, but has two gaps in safety.
@@ -19,11 +21,11 @@ Chrome's own, so it works the same way everywhere.
 | --- | --- | --- |
 | Which process owns a connection (`owns_connection`) | `GetExtendedTcpTable` gives the process id | `/proc/net/tcp`, then the process's open files |
 | Is it really an allowed browser (`is_browser`, and its entry in `data/browsers.json`) | Check the program's signature | **No signatures to check.** Best available: a program only the administrator can replace |
-| Which browser started the messaging host (`parent`) | Chrome may start it through `cmd.exe`, so look one parent further up | Direct parent, as on a Mac |
+| Which browser started the messaging host (`parent`) | Chrome and Edge start it through `cmd.exe`, so look one parent further up | Direct parent, as on a Mac |
 | Control link (`listen`, `connect`, `peer`) | A named pipe instead of a Unix socket | The same socket, in another folder |
 | Checking sites' certificates (`upstream.rs`) | Our library uses Windows' own checks | **The library does not check for revoked certificates** |
 | Chrome's pinned keys (`verified_chain`) | Needs the chain Windows settled on | Needs the chain the library settled on |
-| Other names for a server (`AI_CANONNAME`) | One flag differs | Same call |
+| Other names for a server (`AI_CANONNAME`) | Same call | Same call |
 | Keeping the root key private (`create_private_file`) | File permissions work differently | Same as now |
 
 ## How the code is split
@@ -32,12 +34,12 @@ Chrome's own, so it works the same way everywhere.
 adapter must supply; an adapter that lacks one does not compile. All other code uses only
 those names, so it is the same on every system.
 
-- `platform/macos.rs` is the only adapter so far.
+- `local.rs` starts the proxy, for `ad150-app` and the Windows app alike.
+- `platform/macos.rs` and `platform/windows.rs` are the adapters so far.
 - `platform/unix.rs` is what a Linux adapter can share with it: the socket, file permissions
   and ending a process.
-- A Windows adapter is one new file. It shares nothing with `unix.rs`.
-- The tests in `platform/mod.rs` hold for any adapter. Some of the other tests still use
-  Mac programs and paths, and need the same care when Windows starts.
+- The Windows adapter shares nothing with `unix.rs`.
+- The tests in `platform/mod.rs` hold for any adapter.
 
 What each part decides stays in the engine. For example, an adapter says who owns a
 connection, but whether to let that process in is shared code.
@@ -55,22 +57,225 @@ connection, but whether to let that process in is shared code.
 extension that is not listed there, so listing it comes before a finished installer. Until
 then, testers have to load it by hand in developer mode.
 
+## Found out on Windows
+
+On Windows 11, 28 December 2026, with Chrome and Edge as installed and a throwaway profile.
+
+- **Both start the host through `cmd.exe`** by default, even when it is an `.exe`. The adapter
+  says whether a process is the system's `cmd.exe`, and `callers.rs` then looks one further up.
+- **Listing connection owners needs no administrator rights.** The tests also pass for a user
+  without them.
+- **A browser is known by who signed its program and the name it was built with**, such as
+  "Google LLC" and `chrome.exe`. Both are in `data/browsers.json`. See
+  [what that proves](#is-it-really-the-browser).
+- **Admitting a connection takes 0.15 to 0.4 ms** with some 370 processes running, as measured on
+  different runs. It took about 15 ms, nearly all of it spent listing the processes. The adapter now
+  asks Windows who owns the one connection and who started that process.
+
+### Is it really the browser
+
+Windows can check a program's file, but not code that is already running, as macOS can. So the file has
+to be one that no ordinary program could have changed: only administrators may write to it, to its folder
+and to every folder above, and it is on a disk of this PC. Then its signature and name are checked.
+
+- **A browser installed for one user only is refused**, as that user's programs can change it. The app
+  says so beside the browser, and what to do about it.
+- **A child process counts only if the browser started it and it is the same program.**
+- **Still possible:** a program of the same user can put its own code into a running browser, or drive it
+  as a debugger does. It could then read the pages there without ad150 too. A program with administrator
+  rights can do anything. Only a driver could do better.
+- **Withdrawn signatures are not looked up**, as that would need the network for each check.
+
+## The Windows app
+
+`windows/` is one program, `ad150.exe`, with the proxy inside. It uses
+Windows' own controls, through the `windows-sys` crate the adapter already had.
+
+- **Turn On** makes this PC's certificate, has Windows ask whether to trust it, becomes Windows' proxy
+  and starts ad150 at sign-in. That last one has a switch.
+- **It routes traffic itself.** It sets a script in the user's Windows proxy settings, served by ad150 on
+  127.0.0.1 (`app/data/proxy.pac`). Local addresses and never-decrypt sites go direct, and so does
+  everything if ad150 does not answer. The port is 44309, or one close by if that is taken, and is kept.
+- **Only allowed browsers are decrypted and filtered.** Any other program that uses the setting gets a
+  plain tunnel, or its HTTP passed on unchanged. ad150 listens on 127.0.0.1 only.
+- **It puts back the script that was there** on Pause, Quit and Remove. After a crash the second copy
+  does that, unless it starts ad150 again.
+- **Another proxy is left alone,** as is one set by an administrator. ad150 then stays off, says why, and
+  goes on by itself once the other is gone. If the setting was just switched off, it waits for Try Again.
+- **"Automatically detect settings" stays as it was.** If a network does offer a proxy that way, Windows
+  uses that one first, and ad150 is passed by.
+- **The extension is optional**, and is the Chrome Web Store one: cookie banners only. Add Extension opens
+  its page in that browser. It reports to the app as on the Mac, but see
+  [what is missing](#the-store-extension-on-windows).
+- **There is no messaging host.** Turn On and Remove take away the registry keys an earlier version left.
+- **The certificate's key is in Windows' own keystore**, made there for this user and marked not to be
+  copied out. Another program of the same user can still ask Windows to sign with it. Making a site's
+  certificate takes about 0.9 ms.
+- **A copy of ad150 from before that** has its key in a file. The next Turn On deletes the file, takes
+  back the trust in its certificate, and makes a new one, so Windows asks again. A key that has been in
+  a file may have been copied, so it is not moved over.
+- **Remove** takes all of that back, with the certificate's key and the filter lists it fetched. The
+  user's choices and counts stay, in `%LOCALAPPDATA%\ad150`. Windows asks again before it deletes the
+  certificate. If the user says no, nothing is removed.
+- **The window** shows whether it is on, how many requests were blocked today and in the last seven days,
+  whether each browser is filtered and has its extension, and the age of the lists. Closing it leaves
+  the icon in the notification area, whose menu can pause and quit.
+- **Pausing and quitting** first put the proxy setting back, and stop the proxy a moment later.
+- **If the certificate is no longer trusted,** it stops within a second or so, as browsers would refuse
+  every page.
+- **Filter lists** have a window of their own: a switch for each list, the user's own from an HTTPS
+  address or a file, and Update Now. It writes the same `lists.json` as the Mac app, and changes apply
+  at once. A list from a file is copied when it is added; unlike on the Mac, later changes to the file
+  are not picked up.
+- **If the blocker hangs or crashes,** the app starts again by itself. A second, nearly idle `ad150.exe`
+  asks the proxy for an answer every two seconds, and ends it after two failures. After three times in ten
+  minutes it stays off and says so. Quit, or ending it in Task Manager, is left at that.
+- **New versions:** once a day, and from the window or the icon's menu, it asks for
+  `https://ad150.app/windows.json`. If the version there is newer, it offers its installer, which has to be
+  on ad150.app too. It installs nothing itself. A switch turns the daily check off.
+  `node tools/emulated-updates.mjs` rehearses it against a copy of the site.
+- **For tests,** `AD150_DIR` gives it another folder, and a copy with one runs beside the usual one. It
+  has its own key, but shares the registry entries and the proxy setting. Only debug builds also know `AD150_ROOTS`, another
+  certificate store than `Root`, which Windows neither trusts nor asks about, `AD150_REGISTRY`, another
+  place than `Software`, and `AD150_DPI`, another scale than the screen's (96 is 100%).
+
+**Tried on one PC** with Windows 11: turning it on, blocking in Chrome and Edge with throwaway profiles,
+a cookie banner, pausing, resuming, updating the lists, a second copy, starting in the background, and
+removing it. That was with a test store. With the real one, only as far as Windows' question, answered No.
+
+On 28 December 2026 it was turned on for real on a Windows 11 PC: the certificate trusted, the extension
+added by hand, and both Chrome and Edge connected and blocking.
+
+**Later that day, with a debug build and a test store,** beside that copy: the filter lists window,
+removing, an app frozen four times in a row, and blocking in Chrome and Edge with throwaway profiles. The
+windows were laid out for 150% and 200% on a screen set to 100%. The keyboard was tried with messages sent
+to the windows, and the names for screen readers were read back, but no screen reader was used.
+
+**Not tried:** going over from a key in a file on a PC where it is trusted, signing
+out and in again, a screen that is really set to more than 100%, the message by the clock about a new
+version, a browser installed for one user, ARM, and antivirus programs other than Defender.
+
+**On Windows 10** (22H2, the VM on Tower), also on 28 December 2026, over SSH with nobody at its screen:
+Defender found nothing in the release installer or in what it installs. A silent install and a silent
+uninstall both ended with 0 and left nothing in the program folder, the user's registry or `ad150`'s data
+folder.
+
+Then Matt signed in there as `User`, a member of Administrators, ran the installer and pressed Turn On. It
+worked: the certificate is trusted, Windows' proxy setting names ad150's script, and browsing is filtered.
+**This was the first time the real proxy setting was changed by it.** A VPN program was running beside it.
+An account that is not an administrator has not been tried.
+
+He then pressed Remove. **Windows asked before deleting the certificate**, he said Yes, and he uninstalled
+from Settings. Nothing of ad150 was left: no proxy script, certificate, key, Run entry, registry key,
+shortcut, program or data folder. Only the installer's own emptied folder in `%TEMP%` stayed. So the
+question is real, and a silent uninstall, which cannot ask it, leaves the certificate without its key.
+
+Later that day, with the VPN connected, browsing through ad150 worked. Uninstalling from Settings with ad150
+still on, without pressing Remove first, also had Windows ask about the certificate.
+
+Over SSH there, with ad150 never turned on: uninstalling with `/SILENT` ran `--remove`, and with
+`/VERYSILENT /SUPPRESSMSGBOXES` ran `--remove --silent`. Both left nothing. `/SILENT` with a certificate
+that is really trusted has not been tried.
+
+**With the app as Windows' proxy,** also on 28 December 2026: a debug build with a test store and a test
+registry key, and throwaway profiles that were given the script by hand. The real proxy setting was first
+changed by it later that day, on Windows 10 (above).
+
+| | What happened |
+| --- | --- |
+| Chrome and Edge | Decrypted and filtered. PayPal, a never-decrypt site, went direct |
+| `curl` through the proxy | The site's own certificate, and a request that ad150 blocks in Chrome was let through |
+| Pause | The next page went direct |
+| ad150 ended in Task Manager | Browsing went on in the open Chrome, 21 to 349 ms a page |
+| Chrome started with the script unreachable | First page 986 ms, against 782 ms without a proxy |
+| ad150 frozen | One page in Edge waited 9 s, then went direct. ad150 was ended and started again |
+| Another script in the test key | Not blocking, with its address. On again when it was gone |
+| Remove | Certificate, key, setting and sign-in entry gone |
+
+**Not tried with it:** a company proxy, a proxy found by the network, signing out
+with it on, Add Extension, and apps from the Microsoft Store, which Windows may keep from reaching a proxy
+on the same PC. They should go direct.
+
+### The installer
+
+`windows/installer.iss`, made with Inno Setup 6. It needs no administrator to install for one user, has
+the uninstaller signed too, and its scripts can run ad150 and act on the answer. It is free, but its makers
+[ask those who earn over $5,000 a year with their work](https://jrsoftware.org/isorder.php), donations included,
+to buy a licence.
+
+- **It installs for this user only,** in `%LOCALAPPDATA%\Programs\ad150`, with a Start menu entry and one under
+  Settings > Apps > Installed apps. It has everything in it and fetches nothing. It needs Windows 10 22H2 or later.
+- **Installing over a running copy** closes that, wherever it runs from, and starts the new one in the
+  background. Settings and trust stay. If the installation fails, the old one is started again.
+- **Uninstalling** has ad150 take everything back first, then deletes the program. Unlike Remove in the
+  app, it also deletes `%LOCALAPPDATA%\ad150`, with the counts and choices.
+- **If it cannot take everything back,** it asks whether to go on. A silent uninstall stops there with
+  code 1, and the program stays, so that it can be tried again.
+
+`ad150.exe` does its part without a window, and ends with a code that says how it went:
+
+| | 0 | 1 | 2 | 10 |
+| --- | --- | --- | --- | --- |
+| `--end [PROGRAM]` closes the running copy, and any other of that program | None was running | It could not be closed | | It is closed |
+| `--remove` takes everything back | Nothing is left | Something failed | The certificate is still trusted, without its key | |
+| `--remove --silent` does so without a question | The same | The same | The same, and always if there was a certificate | |
+
+**The certificate and Windows' question.** Microsoft's pages for the calls that add and delete a certificate
+do not mention a question. Windows does ask before one is added to Current User > Trusted Root: we have
+seen that. Others report that it also asks before one is deleted, whichever program does it, and that no option
+turns that off. A silent uninstall cannot count on an answer. So:
+
+- **The key is deleted first.** Without it nobody can use the certificate, whatever the answer. It never left
+  Windows' keystore, unless a version from before that had it in a file.
+- **An ordinary uninstall lets Windows ask.** After a No, it says what is left and offers to ask again.
+- **With `/SILENT` alone it lets Windows ask too.** That shows a progress window, so somebody is there. It is
+  also the quiet command Windows keeps for ad150, which other programs may run.
+- **With `/VERYSILENT` or `/SUPPRESSMSGBOXES` it leaves the certificate where it is.** Whoever wants nothing left clicks Remove in ad150 first,
+  uninstalls from Windows' settings, or deletes "ad150 local root" with `certmgr.msc`. If ad150 was never
+  turned on, there is no certificate and nothing is left.
+- **It could be deleted from the registry without a question.** We do not, as the question is there to protect
+  people from programs that change what they trust. A reviewer may see it the same way.
+
+**Tried on 28 December 2026** with a debug build under another name (`build.ps1 -Test`), a test store and a
+test registry key, on one Windows 11 PC. All the user's registry, their app folders, certificates and keys
+were compared before and after:
+
+| | What happened |
+| --- | --- |
+| Silent install | Code 0 in 4 s, no window, ad150 not started |
+| Silent install over a running copy | Both processes closed and started again. On as before, and a choice was kept |
+| Silent uninstall while on | Code 0. Only the certificate was left, without its key |
+| Silent uninstall with a file in use | Code 1, with the program still installed and the proxy setting put back |
+| The wizard, then an ordinary uninstall with the certificate locked at first, in place of a No to Windows | Offered to try again, then nothing was left |
+
+What is left each time is not ad150's: Inno Setup's copy of the uninstaller in the temporary folder, which
+the next one deletes, and Windows' own notes about programs that have been installed or run.
+
+**Not tried:** a silent uninstall with the real certificate store and proxy setting, a signed installer, an upgrade between two different versions, or a standard user.
+
+### The store extension on Windows
+
+It refuses cookie banners, but tells only a Mac app that it is there: `store/background.js` asks for
+`os === "mac"`. So on Windows the app cannot show it or count banners. With `"win"` allowed too, in a
+temporary copy, both worked in Chrome. The published extension needs that change and a new submission.
+
+**Not there yet:**
+
+- A signature. Windows warns about the installer until there is one.
+
 ## Not known yet
 
 - Whether Chrome on Linux uses a network process that is a direct child of the browser. Our
   check relies on that.
-- Whether Chrome starts the host directly on Windows by default. There is a switch for it.
-- Whether listing connection owners on Windows needs administrator rights. Microsoft's page
-  does not say.
 - Whether branded Chrome uses the same certificate database as Chromium on Linux.
 - How antivirus programs on Windows react. Several do their own decrypting (PRD, risks).
 
 ## Order of work
 
 1. ~~Move the Mac-only code behind `platform`, with no change in behaviour.~~ Done.
-2. Answer the Windows questions on the Windows VM on Tower (below).
-3. Write the Windows parts, then run the Chrome tests and the bad-certificate comparison there.
-4. Write the Mac and Windows installers together.
+2. ~~Answer the Windows questions.~~ Done, on another machine than the VM below.
+3. ~~Write the Windows parts~~, then run the Chrome tests and the bad-certificate comparison there.
+4. ~~Write the Windows app and its installer.~~ Done, apart from a signature.
 5. Linux, once there is an answer for revoked certificates.
 
 ## Where to test Windows

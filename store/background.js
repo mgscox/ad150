@@ -4,8 +4,8 @@ import { clearBanner, rejectCookies, reportHere } from "./answer-banners.js";
 import { tellMacApp } from "./mac-app.js";
 import { describe, hostOf, setPaused, setSite } from "./sites.js";
 
-// ad150 for Mac blocks ads, and shows whether this extension is on. Elsewhere there is nobody to tell.
-const onMac = chrome.runtime.getPlatformInfo().then(({ os }) => os === "mac");
+// ad150 for Mac and for Windows block ads, and show whether this extension is on. Elsewhere there is nobody to tell.
+const onMac = chrome.runtime.getPlatformInfo().then(({ os }) => os === "mac" || os === "win");
 const report = async () => (await onMac) && reportHere();
 
 async function answerPage(message, sender) {

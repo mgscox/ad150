@@ -24,14 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install "$RUST" --profile minimal --component rustfmt
-      - run: cargo "+$RUST" fmt --check
+      - run: cargo "+$RUST" fmt --all --check
         working-directory: app
       # One file at a time: `node --check` ignores all but the first.
       - run: git ls-files -z '*.js' '*.mjs' ':!vendor' | xargs -0 -n1 node --check
 
   clippy:
     name: Clippy and Swift formatting
-    # The app only builds on macOS so far. This is the Mac mini M2, which has to be on
+    # The Windows code is not checked here. This is the Mac mini M2, which has to be on
     # and logged in; `macos-latest` works too, but uses up Actions minutes.
     runs-on: [self-hosted, macOS, ARM64, ad150]
     timeout-minutes: 20

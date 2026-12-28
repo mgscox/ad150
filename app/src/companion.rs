@@ -1,4 +1,4 @@
-//! For the Mac app, which shows how the blocker is doing. Totals only: it is never told which
+//! For the Mac and Windows apps, which show how the blocker is doing. Totals only: it is never told which
 //! sites were visited.
 
 use crate::{extension::Extensions, filter::Filters, lists::Store};

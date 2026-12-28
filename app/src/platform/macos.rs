@@ -57,8 +57,14 @@ pub fn is_browser(pid: Pid, browser: &Browser) -> bool {
     is_signed_as(pid, &requirement)
 }
 
+/// Whether `root` or one of its direct children holds the socket at `from`
+/// that is connected to `to`. Chrome's network process is such a child.
+pub fn family_owns_connection(root: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
+    std::iter::once(root).chain(children(root)).any(|pid| owns_connection(pid, from, to))
+}
+
 /// Whether the process holds the socket at `from` that is connected to `to`.
-pub fn owns_connection(pid: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
+fn owns_connection(pid: Pid, from: SocketAddrV4, to: SocketAddrV4) -> bool {
     let Ok(info) = pidinfo::<BSDInfo>(pid, 0) else {
         return false;
     };

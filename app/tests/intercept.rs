@@ -4,7 +4,9 @@
 mod common;
 
 use ad150::{
+    callers::Caller,
     lists::{Fetch, Https},
+    pac::Pac,
     pins::{Pins, fingerprint},
     resolve::{Found, Resolver},
     upstream::Upstream,
@@ -19,13 +21,14 @@ use hyper::{
 };
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use rcgen::{
-    BasicConstraints, CertificateParams, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair, KeyUsagePurpose,
+    BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
+    KeyUsagePurpose,
 };
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime, pem::PemObject};
 use std::{
     convert::Infallible,
     net::SocketAddr,
-    os::unix::fs::PermissionsExt,
+    path::Path,
     sync::Arc,
     time::{Duration, SystemTime},
 };
@@ -73,6 +76,8 @@ fn certificate(ca: &Ca, flaw: Flaw) -> (CertificateDer<'static>, PrivateKeyDer<'
     let key = KeyPair::generate().unwrap();
     let name = if matches!(flaw, Flaw::WrongHost) { "elsewhere.test" } else { "site.test" };
     let mut params = CertificateParams::new(vec![name.to_owned()]).unwrap();
+    // Without a name of its own it has the issuer's, and Windows takes it for self-signed.
+    params.distinguished_name.push(DnType::CommonName, name);
     params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
     let end = if matches!(flaw, Flaw::Expired) { SystemTime::now() - DAY } else { SystemTime::now() + DAY };
     params.not_before = (end - DAY * 3).into();
@@ -329,6 +334,41 @@ async fn leaves_client_certificates_to_the_browser() {
     }
 }
 
+/// The certificate shown for `name` when ad150 is the proxy of the whole PC.
+async fn shown_to(caller: Caller, name: &str) -> (Vec<u8>, Vec<u8>) {
+    let ca = ca();
+    let (address, theirs) = site(&ca, Flaw::None, &[b"http/1.1"], false).await;
+    let proxy = start(Settings {
+        sites: &[(name, address)],
+        roots: vec![ca.certificate],
+        caller,
+        pac: Some(Pac::new(1)),
+        ..Default::default()
+    })
+    .await;
+    let config = builder()
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(TrustsAnything))
+        .with_no_client_auth();
+    let mut stream = secure(connect(&proxy, name).await, name, config).await.unwrap();
+    let shown = stream.get_ref().1.peer_certificates().unwrap()[0].to_vec();
+    if shown == theirs {
+        assert!(http1(&mut stream, "/ads/1.js", "").await.starts_with("HTTP/1.1 200"));
+    }
+    (shown, theirs)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn as_the_proxy_of_the_pc_decrypts_browsers_only() {
+    let (shown, theirs) = shown_to(Caller::Browser, "site.test").await;
+    assert_ne!(shown, theirs);
+    let (shown, theirs) = shown_to(Caller::Other, "site.test").await;
+    assert_eq!(shown, theirs);
+    // The script sends these past the proxy, but a browser might not go by it.
+    let (shown, theirs) = shown_to(Caller::Browser, "www.paypal.com").await;
+    assert_eq!(shown, theirs);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn does_not_decrypt_when_the_name_inside_differs() {
     let ca = ca();
@@ -341,6 +381,23 @@ async fn does_not_decrypt_when_the_name_inside_differs() {
     .await;
     let (_, shown) = visit(&proxy, "hidden.test", &[b"http/1.1"]).await;
     assert_eq!(shown, theirs);
+}
+
+#[cfg(unix)]
+fn only_this_user_can_open(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).unwrap().permissions().mode() & 0o777 == 0o600
+}
+
+#[cfg(windows)]
+fn only_this_user_can_open(path: &Path) -> bool {
+    let run = |command: &mut std::process::Command| {
+        String::from_utf8_lossy(&command.output().unwrap().stdout).trim().to_lowercase()
+    };
+    // Lists everyone the file has permissions for, as `computer\user:(F)`.
+    let listed = run(std::process::Command::new("icacls").arg(path));
+    let user = run(&mut std::process::Command::new("whoami"));
+    listed.matches(":(").count() == 1 && listed.contains(&format!("{user}:("))
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -360,8 +417,7 @@ async fn makes_a_root_once_and_keeps_its_key_private() {
     let config = builder().with_root_certificates(roots).with_no_client_auth();
     secure(connect(&proxy, "site.test").await, "site.test", config).await.unwrap();
 
-    let mode = std::fs::metadata(proxy.folder.0.join("root-key.pem")).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
+    assert!(only_this_user_can_open(&proxy.folder.0.join("root-key.pem")));
     ad150::authority::Authority::open(&proxy.folder.0).unwrap();
     assert_eq!(CertificateDer::from_pem_file(proxy.folder.0.join("root.pem")).unwrap(), root);
 }

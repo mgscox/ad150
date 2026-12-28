@@ -1,7 +1,7 @@
 //! Which browsers may use ad150: those in `data/browsers.json`, and any the user adds in a
 //! `browsers.json` of the same shape in ad150's folder.
 //!
-//! The user's file gives nothing away. Whoever can write there can already read the root key.
+//! The user's file gives nothing away. Whoever can write there can already sign with the root key.
 
 use crate::platform::{self, Pid};
 use serde_json::Value;
@@ -10,9 +10,12 @@ use std::{fs, io, path::Path};
 /// How the system can tell a browser from a program that only says it is one.
 #[derive(Debug, PartialEq)]
 pub struct Browser {
-    /// The developer's team, which signs it.
+    /// What people call it.
+    pub name: String,
+    /// The developer's team, which signs it. On Windows, the organisation that does.
     pub team: String,
-    /// Its bundle identifiers, one for each release channel.
+    /// Its bundle identifiers, one for each release channel. On Windows, the names that its
+    /// program was given when it was built, which are signed too.
     pub identifiers: Vec<String>,
 }
 
@@ -33,8 +36,9 @@ impl Browsers {
         Ok(())
     }
 
-    pub fn include(&self, pid: Pid) -> bool {
-        self.0.iter().any(|browser| platform::is_browser(pid, browser))
+    /// Which of them the process is, if any.
+    pub fn find(&self, pid: Pid) -> Option<&Browser> {
+        self.0.iter().find(|browser| platform::is_browser(pid, browser))
     }
 }
 
@@ -47,15 +51,19 @@ fn parse(text: &str) -> Result<Vec<Browser>, String> {
 
 fn browser(entry: &Value) -> Result<Browser, String> {
     // These go into a signature check, so nothing that could change its meaning gets through.
-    let plain = |value: &Value| {
+    let plain = |value: &Value, allowed: &str| {
         let text = value.as_str().filter(|text| !text.is_empty())?;
-        text.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)).then(|| text.to_owned())
+        text.chars().all(|c| c.is_ascii_alphanumeric() || allowed.contains(c)).then(|| text.to_owned())
     };
+    // Windows compares an organisation's name as it stands: "Example, Inc."
+    let in_team = if cfg!(windows) { ".-, " } else { ".-" };
     let read = || {
         let identifiers = entry["identifiers"].as_array().filter(|identifiers| !identifiers.is_empty())?;
+        let team = plain(&entry["team"], in_team)?;
         Some(Browser {
-            team: plain(&entry["team"])?,
-            identifiers: identifiers.iter().map(plain).collect::<Option<_>>()?,
+            name: entry["name"].as_str().unwrap_or(&team).to_owned(),
+            team,
+            identifiers: identifiers.iter().map(|id| plain(id, ".-")).collect::<Option<_>>()?,
         })
     };
     read().ok_or_else(|| format!("\"team\" or \"identifiers\" is missing or wrong in {entry}"))
@@ -70,10 +78,14 @@ mod tests {
         let browsers = Browsers::built_in();
         let known =
             |id: &str| browsers.0.iter().any(|browser| browser.identifiers.iter().any(|known| known == id));
-        assert!(known("com.google.Chrome") && known("com.microsoft.edgemac"));
+        let (chrome, edge) = match cfg!(windows) {
+            true => ("chrome.exe", "msedge.exe"),
+            false => ("com.google.Chrome", "com.microsoft.edgemac"),
+        };
+        assert!(known(chrome) && known(edge));
         assert!(!known("org.chromium.Chromium") && !known("com.google.chrome.for.testing"));
-        assert!(!browsers.include(std::process::id() as Pid));
-        assert!(!browsers.include(1));
+        assert!(browsers.find(std::process::id() as Pid).is_none());
+        assert!(browsers.find(1).is_none());
     }
 
     #[test]
@@ -90,14 +102,19 @@ mod tests {
                 std::env::consts::OS
             )
         };
-        for wrong in ["", "{}", &entry(""), &entry("X or anchor apple"), &entry(r#"X\" or \""#)] {
+        let wrong_team = if cfg!(windows) { "X; Y" } else { "X or anchor apple" };
+        for wrong in ["", "{}", &entry(""), &entry(wrong_team), &entry(r#"X\" or \""#)] {
             fs::write(dir.join("browsers.json"), wrong).unwrap();
             assert!(browsers.add_from(&dir).is_err(), "{wrong}");
             assert_eq!(browsers.0.len(), built_in);
         }
         fs::write(dir.join("browsers.json"), entry("ABCDE12345")).unwrap();
         assert_eq!(browsers.add_from(&dir), Ok(()));
-        let added = Browser { team: "ABCDE12345".into(), identifiers: vec!["com.example.b".into()] };
+        let added = Browser {
+            name: "ABCDE12345".into(),
+            team: "ABCDE12345".into(),
+            identifiers: vec!["com.example.b".into()],
+        };
         assert_eq!(browsers.0.last(), Some(&added));
         fs::remove_dir_all(dir).unwrap();
     }

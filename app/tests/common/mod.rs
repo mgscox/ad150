@@ -2,9 +2,10 @@
 
 use ad150::{
     authority::Authority,
-    callers::Callers,
+    callers::{Caller, Callers},
     events::Events,
     filter::{Filters, List, ListKind},
+    pac::Pac,
     pins::Pins,
     proxy::Proxy,
     resolve::{Found, Resolver},
@@ -24,11 +25,11 @@ use tokio::{
     net::{TcpListener, TcpStream},
 };
 
-/// Admits everyone or no one.
-struct Everyone(bool);
+/// Takes everyone for the same.
+struct Everyone(Caller);
 
 impl Callers for Everyone {
-    fn admit(&self, _from: SocketAddrV4, _to: SocketAddrV4) -> bool {
+    fn who(&self, _from: SocketAddrV4, _to: SocketAddrV4) -> Caller {
         self.0
     }
 }
@@ -61,12 +62,14 @@ pub struct Settings<'a> {
     pub sites: &'a [(&'a str, SocketAddr)],
     pub roots: Vec<CertificateDer<'static>>,
     pub pins: Pins,
-    pub admit: bool,
+    pub caller: Caller,
+    /// Has it be the proxy of the whole PC.
+    pub pac: Option<Pac>,
 }
 
 impl Default for Settings<'_> {
     fn default() -> Self {
-        Self { sites: &[], roots: vec![], pins: Pins::chrome(), admit: true }
+        Self { sites: &[], roots: vec![], pins: Pins::chrome(), caller: Caller::Browser, pac: None }
     }
 }
 
@@ -76,14 +79,15 @@ pub async fn start(settings: Settings<'_>) -> Running {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let proxy = Proxy {
-        extensions: None,
+        extensions: settings.pac.as_ref().map(|_| Arc::default()),
+        pac: settings.pac,
         filters: Arc::new(Filters::new([List {
             text: "||ads.test^\n/ads/*".into(),
             kind: ListKind::Ordinary,
         }])),
         authority: Authority::open(&folder.0).unwrap(),
         upstream: Upstream::new(settings.roots, settings.pins).unwrap(),
-        callers: Arc::new(Everyone(settings.admit)),
+        callers: Arc::new(Everyone(settings.caller)),
         resolver: Resolver {
             overrides: settings
                 .sites

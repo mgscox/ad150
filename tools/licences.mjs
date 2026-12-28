@@ -1,14 +1,16 @@
-// Writes the notices that other people's code in the Mac apps asks for: Licences.txt, with the
-// licences in full, and Credits.html, which macOS shows under About.
-//   node tools/licences.mjs FOLDER [--lite]
+// Writes the notices that other people's code in the apps asks for: Licences.txt, with the
+// licences in full, and for the Mac Credits.html, which macOS shows under About.
+//   node tools/licences.mjs FOLDER [--lite | --windows]
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-const [folder, lite] = process.argv.slice(2);
+const [folder, version] = process.argv.slice(2);
+const lite = version === "--lite";
+const windows = version === "--windows";
 const root = resolve(import.meta.dirname, "..");
 const { packages, resolve: tree } = JSON.parse(execFileSync("cargo", ["metadata", "--locked", "--format-version", "1",
-  "--filter-platform", "aarch64-apple-darwin", ...(lite ? ["--no-default-features"] : [])], { cwd: join(root, "app"), maxBuffer: 1e9, stdio: ["ignore", "pipe", "inherit"] }));
+  "--filter-platform", windows ? "x86_64-pc-windows-msvc" : "aarch64-apple-darwin", ...(lite ? ["--no-default-features"] : [])], { cwd: join(root, windows ? "windows" : "app"), maxBuffer: 1e9, stdio: ["ignore", "pipe", "inherit"] }));
 const nodes = new Map(tree.nodes.map((node) => [node.id, node]));
 const used = new Set();
 const use = (id) => {
@@ -22,8 +24,8 @@ used.delete(tree.root);
 
 const texts = new Map();
 const add = (text, name) => texts.set(text, [...(texts.get(text) ?? []), name]);
-for (const { id, name, version, license, repository, manifest_path } of packages) {
-  if (!used.has(id)) continue;
+for (const { id, name, version, license, repository, manifest_path, source } of packages) {
+  if (!used.has(id) || !source) continue; // Without a source it is our own.
   const home = dirname(manifest_path);
   const files = readdirSync(home).filter((file) => /^(un)?licen[cs]e|^copying|^notice/i.test(file)).sort();
   const title = `${name} ${version} (${license}), ${repository ?? `https://crates.io/crates/${name}`}`;
@@ -42,7 +44,7 @@ It contains the code below, by others. None of it was changed. What is under the
 as source from the address beside it.
 
 ${[...texts].map(([text, names]) => `${line}\n${names.join("\n")}\n${line}\n\n${text}\n`).join("\n")}`);
-writeFileSync(join(folder, "Credits.html"), `<meta charset="utf-8"><style>body { font: 11px -apple-system; text-align: center; }</style>
+if (!windows) writeFileSync(join(folder, "Credits.html"), `<meta charset="utf-8"><style>body { font: 11px -apple-system; text-align: center; }</style>
 <p><a href="https://github.com/mgscox/ad150">Open source</a>, under the ${lite ? "MIT licence" : "GPLv3"}. Blocks with adblock-rust, by Brave, and
 answers cookie banners with Consent-O-Matic, by Aarhus University.${lite ? "" : " Has uBlock Origin’s page scripts."}</p>
 <p>All licences are in Licences.txt, inside the app.</p>

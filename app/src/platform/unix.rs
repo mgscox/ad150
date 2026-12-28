@@ -54,6 +54,18 @@ pub fn kill(pid: Pid) {
     unsafe { libc::kill(pid, libc::SIGKILL) };
 }
 
+/// Keeps a process's number from going to another process, which nothing here can do.
+pub struct Held;
+
+pub fn hold(_: Pid) -> Option<Held> {
+    Some(Held)
+}
+
+/// Whether this is a shell that browsers start a messaging host through. They use none here.
+pub fn is_shell(_: Pid) -> bool {
+    false
+}
+
 pub fn create_private_dir(dir: &Path) -> io::Result<()> {
     fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700))

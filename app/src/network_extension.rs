@@ -6,7 +6,7 @@
 
 use crate::{
     authority::{Authority, RootKey},
-    callers::Callers,
+    callers::{Caller, Callers},
     embedded::{Embedded, Result},
     filter::Library,
     lists::Https,
@@ -30,8 +30,8 @@ use std::{
 struct Nobody;
 
 impl Callers for Nobody {
-    fn admit(&self, _: SocketAddrV4, _: SocketAddrV4) -> bool {
-        false
+    fn who(&self, _: SocketAddrV4, _: SocketAddrV4) -> Caller {
+        Caller::Stranger
     }
 }
 
@@ -58,6 +58,7 @@ fn start(dir: PathBuf, key: Option<RootKey>) -> Result<Embedded> {
         callers: Arc::new(Nobody),
         resolver: Resolver { overrides },
         events: embedded.events,
+        pac: None,
         extensions: Some(embedded.extensions.clone()),
     };
     PROXY.set(Arc::new(proxy)).map_err(|_| "it was started before")?;

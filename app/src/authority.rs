@@ -1,7 +1,7 @@
 //! The certificate authority made on this machine, for this machine.
 //!
-//! Until an installer exists the key is a file only this user can read, and
-//! nothing trusts it. PRD S1 wants it in the system keystore, non-exportable.
+//! The Mac and Windows apps keep the key in the system's keystore, which signs with it and never
+//! gives it up (PRD S1). `ad150-app`, which is for development, has it in a file only this user can read.
 
 use crate::platform::create_private_file;
 use rcgen::{
@@ -141,6 +141,11 @@ impl Authority {
 
     fn new(root: CertificateDer<'static>, key: RootKey) -> Result<Self> {
         Ok(Self { issuer: Issuer::from_ca_cert_der(&root, key)?, root, site_key: KeyPair::generate()? })
+    }
+
+    /// The certificate to trust, as DER.
+    pub fn root(&self) -> &[u8] {
+        &self.root
     }
 
     /// Server settings that present a certificate for `host` and nothing else.

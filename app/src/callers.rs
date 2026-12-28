@@ -1,24 +1,100 @@
-//! Who may use the proxy: the browser that started our messaging host, and
-//! nothing else on the machine.
+//! Who is at the other end of a connection to the proxy, and what they get.
+//!
+//! With the extension that has a messaging host, only the browser that started the host may use the
+//! proxy. The Windows app is the PC's proxy, so there any program may, but only browsers are filtered.
 
 use crate::{
     browsers::Browsers,
-    platform::{self, Pid},
+    platform::{self, Held, Pid},
     process,
+};
+#[cfg(windows)]
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
 };
 use std::{
     net::SocketAddrV4,
     sync::{Arc, Mutex},
 };
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Caller {
+    /// Its pages are decrypted and filtered.
+    Browser,
+    /// Another program, whose connections pass through as they are.
+    Other,
+    /// Nobody to serve.
+    Stranger,
+}
+
 pub trait Callers: Send + Sync {
-    /// Whether to serve the connection made `from` one address `to` the proxy's.
-    fn admit(&self, from: SocketAddrV4, to: SocketAddrV4) -> bool;
+    /// Who made the connection `from` one address `to` the proxy's.
+    fn who(&self, from: SocketAddrV4, to: SocketAddrV4) -> Caller;
+}
+
+/// Any program on this machine. In case of doubt it is not a browser, and nothing is decrypted.
+#[cfg(windows)]
+pub struct AnyProgram {
+    allowed: Browsers,
+    /// The browser that each program is, if any. Looking at a signature takes a while.
+    known: Mutex<HashMap<platform::Program, Option<String>>>,
+    /// When each browser last made a connection.
+    seen: Mutex<HashMap<String, Instant>>,
+}
+
+#[cfg(windows)]
+impl AnyProgram {
+    /// A browser that has been quiet for longer may be closed, or have another proxy by now.
+    const RECENT: Duration = Duration::from_secs(10 * 60);
+
+    pub fn new(allowed: Browsers) -> Self {
+        Self { allowed, known: Mutex::default(), seen: Mutex::default() }
+    }
+
+    /// The name of the browser that the process is, if it is one that we allow. The process that
+    /// makes a browser's connections runs the same program as the browser itself.
+    fn browser(&self, pid: Pid) -> Option<String> {
+        let program = platform::program_of(pid)?;
+        if let Some(known) = self.known.lock().unwrap().get(&program) {
+            return known.clone();
+        }
+        let name = self.allowed.find(pid).map(|browser| browser.name.clone());
+        self.known.lock().unwrap().insert(program, name.clone());
+        name
+    }
+
+    /// The names of the browsers that use the proxy on this port now, or did a moment ago.
+    pub fn browsers(&self, port: u16) -> Vec<String> {
+        let mut pids = platform::callers_of(port);
+        pids.sort();
+        pids.dedup();
+        let now: Vec<_> = pids.into_iter().filter_map(|pid| self.browser(pid)).collect();
+        let mut seen = self.seen.lock().unwrap();
+        seen.extend(now.into_iter().map(|name| (name, Instant::now())));
+        seen.retain(|_, when| when.elapsed() < Self::RECENT);
+        let mut names: Vec<_> = seen.keys().cloned().collect();
+        names.sort();
+        names
+    }
+}
+
+#[cfg(windows)]
+impl Callers for AnyProgram {
+    fn who(&self, from: SocketAddrV4, to: SocketAddrV4) -> Caller {
+        match platform::caller_at(from, to).and_then(|pid| self.browser(pid)) {
+            Some(name) => {
+                self.seen.lock().unwrap().insert(name, Instant::now());
+                Caller::Browser
+            }
+            None => Caller::Other,
+        }
+    }
 }
 
 pub struct PairedBrowsers {
     allowed: Browsers,
-    /// Browser process ids, one entry per live messaging host.
+    /// Browsers' process ids, one entry per live messaging host.
     paired: Mutex<Vec<Pid>>,
 }
 
@@ -26,6 +102,7 @@ pub struct PairedBrowsers {
 pub struct Pairing {
     browsers: Arc<PairedBrowsers>,
     browser: Pid,
+    _held: Held,
 }
 
 impl PairedBrowsers {
@@ -34,14 +111,22 @@ impl PairedBrowsers {
     }
 
     /// A browser starts the messaging host itself, so the host's parent is the
-    /// browser to trust, provided it really is one we allow.
+    /// browser to trust, provided it really is one we allow. If it did so through the
+    /// system's shell, the browser is the shell's parent.
     pub fn pair(self: Arc<Self>, host: Pid) -> Option<Pairing> {
-        let browser = platform::parent(host)?;
-        if !self.allowed.include(browser) {
+        let starter = || {
+            let starter = platform::parent(host)?;
+            if platform::is_shell(starter) { platform::parent(starter) } else { Some(starter) }
+        };
+        let browser = starter()?;
+        let _held = platform::hold(browser)?;
+        // It may have ended, and another process got its number, before it was held.
+        if starter() != Some(browser) {
             return None;
         }
+        self.allowed.find(browser)?;
         self.paired.lock().unwrap().push(browser);
-        Some(Pairing { browsers: self, browser })
+        Some(Pairing { browsers: self, browser, _held })
     }
 }
 
@@ -55,8 +140,33 @@ impl Drop for Pairing {
 }
 
 impl Callers for PairedBrowsers {
-    fn admit(&self, from: SocketAddrV4, to: SocketAddrV4) -> bool {
+    fn who(&self, from: SocketAddrV4, to: SocketAddrV4) -> Caller {
         let browsers = self.paired.lock().unwrap().clone();
-        browsers.into_iter().any(|browser| process::family_owns_connection(browser, from, to))
+        match browsers.into_iter().any(|browser| process::family_owns_connection(browser, from, to)) {
+            true => Caller::Browser,
+            false => Caller::Stranger,
+        }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::net::{SocketAddr, TcpListener, TcpStream};
+
+    #[test]
+    fn takes_a_program_that_is_no_browser_for_what_it_is() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mine = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let v4 = |address| if let SocketAddr::V4(address) = address { address } else { unreachable!() };
+        let (from, to) = (v4(mine.local_addr().unwrap()), v4(listener.local_addr().unwrap()));
+        assert_eq!(platform::caller_at(from, to), Some(std::process::id()));
+        assert_eq!(platform::callers_of(to.port()), [std::process::id()]);
+        let programs = AnyProgram::new(Browsers::built_in());
+        assert_eq!(programs.who(from, to), Caller::Other);
+        assert_eq!(programs.known.lock().unwrap().len(), 1);
+        // Nobody holds this one.
+        assert_eq!(programs.who(to, from), Caller::Other);
+        assert!(programs.browsers(to.port()).is_empty());
     }
 }
