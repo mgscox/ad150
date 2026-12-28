@@ -41,8 +41,12 @@ for bundle in "$app" "$extension"; do
   [[ $(plutil -extract CFBundleVersion raw "$bundle/Contents/Info.plist") == $AD150_BUILD ]] || fail "$bundle has another build number."
 done
 [[ $(plutil -extract ITSAppUsesNonExemptEncryption raw "$app/Contents/Info.plist") == false ]]
-symbols=$(nm "$app/Contents/MacOS/ad150Lite" "$extension/Contents/MacOS/ad150_safari" 2>/dev/null)
+symbols=$(nm "$app/Contents/MacOS/ad150Lite" "$extension/Contents/MacOS/Safari")
 [[ $symbols != *(aws_lc|rustls)* ]] || fail "It has encryption of its own."
+[[ $(plutil -extract CFBundleExecutable raw "$extension/Contents/Info.plist") == ${extension:t:r} ]] || fail "The extension's program is not named after its bundle."
+for size in 16 32 48 128; do
+  [[ -f $extension/Contents/Resources/$(plutil -extract icons.$size raw "$extension/Contents/Resources/manifest.json") ]] || fail "The extension has no icon of $size."
+done
 [[ ! -e $extension/Contents/Resources/scriptlets ]] || fail "It has uBlock Origin's scripts, which are under the GPL."
 ! grep -rlaE "/Users/$USER" "$app" || fail "It names a folder of this Mac."
 echo "Version $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"), build $AD150_BUILD."

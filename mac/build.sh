@@ -88,15 +88,18 @@ plutil -replace Ad150Group -string "$group" "$app/Contents/Info.plist"
 # part NAME BUNDLE TYPE ARGUMENTS...    compiles a program inside the app and writes its Info.plist
 part() {
   local contents="$app/Contents/$2/Contents" module="ad150_${1:l}"
+  local program=$module
+  # The App Store wants it named after its bundle.
+  [[ $2 == *.appex ]] && program=${2:t:r}
   mkdir -p "$contents/MacOS" "$contents/Resources"
   swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos26.0" -parse-as-library \
-    -module-name "$module" -o "$contents/MacOS/$module" "${@:4}"
+    -module-name "$module" -o "$contents/MacOS/$program" "${@:4}"
   local plist="$contents/Info.plist"
   cp "$app/Contents/Info.plist" "$plist"
   for key in CFBundleIconFile CFBundleIconName LSApplicationCategoryType NSPrincipalClass; do plutil -remove $key "$plist"; done
   for key in CFBundleName CFBundleDisplayName; do plutil -replace $key -string "$name" "$plist"; done
   plutil -replace CFBundleIdentifier -string "$id.$1" "$plist"
-  plutil -replace CFBundleExecutable -string "$module" "$plist"
+  plutil -replace CFBundleExecutable -string "$program" "$plist"
   plutil -replace CFBundlePackageType -string "$3" "$plist"
   plutil -replace Ad150Group -string "$group" "$plist"
 }
