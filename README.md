@@ -40,7 +40,7 @@ The release also gets the Linux version, as `ad150-linux-x64.tar.gz` and `ad150_
 `SHA256SUMS`. If Linux does not build, there is no release. It is not signed and needs no secrets, so a pull
 request that touches it builds the same files, and leaves them with the run. **Try the `.deb` on a real
 desktop before publishing:** the workflow only builds it. Windows has its place in the workflow, switched
-off until there is a certificate to sign it with: [see below](#releasing-the-windows-app).
+off until SignPath Foundation has agreed to sign it: [see below](#releasing-the-windows-app).
 
 The signing needs a GitHub environment called `release`, open to `main` only, with these secrets.
 `base64 -i FILE | gh secret set NAME --env release` puts a file in without showing it:
@@ -55,32 +55,65 @@ The signing needs a GitHub environment called `release`, open to `main` only, wi
 
 ### Releasing the Windows app
 
-The installer is on <https://ad150.app>, at an address for each version **that must never change or go
-away**, as the Microsoft Store and the app itself point to it. It is not in git.
+The installer and `windows.json`, which tells the app about a new version, are files of the GitHub release.
+The app and the Microsoft Store only know addresses on <https://ad150.app>, **which must never change or go
+away**. [`site/_redirects`](site/_redirects) sends them on:
 
-1. On Windows, `windows\build.ps1` makes `windows\build\upload`, laid out as the site is: `windows.json`,
-   which tells the app about the new version, and `download\ad150-setup-VERSION-x64.exe`.
-2. Try that installer. Then copy both into `site/`. `site/download/` is ignored by git; commit
-   `site/windows.json`, which says what belongs there. Put the new file's name in `site/_redirects` too:
-   the site's Download for Windows buttons go to `/download/windows`, which leads on to it.
-3. **An upload replaces the whole site, so `site/download/` has to have every installer ever released.**
-   On a new computer, fetch the missing ones from their addresses or the GitHub releases first.
-4. Upload `site/` to the `ad150` project in Cloudflare by hand. It takes files up to 25 MB.
-5. Open the address in `windows.json`, and compare the download with the `sha256` there.
-6. For the Store, submit the new address: [the form](docs/windows-store.md#the-stores-form).
+| Address on ad150.app | Where it leads |
+| --- | --- |
+| `/windows.json` | `windows.json` in the latest release |
+| `/download/windows`, behind the site's buttons | `ad150-setup-x64.exe` in the latest release |
+| `/download/vVERSION/ad150-setup-VERSION-x64.exe` | That file in the release `vVERSION` |
+
+So nothing is uploaded to the site for a release, and publishing the draft is what lets people have it,
+on Windows as on a Mac. **Never delete a release or rename its files.** Version 0.1.2 came out before
+this, at an address with a line of its own in `_redirects`.
+
+Every published release has to have `windows.json` and an installer, or the app cannot find out and the
+site's button leads nowhere. The workflow sees to it: a release with no new Windows build is given the
+last release's files, and the installer is added again as `ad150-setup-x64.exe`.
+
+Until the workflow builds for Windows, a new version is added by hand:
+
+1. On Windows, `windows\build.ps1` makes `windows\build\upload`, with `windows.json` and
+   `download\ad150-setup-VERSION-x64.exe`. Try that installer.
+2. In the draft release, replace `windows.json`, and add the installer twice: under its own name, and as
+   `ad150-setup-x64.exe`. Take the old installer out, and write `SHA256SUMS` again.
+3. Publish the release. Open the address in `windows.json`, and compare the download with the `sha256` there.
+4. For the Store, submit the new address: [the form](docs/windows-store.md#the-stores-form).
+
+The site itself is uploaded to the `ad150` project in Cloudflare by hand, when `site/` changes.
 
 `node tools/emulated-updates.mjs` rehearses the app's check for a new version, away from the real site.
 
-**To sign,** have the certificate in Windows' store, where a USB token or a signing service's program puts
-it, and give `build.ps1` its thumbprint with `-Thumbprint` or `AD150_SIGN_THUMBPRINT`. The name of the
-publisher is in `windows/Cargo.toml`, once for the program and the installer. For the workflow, take out
-`if: false` in its Windows job and add these to the `release` environment:
+**Signing** is to be by [SignPath Foundation](https://signpath.org), which signs open source for nothing and
+is then named as the publisher. It is not switched on: they have to accept ad150 first
+([their conditions](https://signpath.org/terms)). The workflow's Windows job does it, in three stages of
+`build.ps1`, as an installer cannot be opened to sign what is inside it: SignPath signs `ad150.exe` and the
+uninstaller, then the installer made of them. Each of the two has to be approved in SignPath, and the job
+waits up to two hours for that. It then puts `windows.json` and the signed installer in the draft release.
 
-| Secret | What it is |
+Once they have accepted:
+
+1. In SignPath, make two artifact configurations, called `programs` and `installer`, with the text of
+   the files in [`windows/signpath`](windows/signpath).
+2. Give the repository these. The job runs once the first is there:
+
+| Name | What it is |
 | --- | --- |
-| `WINDOWS_SIGN_THUMBPRINT` | The certificate's thumbprint, from its details in Windows |
-| `WINDOWS_SIGN_TIMESTAMP` | The address of the vendor's timestamp server. Without it, DigiCert's |
-| What the vendor asks for | Keys may no longer be plain files, so signing in to the vendor's service needs a step of its own. Its place is marked in the workflow |
+| `SIGNPATH_ORGANIZATION_ID` | A variable of the repository: the organisation's ID in SignPath |
+| `SIGNPATH_PROJECT`, `SIGNPATH_POLICY` | Variables of the repository: the slugs of the project and of its signing policy |
+| `SIGNPATH_API_TOKEN` | A secret of the `release` environment: the token of a SignPath user who may submit |
+
+3. Run the workflow by hand on `main` and try what it leaves with the run, before a release depends on it.
+
+SignPath asks for [a code signing policy](https://ad150.app/code-signing) on the site, which is
+`site/code-signing.html`, and that the installer shows what ad150 sends and changes, which is
+`windows/PRIVACY.txt`. Keep both true.
+
+**To sign with a certificate of your own instead,** have it in Windows' store, where a USB token or a signing
+service's program puts it, and give `build.ps1` its thumbprint with `-Thumbprint` or `AD150_SIGN_THUMBPRINT`.
+The name of the publisher is in `windows/Cargo.toml`, once for the program and the installer.
 
 ## The Mac app
 

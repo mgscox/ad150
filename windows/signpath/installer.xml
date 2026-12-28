@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath's artifact configuration "installer": what `build.ps1 -Stage Installer` leaves, as GitHub
+     zips it. Kept here to be pasted into SignPath, which does not read it from the repository. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="ad150-setup-${version}-x64.exe" product-name="ad150" product-version="${version}">
+      <authenticode-sign description="ad150" description-url="https://ad150.app" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
