@@ -137,6 +137,8 @@ sign() {
   print -r -- "$4" | plutil -convert xml1 -o "$rights" -
   if [[ $identity != - && -n $3 ]]; then
     cp "$profiles/$3.provisionprofile" "$1/Contents/embedded.provisionprofile"
+    # A browser marks what it downloads, and the App Store turns down an app with the mark in it.
+    xattr -c "$1/Contents/embedded.provisionprofile"
     plutil -insert 'com\.apple\.application-identifier' -string "$team.$2" "$rights"
     plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" "$rights"
   fi
