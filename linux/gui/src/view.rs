@@ -147,9 +147,11 @@ impl View {
         match self.state {
             State::Starting => "This takes a moment.".into(),
             State::Blocking => match self.connected().as_slice() {
-                [] if self.browsers.is_empty() => "ad150 works with Chrome, Edge and Chromium. None of \
+                [] if self.browsers.is_empty() => {
+                    "ad150 works with Chrome, Edge, Chromium and Firefox. None of \
                     them is on this computer as a normal package."
-                    .into(),
+                        .into()
+                }
                 [] => {
                     "ad150 is on. It blocks ads in a browser below that is open and has its extension.".into()
                 }

@@ -1,12 +1,13 @@
 ad150 @VERSION@ for Linux
 =====================
 
-Blocks ads and trackers in Chrome, Edge and Chromium. It decrypts the browser's traffic on this
+Blocks ads and trackers in Chrome, Edge, Chromium and Firefox. It decrypts the browser's traffic on this
 computer, blocks by full address, and passes on the rest. Banks, health and government sites on its
 list are never decrypted.
 
 It needs a 64-bit Intel or AMD computer and glibc 2.34 or later (Debian 12, Ubuntu 22.04, Fedora 35).
-The browser has to be a normal package, not from Snap or Flatpak. Ubuntu's own Chromium is a Snap.
+The browser has to be a normal package, not from Snap or Flatpak. Ubuntu's own Chromium and Firefox are
+Snaps; Mozilla has a .deb of Firefox, which works: https://support.mozilla.org/kb/install-firefox-linux
 
 There are two ways to install it. Use one of them, not both:
 - The package, ad150_@VERSION@_amd64.deb, for Debian, Ubuntu and Mint. It is for every user of the computer.
@@ -78,6 +79,19 @@ Each user adds it by hand, in each browser, as it is not in the Web Store:
 After a newer version, press the round arrow on ad150 there, or "Reload" in Edge.
 After removing ad150, remove it there too. It does nothing any more.
 
+In Firefox it is another folder, and Firefox forgets the extension each time it closes, as Mozilla has not
+signed it yet. So this has to be done again whenever Firefox is opened:
+
+  1. Go to about:debugging, and press "This Firefox".
+  2. Press "Load Temporary Add-on". In the window that opens, press Ctrl+L and paste this:
+         /opt/ad150/extension-firefox/manifest.json                            with the package
+         /home/YOUR NAME/.local/lib/ad150/extension-firefox/manifest.json      with the archive
+     Then press the button "Open" or "Select".
+
+Firefox keeps its certificates in its own folder, which it makes when it is first opened. If Firefox
+warns about every site with ad150 on, it was opened for the first time after ad150 was set up. Close
+it, then log out and in again with the package, or run install.sh again with the archive.
+
 The first time, ad150 fetches its lists, 17 MB or more. Until it has them, it blocks nothing.
 
 What it puts where
@@ -90,16 +104,19 @@ The package:
     /opt/ad150              the program, the extension, and this file
     /usr/share/applications/app.ad150.App.desktop and its icon in /usr/share/icons, for the window
     /usr/lib/systemd/user/ad150.service, or /etc/xdg/autostart/ad150.desktop without systemd
-    com.ad150.host.json, in native-messaging-hosts in /etc/opt/chrome, /etc/opt/edge and /etc/chromium
+    com.ad150.host.json, in native-messaging-hosts in /etc/opt/chrome, /etc/opt/edge, /etc/chromium
+    and /usr/lib/mozilla
 
 The archive:
     ~/.local/lib/ad150      the program, the extension, and this file
     ~/.local/share/applications/app.ad150.App.desktop and its icon in ~/.local/share/icons, for the window
     ~/.config/systemd/user/ad150.service, or ~/.config/autostart/ad150.desktop
-    com.ad150.host.json, in the browser's NativeMessagingHosts folder in ~/.config
+    com.ad150.host.json, in the browser's NativeMessagingHosts folder in ~/.config, and for Firefox
+    in ~/.mozilla/native-messaging-hosts
 
 It also adds its certificate, "ad150 local root", to your browsers' database, ~/.pki/nssdb or
-~/.local/share/pki/nssdb, for websites only. The certificate is made on this computer, and is
+~/.local/share/pki/nssdb, and to that of each Firefox profile in ~/.mozilla/firefox or
+~/.config/mozilla/firefox, for websites only. The certificate is made on this computer, and is
 different for every user. Whoever has its key, ~/.local/share/ad150/root-key.pem, can pose as any site
 to your browsers. Only your user can read it, but that includes every program that you run.
 
@@ -107,7 +124,7 @@ What it does not have yet
 -------------------------
 - An icon in the top bar, as the Mac version has. The window is opened from your apps.
 - Updates of itself. The filter lists do update.
-- A way to add the extension for you.
+- A way to add the extension for you, or to have Firefox keep it.
 - A version for ARM computers.
 
 Licence

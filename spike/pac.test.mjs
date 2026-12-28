@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { NEVER_DECRYPT } from "../extension/never-decrypt.js";
-import { buildPac } from "../extension/pac.js";
+import { buildPac, proxiesFor } from "../extension/pac.js";
 
 const context = vm.createContext({});
 vm.runInContext(buildPac({ port: 8123, neverDecrypt: ["bank.example"] }), context);
@@ -30,6 +30,17 @@ test("the built-in list is well formed and covers each kind of site", () => {
   for (const host of ["www.irs.gov", "www.tax.service.gov.uk", "www.nhs.uk", "secure.chase.com", "www.paypal.com"])
     assert.equal(route(host), "DIRECT", host);
   for (const host of ["notchase.com", "gov.example.com", "news.example"]) assert.match(route(host), /^PROXY/, host);
+});
+
+test("tells Firefox the same, request by request", () => {
+  const route = { port: 8123, neverDecrypt: ["bank.example"] };
+  const through = [{ type: "http", host: "127.0.0.1", port: 8123 }, { type: "direct" }];
+  for (const url of ["https://example.com/a?b", "http://notbank.example/", "wss://[2606:4700::1]/", "https://8.8.8.8:8443/"])
+    assert.deepEqual(proxiesFor(url, route), through, url);
+  for (const url of ["https://www.bank.example/", "http://localhost:3000/", "https://[::1]/", "https://[fd00::1]:8443/", "http://192.168.1.1/"])
+    assert.deepEqual(proxiesFor(url, route), { type: "direct" }, url);
+  // What one request was told says nothing about the next.
+  assert.deepEqual(proxiesFor("https://www.bank.example/", { port: 9, neverDecrypt: [] }), [{ ...through[0], port: 9 }, through[1]]);
 });
 
 // The Windows app's own script does the same, in the JavaScript of 2009 (app/src/pac.rs puts it together).

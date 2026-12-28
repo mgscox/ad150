@@ -42,6 +42,11 @@ impl Service {
         self.folder.join("extension")
     }
 
+    /// The file that Firefox is given, which takes another extension than the others.
+    pub fn firefox_extension(&self) -> PathBuf {
+        self.folder.join("extension-firefox/manifest.json")
+    }
+
     /// How long after `start` it may take before `is_starting` knows.
     pub fn patience(&self) -> u64 {
         if self.is_systemds { 3 } else { 30 }

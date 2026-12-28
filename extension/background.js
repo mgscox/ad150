@@ -2,7 +2,6 @@ import { clearBanner, rejectCookies, reportHere } from "./answer-banners.js";
 import { openHost, route, unroute } from "./chrome-api.js";
 import { tellMacApp } from "./mac-app.js";
 import { addStyles } from "./page-api.js";
-import { buildPac } from "./pac.js";
 import { describe, hostOf, setPaused, setSite, settings } from "./sites.js";
 
 const RETRY = "reconnect-host";
@@ -42,7 +41,7 @@ async function applyNow() {
   const { paused, blockReports, switchedOff, neverDecrypt } = await settings();
   const filtering = current && !paused;
   if (current) await ask({ ask: "settings", off: switchedOff, blockReports });
-  if (filtering) await route(buildPac({ port: current.port, neverDecrypt }));
+  if (filtering) await route({ port: current.port, neverDecrypt });
   else await unroute();
   await chrome.action.setBadgeText({ text: filtering ? "" : "off" });
   const { status } = await chrome.storage.session.get("status");

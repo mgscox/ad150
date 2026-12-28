@@ -6,6 +6,7 @@ const ADDRESS = "https://192.0.2.150/";
 
 const browser = () => {
   const brands = (navigator.userAgentData?.brands ?? []).map(({ brand }) => brand);
+  if (brands.length === 0 && navigator.userAgent.includes("Firefox/")) return "Firefox";
   return brands.includes("Microsoft Edge") ? "Microsoft Edge" : "Google Chrome";
 };
 

@@ -246,7 +246,7 @@ impl Window {
         if view.browsers.is_empty() {
             let none = row("No browser that ad150 works with");
             none.set_subtitle(
-                "It needs Chrome, Edge or Chromium, installed as a normal package and not from Snap or Flatpak.",
+                "It needs Chrome, Edge, Chromium or Firefox, installed as a normal package and not from Snap or Flatpak.",
             );
             rows.push(none);
         }
@@ -292,29 +292,50 @@ impl Window {
     /// The extension is not in the Web Store, so the user has to add it by hand.
     fn explain_extension(&self) {
         let folder = self.service.extension().display().to_string();
-        let steps = format!(
-            "1. Close the browser if it is open, and open it again.\n\
+        let firefox = self.service.firefox_extension().display().to_string();
+        let has_firefox = self.installed.iter().any(|name| name == "Firefox");
+        let mut steps = format!(
+            "In Chrome, Edge and Chromium:\n\
+             1. Close the browser if it is open, and open it again.\n\
              2. Go to chrome://extensions, or edge://extensions in Edge.\n\
              3. Turn on “Developer mode”, and leave it on.\n\
              4. Press “Load unpacked”. In the window that opens, press Ctrl+L and paste this folder:\n\n\
              {folder}\n\n\
              Then press the button “Open” or “Select”, not Enter, which may just close the window."
         );
+        if has_firefox {
+            steps += &format!(
+                "\n\nIn Firefox, each time it is opened, as it forgets the extension when it closes:\n\
+                 1. Go to about:debugging, and press “This Firefox”.\n\
+                 2. Press “Load Temporary Add-on”. In the window that opens, press Ctrl+L and paste \
+                 this file:\n\n\
+                 {firefox}\n\n\
+                 Then press the button “Open” or “Select”."
+            );
+        }
         let steps = gtk::Label::builder().label(steps).wrap(true).xalign(0.0).selectable(true).build();
         let dialog = adw::MessageDialog::new(
             Some(&self.window),
             Some("Add the Extension"),
-            Some("It is not in the Web Store, so it has to be added by hand, in each browser."),
+            Some("It is not in a store, so it has to be added by hand, in each browser."),
         );
         dialog.set_extra_child(Some(&steps));
         dialog.add_responses(&[("close", "Close"), ("copy", "Copy Folder")]);
+        if has_firefox {
+            dialog.add_response("firefox", "Copy File for Firefox");
+        }
         dialog.set_response_appearance("copy", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("copy"));
         dialog.set_close_response("close");
         let toasts = self.toasts.clone();
-        dialog.connect_response(Some("copy"), move |dialog, _| {
-            dialog.clipboard().set_text(&folder);
-            toasts.add_toast(adw::Toast::new("Copied the folder of the extension"));
+        dialog.connect_response(None, move |dialog, response| {
+            let (text, said) = match response {
+                "copy" => (&folder, "Copied the folder of the extension"),
+                "firefox" => (&firefox, "Copied the file of the extension for Firefox"),
+                _ => return,
+            };
+            dialog.clipboard().set_text(text);
+            toasts.add_toast(adw::Toast::new(said));
         });
         dialog.present();
     }
@@ -327,7 +348,7 @@ impl Window {
             .application_name("ad150")
             .application_icon(ID)
             .version(version.unwrap_or_else(|| desk::VERSION.to_owned()))
-            .comments("Blocks ads and trackers in Chrome, Edge and Chromium.")
+            .comments("Blocks ads and trackers in Chrome, Edge, Chromium and Firefox.")
             .website("https://ad150.app")
             .issue_url("https://github.com/mgscox/ad150/issues")
             .license_type(gtk::License::Custom)

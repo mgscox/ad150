@@ -51,11 +51,35 @@ chromium /usr/lib/chromium-browser/chromium-browser
 chromium /usr/lib64/chromium/chromium
 chromium /usr/lib64/chromium-browser/chromium-browser"
 
-# The certificate databases of Chrome, Edge and Chromium that exist. They use ~/.pki/nssdb if there is
-# one, and otherwise the other; older versions know only the first.
+# Firefox's programs that ad150 accepts, as the others' above.
+firefoxes="/usr/lib/firefox/firefox-bin
+/usr/lib/firefox/firefox
+/usr/lib64/firefox/firefox
+/usr/lib/firefox-esr/firefox-esr
+/opt/firefox/firefox-bin"
+# Where Firefox looks for the host, for one user. It does so whichever folder it keeps its own things in.
+firefox_hosts="$HOME/.mozilla/native-messaging-hosts"
+
+has_firefox() {
+  for program in $firefoxes; do
+    if [ -x "$program" ]; then return 0; fi
+  done
+  return 1
+}
+
+# The folders that Firefox keeps, one for each profile. Newer versions have them in ~/.config.
+firefox_profiles() {
+  for profiles in "$HOME/.mozilla/firefox" "$HOME/.mozilla/firefox-esr" "$config/mozilla/firefox" "$config/mozilla/firefox-esr"; do
+    for profile in "$profiles"/*/; do printf '%s\n' "${profile%/}"; done
+  done
+}
+
+# The certificate databases that exist. Chrome, Edge and Chromium share one: ~/.pki/nssdb if there is
+# one, and otherwise the other; older versions know only the first. Firefox has one in each profile.
 databases() {
   {
     printf '%s\n' "$HOME/.pki/nssdb" "${XDG_DATA_HOME:-$HOME/.local/share}/pki/nssdb"
+    firefox_profiles
     cat "$record" 2>/dev/null || :
   } | sort -u | while read -r database; do
     if [ -f "$database/cert9.db" ]; then printf '%s\n' "$database"; fi
@@ -75,7 +99,7 @@ accepts() {
 
 # Has the user's browsers accept our certificate. Changes nothing where they do.
 accept() {
-  if [ -z "$(databases)" ]; then
+  if [ ! -f "$HOME/.pki/nssdb/cert9.db" ] && [ ! -f "${XDG_DATA_HOME:-$HOME/.local/share}/pki/nssdb/cert9.db" ]; then
     # Chrome's older versions look only here, and newer ones look here first.
     mkdir -p "$HOME/.pki/nssdb"
     certutil -N -d "sql:$HOME/.pki/nssdb" --empty-password

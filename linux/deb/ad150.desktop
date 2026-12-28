@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=ad150
-Comment=Blocks ads in Chrome, Edge and Chromium
+Comment=Blocks ads in Chrome, Edge, Chromium and Firefox
 Exec=/opt/ad150/user.sh session
 NoDisplay=true
 X-systemd-skip=true
