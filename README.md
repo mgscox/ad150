@@ -35,7 +35,7 @@ and notarises the full one, and drafts a GitHub release with it. Try that downlo
 it: <https://ad150.app> links to `ad150.zip` in the latest release. To try the signing without a
 release, run the workflow by hand on `main`. ad150 Lite is only built, as it goes to the App Store.
 Linux has its place in the workflow, switched off, as it has not been released. Windows has too, until
-there is a certificate to sign it with: [see below](#releasing-the-windows-app).
+SignPath Foundation has agreed to sign it: [see below](#releasing-the-windows-app).
 
 The signing needs a GitHub environment called `release`, open to `main` only, with these secrets.
 `base64 -i FILE | gh secret set NAME --env release` puts a file in without showing it:
@@ -66,16 +66,34 @@ away**, as the Microsoft Store and the app itself point to it. It is not in git.
 
 `node tools/emulated-updates.mjs` rehearses the app's check for a new version, away from the real site.
 
-**To sign,** have the certificate in Windows' store, where a USB token or a signing service's program puts
-it, and give `build.ps1` its thumbprint with `-Thumbprint` or `AD150_SIGN_THUMBPRINT`. The name of the
-publisher is in `windows/Cargo.toml`, once for the program and the installer. For the workflow, take out
-`if: false` in its Windows job and add these to the `release` environment:
+**Signing** is to be by [SignPath Foundation](https://signpath.org), which signs open source for nothing and
+is then named as the publisher. It is not switched on: they have to accept ad150 first
+([their conditions](https://signpath.org/terms)). The workflow's Windows job does it, in three stages of
+`build.ps1`, as an installer cannot be opened to sign what is inside it: SignPath signs `ad150.exe` and the
+uninstaller, then the installer made of them. Each of the two has to be approved in SignPath, and the job
+waits up to two hours for that. It then puts `windows.json` and the signed installer in the draft release.
 
-| Secret | What it is |
+Once they have accepted:
+
+1. In SignPath, make two artifact configurations, called `programs` and `installer`, with the text of
+   the files in [`windows/signpath`](windows/signpath).
+2. Give the repository these. The job runs once the first is there:
+
+| Name | What it is |
 | --- | --- |
-| `WINDOWS_SIGN_THUMBPRINT` | The certificate's thumbprint, from its details in Windows |
-| `WINDOWS_SIGN_TIMESTAMP` | The address of the vendor's timestamp server. Without it, DigiCert's |
-| What the vendor asks for | Keys may no longer be plain files, so signing in to the vendor's service needs a step of its own. Its place is marked in the workflow |
+| `SIGNPATH_ORGANIZATION_ID` | A variable of the repository: the organisation's ID in SignPath |
+| `SIGNPATH_PROJECT`, `SIGNPATH_POLICY` | Variables of the repository: the slugs of the project and of its signing policy |
+| `SIGNPATH_API_TOKEN` | A secret of the `release` environment: the token of a SignPath user who may submit |
+
+3. Run the workflow by hand on `main` and try what it leaves with the run, before a release depends on it.
+
+SignPath asks for [a code signing policy](https://ad150.app/code-signing) on the site, which is
+`site/code-signing.html`, and that the installer shows what ad150 sends and changes, which is
+`windows/PRIVACY.txt`. Keep both true.
+
+**To sign with a certificate of your own instead,** have it in Windows' store, where a USB token or a signing
+service's program puts it, and give `build.ps1` its thumbprint with `-Thumbprint` or `AD150_SIGN_THUMBPRINT`.
+The name of the publisher is in `windows/Cargo.toml`, once for the program and the installer.
 
 ## The Mac app
 

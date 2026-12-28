@@ -48,9 +48,11 @@ For then:
 
 - **Individual or company account.** Both are free. An individual account is for work that is not
   trade, and cannot be changed to a company one later. The coffee card may count as trade (10.14).
-- **Which certificate.** Certum's open-source one (about €49, issued to a person) fits if all of
-  ad150 stays open source. An ordinary one is about $150 to $300 a year. SignPath Foundation is free
-  but would be named as the publisher.
+- **Which certificate.** Chosen: SignPath Foundation, which is free but is named as the publisher, if it
+  accepts ad150. [What is ready for it](../README.md#releasing-the-windows-app). Whether the Store minds
+  a publisher other than the listing's is not known. Otherwise Certum's open-source one (about €49,
+  issued to a person) fits if all of ad150 stays open source, and an ordinary one is about $150 to $300
+  a year.
 
 ### 2. The extension, which is optional
 
@@ -95,8 +97,9 @@ Found while building it ([what was tested](windows-and-linux.md)):
 - ~~Updates: the app looks for a newer version and offers it.~~ Done, from `https://ad150.app/windows.json`.
   The Store does not update this kind of app.
 - **Sign** `ad150.exe`, the installer and the uninstaller. `build.ps1` does so once it is
-  [given a certificate](../README.md#releasing-the-windows-app). It was tried only as far as "no such
-  certificate". Then set the publisher's name in `windows/Cargo.toml`, and switch the workflow's Windows job on.
+  [given a certificate](../README.md#releasing-the-windows-app), which was tried only as far as "no such
+  certificate". The workflow has SignPath do it instead, in stages that **have never been run**: neither
+  on Windows nor against SignPath.
 
 ### 5. Before submitting
 

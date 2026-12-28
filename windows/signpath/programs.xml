@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath's artifact configuration "programs": what `build.ps1 -Stage Programs` leaves, as GitHub
+     zips it. Kept here to be pasted into SignPath, which does not read it from the repository. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="ad150.exe" product-name="ad150" product-version="${version}">
+      <authenticode-sign description="ad150" description-url="https://ad150.app" />
+    </pe-file>
+    <!-- Inno Setup's uninstaller, which carries no name or version of ours. -->
+    <pe-file path="uninst-*.e32">
+      <authenticode-sign description="ad150" description-url="https://ad150.app" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

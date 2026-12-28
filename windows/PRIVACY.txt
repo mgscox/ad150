@@ -1,0 +1,29 @@
+Before you install ad150
+
+WHAT IT CHANGES ON THIS PC
+
+Nothing, until you click Turn On. Then:
+
+- Windows asks whether to trust a certificate called "ad150 local root". ad150 makes it on this PC,
+  and needs it to block ads on secure pages.
+- ad150 becomes the proxy in Windows' settings, for your account. It puts back what was there when
+  you pause it, quit it or remove it.
+
+Uninstalling takes both back. Windows asks you before it deletes the certificate.
+
+WHAT IT READS, AND WHAT IT SENDS
+
+ad150 decrypts the secure traffic of Chrome and Edge on this PC, to block ads in it. Neither addresses
+nor pages are saved or sent anywhere. The developer receives nothing: no browsing history, no page
+content, no usage figures.
+
+It goes online by itself for two things:
+
+- Filter lists, from the servers that publish them.
+- Once a day, a small file that says which version of ad150 is the newest. It comes from
+  https://ad150.app. A switch in ad150's window stops this.
+
+Those servers see an ordinary request: your internet address, and that the program asking is called
+"ad150". It says nothing about the sites you visit.
+
+The privacy policy in full: https://ad150.app/privacy#windows

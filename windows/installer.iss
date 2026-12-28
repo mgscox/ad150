@@ -1,8 +1,9 @@
 ; The installer, for this user only and without an administrator. build.ps1 makes it, with Inno Setup 6:
-;   ISCC /DApp=FOLDER /DOutput=FOLDER [/DTest] [/DSign "/Sad150=COMMAND"] windows\installer.iss
+;   ISCC /DApp=FOLDER /DOutput=FOLDER [/DTest] [/DSign "/Sad150=COMMAND" | /DUninstaller=FOLDER] windows\installer.iss
 ; App has ad150.exe and what goes with it. Name, version and publisher are the ones in that program.
 ; With Test it installs beside the real one, under another name. With Sign, COMMAND signs the installer
-; and the uninstaller.
+; and the uninstaller. With Uninstaller, someone else signs: the uninstaller is taken from FOLDER, or
+; written there unsigned if it is not there yet, which stops the build.
 
 #define Exe AddBackslash(App) + "ad150.exe"
 #define Version GetStringFileInfo(Exe, "ProductVersion")
@@ -46,6 +47,12 @@ OutputBaseFilename={#StringChange(Name, " ", "-")}-setup-{#Version}-x64
 SignTool=ad150
 SignedUninstaller=yes
 #endif
+#ifdef Uninstaller
+SignedUninstaller=yes
+SignedUninstallerDir={#Uninstaller}
+#endif
+; What it sends and what it changes on the PC, to read before anything is installed.
+InfoBeforeFile=PRIVACY.txt
 
 [Files]
 Source: "{#App}\*"; DestDir: "{app}"; Flags: ignoreversion
