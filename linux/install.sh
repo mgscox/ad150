@@ -123,7 +123,8 @@ say "$window
 if [ -n "$upgrade" ]; then
   say "ad150 was here already, so it kept its certificate. In each browser that has the extension, open
 chrome://extensions and press the round arrow on ad150, or in Edge edge://extensions and \"Reload\".
-Then you are done. Firefox has to be given the extension again, as below, unless it kept it.
+Then you are done. Firefox has to be given the extension again, as below: it keeps the one it has, which
+is the older.
 "
 fi
 if [ -n "$found" ]; then
@@ -143,7 +144,8 @@ and run this again.
 "
   fi
   if [ -f "$lib/ad150-firefox.xpi" ]; then
-    say "To add the extension to Firefox, once:
+    say "To add the extension to Firefox. Firefox keeps it, but not up to date, so do this again after each
+newer version of ad150:
   1. In Firefox, press Ctrl+O. In the window that opens, press Ctrl+L and paste this:
      $lib/ad150-firefox.xpi
      Then press the button \"Open\".

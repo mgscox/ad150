@@ -306,7 +306,7 @@ impl Window {
         );
         if has_firefox && is_signed {
             steps += &format!(
-                "\n\nIn Firefox, once:\n\
+                "\n\nIn Firefox, and again after each newer version of ad150, as Firefox keeps the one it has:\n\
                  1. Press Ctrl+O. In the window that opens, press Ctrl+L and paste this file:\n\n\
                  {firefox}\n\n\
                  Then press the button “Open”.\n\
