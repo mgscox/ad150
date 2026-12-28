@@ -1,17 +1,22 @@
 # ad150
 
-Ad blocker for Chromium-based browsers including Chrome, Edge and Brave, as a Mac app and a Windows app, and for Safari on a Mac.
+**ad150** is an Ad blocker for Safari and Chromium-based browsers including Chrome, Edge and Brave, as a Mac app, a Windows app and a Linux version without a window, and for Safari on a Mac.
 [Which browsers it knows](docs/milestone-4-product.md#which-browsers). It decrypts the browser's traffic on the computer itself, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
 **ad150 Lite** is a second version, for the App Store: Safari only, with no decryption and nothing
 of uBlock Origin's code. [How the two differ](docs/lite.md).
 
-- Milestone 1, routing: [docs/spike-1-routing.md](docs/spike-1-routing.md)
-- Milestone 2, decryption: [docs/milestone-2-decryption.md](docs/milestone-2-decryption.md)
-- Milestone 3, in the page: [docs/milestone-3-in-page.md](docs/milestone-3-in-page.md) (matches uBlock Origin on a 40-site sample)
-- Milestone 4, the product around it: [docs/milestone-4-product.md](docs/milestone-4-product.md) (list updates done)
-- Next: [Windows and Linux](docs/windows-and-linux.md)
+> Following Google's removal of the last vestigates that allowed for full ad-blocking in extensions, this app was born to overcome that limitation by intercepting HTTP and HTTPS requests via a proxy - which is where the ad-blocking magic now happens, entirely outside the browser. This has the benefit that a single application can provide ad-blocking for every installed (supported) browser.
+>
+> For the automatic rejection of pop-up Cookie banners, a companion extension is still needed.
+
+
+## Build status
+- Mac is the leading development environment - all features are present in `ad150` which is available from [Ad150 Releases](https://github.com/mgscox/ad150/releases). The `ad150 Lite` version for Safari available in the Apple App Store is constrained by Apple's limitations on store-based apps.
+- [Windows 10/11 and Linux](docs/windows-and-linux.md): both built. Windows installer is not currently signed (work-in-progress), and Linux has no GUI but a `.deb` version is available from [Ad150 Releases](https://github.com/mgscox/ad150/releases).
+
+## Structure
 
 | Folder | What it is |
 | --- | --- |
@@ -25,7 +30,7 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | `site/` | <https://ad150.app>: the front page and the privacy policy |
 | `vendor/ublock/` | uBlock Origin 1.78.2's script library, unmodified, GPLv3 |
 | `vendor/consent-o-matic/` | The engine and rules that answer cookie banners, unmodified, MIT |
-| `tools/` | Regenerate the page scripts, the cookie banner script and the pin list |
+| `tools/` | Regenerate the page scripts, the cookie banner script and the pin list. Also what builds the store extension, draws the icons and store pictures, and writes the licence notices |
 | `spike/` | Tests that drive real Chrome with throwaway profiles |
 
 ## Releasing
@@ -155,6 +160,11 @@ the internet, takes about 30 seconds):
 
 `spike/safari-lite` runs ad150 Lite's rules, extension and page scripts in Safari's engine.
 
+Every pull request is also [checked](.github/workflows/lint.yml) for formatting and Clippy's warnings:
+
+    (cd app && cargo fmt --all --check && cargo clippy --locked --all-targets -- -D warnings)
+    (cd mac && swift format lint --strict --recursive Extensions Sources Tests Package.swift)
+
 The tests never change this Mac's trust settings. Your everyday Chrome does not get the extension from them: the Mac app shows how to add it.
 
 ## Licence
@@ -167,5 +177,5 @@ ad150's own code is under the [MIT licence](LICENSE). These parts are other peop
   [MIT](vendor/consent-o-matic/LICENSE)
 - `app/data/chrome-pins.json`: Chromium, [BSD](app/data/chrome-pins.LICENSE)
 
-`extension/`, the full Mac app and the Linux version include uBlock Origin's scripts, so each as a whole
+`extension/`, the full Mac app, the Windows app and the Linux version include uBlock Origin's scripts, so each as a whole
 is under the GPLv3. ad150 Lite and the Chrome Web Store version leave them out.
