@@ -151,6 +151,10 @@ removing, an app frozen four times in a row, and blocking in Chrome and Edge wit
 windows were laid out for 150% and 200% on a screen set to 100%. The keyboard was tried with messages sent
 to the windows, and the names for screen readers were read back, but no screen reader was used.
 
+**Page scripts** (YouTube's video ads) are in the engine, so Chrome and Edge get them on Windows too, on by
+default. The Windows app has no switch for them yet: only an `in-page.json` in ad150's folder turns them off.
+Not tried in the Windows app.
+
 **Not tried:** going over from a key in a file on a PC where it is trusted, signing
 out and in again, a screen that is really set to more than 100%, the message by the clock about a new
 version, a browser installed for one user, ARM, and antivirus programs other than Defender.

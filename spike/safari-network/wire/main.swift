@@ -69,6 +69,10 @@ users.set(me + 1, off: [], isTrusted: true)
 check("takes no orders from another user", !users.trusts(me + 1) && !users.wants("Google Chrome", me))
 check("ignores what it does not know", app.raw("{\"format\":{}}") == nil)
 
+var scripts = PageScripts()
+scripts.off = ["news.test"]
+check("takes the choice about scripts in pages", app.tell(.report(off: ["Google Chrome"], isTrusted: true, pageScripts: scripts))?.isEmpty == false)
+
 var choices = ListChoices()
 let mine = OwnList(title: "Mine")
 choices.own = [mine]

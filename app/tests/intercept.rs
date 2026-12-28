@@ -5,6 +5,7 @@ mod common;
 
 use ad150::{
     callers::Caller,
+    in_page::InPage,
     lists::{Fetch, Https},
     pac::Pac,
     pins::{Pins, fingerprint},
@@ -14,8 +15,8 @@ use ad150::{
 use common::*;
 use http_body_util::{BodyExt, Empty};
 use hyper::{
-    Request, Response, StatusCode,
-    body::{Bytes, Incoming},
+    HeaderMap, Method, Request, Response, StatusCode,
+    body::{Body, Bytes, Frame, Incoming},
     client, server,
     service::service_fn,
 };
@@ -26,10 +27,13 @@ use rcgen::{
 };
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime, pem::PemObject};
 use std::{
+    collections::VecDeque,
     convert::Infallible,
     net::SocketAddr,
     path::Path,
+    pin::Pin,
     sync::Arc,
+    task::{Context, Poll},
     time::{Duration, SystemTime},
 };
 use tokio::{
@@ -145,7 +149,52 @@ async fn site_sending(
     (address, fingerprint)
 }
 
-async fn reply(mut request: Request<Incoming>) -> Result<Response<String>, Infallible> {
+/// A body that arrives in these pieces.
+struct Pieces(VecDeque<&'static [u8]>);
+
+impl Body for Pieces {
+    type Data = Bytes;
+    type Error = Infallible;
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        Poll::Ready(self.0.pop_front().map(|piece| Ok(Frame::data(piece.into()))))
+    }
+}
+
+const PAGE: [&[u8]; 4] = [b"<!doctype html><!-- <he", b"ad> --><html><HE", b"AD><title>", b"x</title>"];
+
+/// Pages of every kind, which also tell what was asked for. Without a length, HTTP/1.1 sends them
+/// in chunks.
+fn page(request: &Request<Incoming>) -> Option<Response<Pieces>> {
+    let asked = |name: &str| request.headers().get(name).map_or("nothing", |value| value.to_str().unwrap());
+    let response = Response::builder()
+        .header("content-type", "text/html")
+        .header("etag", "\"1\"")
+        .header("x-asked", format!("{}, {}", asked("accept-encoding"), asked("if-none-match")));
+    let length = PAGE.iter().map(|piece| piece.len()).sum::<usize>();
+    let response = match request.uri().path() {
+        "/page" => response,
+        "/page/policy" => response.header("content-security-policy", "script-src 'none'"),
+        "/page/whole" => response.header("content-length", length),
+        "/page/missing" => response.status(404),
+        "/page/text" => response.header("content-type", "text/plain"),
+        "/page/packed" => response.header("content-encoding", "gzip"),
+        _ => return None,
+    };
+    // HTTP/2 has no patience with a body here.
+    let body = if request.method() == Method::HEAD { VecDeque::new() } else { PAGE.into() };
+    Some(response.body(Pieces(body)).unwrap())
+}
+
+async fn reply(
+    mut request: Request<Incoming>,
+) -> Result<Response<http_body_util::Either<String, Pieces>>, Infallible> {
+    use http_body_util::Either::{Left, Right};
+    if let Some(page) = page(&request) {
+        return Ok(page.map(Right));
+    }
     if request.headers().contains_key("upgrade") {
         let upgrade = hyper::upgrade::on(&mut request);
         tokio::spawn(async move {
@@ -154,9 +203,9 @@ async fn reply(mut request: Request<Incoming>) -> Result<Response<String>, Infal
         });
         let response =
             Response::builder().status(101).header("upgrade", "websocket").header("connection", "Upgrade");
-        return Ok(response.body(String::new()).unwrap());
+        return Ok(response.body(Left(String::new())).unwrap());
     }
-    Ok(Response::new(format!("{:?} {}", request.version(), request.uri().path())))
+    Ok(Response::new(Left(format!("{:?} {}", request.version(), request.uri().path()))))
 }
 
 #[derive(Debug)]
@@ -507,5 +556,95 @@ async fn refuses_lists_cut_short_and_error_pages() {
         });
         let fetched = list_fetcher(&ca, address).fetch("https://site.test/list.txt").await;
         assert_eq!(fetched.is_ok(), whole, "{reply}");
+    }
+}
+
+/// Asks for a page as a browser would when the user opens it.
+async fn open_page(proxy: &Running, h2: bool, method: Method, path: &str) -> (StatusCode, HeaderMap, Bytes) {
+    let (stream, _) = visit(proxy, "site.test", if h2 { &[b"h2"] } else { &[b"http/1.1"] }).await;
+    let stream = TokioIo::new(stream);
+    let request = Request::builder()
+        .method(method)
+        .uri(if h2 { format!("https://site.test{path}") } else { path.to_owned() })
+        .header("host", "site.test")
+        .header("sec-fetch-dest", "document")
+        .header("accept-encoding", "gzip, br")
+        .header("if-none-match", "\"0\"")
+        .body(Empty::<Bytes>::new())
+        .unwrap();
+    let response = if h2 {
+        let (mut sender, connection) =
+            client::conn::http2::handshake(TokioExecutor::new(), stream).await.unwrap();
+        tokio::spawn(connection);
+        sender.send_request(request).await.unwrap()
+    } else {
+        let (mut sender, connection) = client::conn::http1::handshake(stream).await.unwrap();
+        tokio::spawn(connection);
+        sender.send_request(request).await.unwrap()
+    };
+    let (head, body) = response.into_parts();
+    (head.status, head.headers, body.collect().await.unwrap().to_bytes())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn puts_scripts_into_pages_and_leaves_everything_else_alone() {
+    let ca = ca();
+    let whole = PAGE.concat();
+    for h2 in [false, true] {
+        let (address, _) = site(&ca, Flaw::None, if h2 { &[b"h2"] } else { &[b"http/1.1"] }, false).await;
+        let run = |in_page| {
+            let roots = vec![ca.certificate.clone()];
+            let rules = "site.test##+js(set, canRunAds, true)";
+            async move {
+                let sites = &[("site.test", address)];
+                start(Settings { sites, roots, rules, in_page, ..Default::default() }).await
+            }
+        };
+        let (on, off) = (run(in_page()).await, run(InPage::off()).await);
+
+        for path in ["/page", "/page/policy", "/page/whole"] {
+            let (status, headers, body) = open_page(&on, h2, Method::GET, path).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(headers["x-asked"], "identity, nothing");
+            for name in ["content-length", "etag"] {
+                assert!(!headers.contains_key(name), "{path} has {name}");
+            }
+            assert!(headers["server-timing"].to_str().unwrap().starts_with("ad150-done;"), "{path}");
+            let page = String::from_utf8(body.to_vec()).unwrap();
+            let (before, rest) = page.split_once("<script>").unwrap();
+            let (script, after) = rest.split_once("</script>").unwrap();
+            assert_eq!(before, "<!doctype html><!-- <head> --><html><HEAD>");
+            assert_eq!([before, after].concat().as_bytes(), whole);
+            assert!(script.contains(r#"setConstant("canRunAds","true")"#));
+            let policy = headers.get("content-security-policy").map(|value| value.to_str().unwrap());
+            assert_eq!(policy.is_some(), path == "/page/policy");
+            assert!(policy.is_none_or(|policy| policy.starts_with("script-src 'sha256-")), "{policy:?}");
+        }
+
+        // Not pages that can be changed. They keep the header for the extension if they are pages.
+        for (method, path) in [
+            (Method::HEAD, "/page/whole"),
+            (Method::GET, "/page/missing"),
+            (Method::GET, "/page/text"),
+            (Method::GET, "/page/packed"),
+        ] {
+            let (_, headers, body) = open_page(&on, h2, method.clone(), path).await;
+            let (_, untouched, same) = open_page(&off, h2, method.clone(), path).await;
+            assert_eq!(headers["etag"], "\"1\"", "{path}");
+            assert_eq!(body, same, "{path}");
+            assert_eq!(headers.get("content-length"), untouched.get("content-length"), "{path}");
+            assert_eq!(headers.get("server-timing"), untouched.get("server-timing"), "{path}");
+            if method == Method::HEAD {
+                assert_eq!(headers["content-length"], whole.len().to_string().as_str());
+            } else {
+                assert_eq!(body, whole, "{path}");
+            }
+        }
+
+        // While it is off, the site sees the browser's own headers and the browser the site's.
+        let (_, headers, body) = open_page(&off, h2, Method::GET, "/page/whole").await;
+        assert_eq!(headers["x-asked"], "gzip, br, \"0\"");
+        assert_eq!(headers["content-length"], whole.len().to_string().as_str());
+        assert!(headers.contains_key("server-timing") && body == whole);
     }
 }

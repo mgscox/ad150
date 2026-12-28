@@ -5,6 +5,7 @@ use crate::{
     extension::{self, Extensions},
     filter::Filters,
     http::{Body, address, empty, normalise, strip_hop_by_hop},
+    in_page::InPage,
     intercept,
     pac::Pac,
     resolve::{Resolver, Unreachable},
@@ -32,6 +33,7 @@ const HEADER_COUNT: usize = 256;
 
 pub struct Proxy {
     pub filters: Arc<Filters>,
+    pub in_page: InPage,
     pub authority: Authority,
     pub upstream: Upstream,
     pub callers: Arc<dyn Callers>,
@@ -104,7 +106,7 @@ impl Proxy {
 
     async fn handle(
         self: Arc<Self>,
-        request: Request<Incoming>,
+        mut request: Request<Incoming>,
         conversation: &Conversation,
     ) -> Response<Body> {
         let host = normalise(request.uri().host().unwrap_or(""));
@@ -172,11 +174,11 @@ impl Proxy {
         match server {
             Some((server, _)) => {
                 let headers = request.headers().clone();
-                let Ok(mut response) = conversation.forward(request, server).await else {
-                    return empty(StatusCode::BAD_GATEWAY);
-                };
-                self.filters.attach_scripts(&url, &headers, response.headers_mut());
-                response
+                let script = self.in_page.prepare(&self.filters, &url, &mut request);
+                match conversation.forward(request, server).await {
+                    Ok(response) => self.in_page.finish(&self.filters, &url, &headers, script, response),
+                    Err(_) => empty(StatusCode::BAD_GATEWAY),
+                }
             }
             None => empty(StatusCode::BAD_GATEWAY),
         }

@@ -10,7 +10,8 @@ use crate::{
     companion, control,
     events::Events,
     extension::Extensions,
-    filter::{Filters, List},
+    filter::{Filters, List, ListKind},
+    in_page::InPage,
     lists::{self, Https, InUse, Nudges, Store, Updater},
     pac::Pac,
     pins::Pins,
@@ -66,7 +67,7 @@ impl Local {
     /// Keeps its files in `dir`. Fails if another copy is using it.
     pub async fn start(
         dir: &Path,
-        options: Options,
+        mut options: Options,
         events: Events,
     ) -> Result<Self, Box<dyn Error + Send + Sync>> {
         let mut allowed = Browsers::built_in();
@@ -75,11 +76,19 @@ impl Local {
         }
         platform::create_private_dir(dir)?;
         let extensions = Arc::new(Extensions::default());
+        let (in_page, problem) = InPage::open(dir);
+        if let Some(why) = problem {
+            events.lifecycle(json!({"event": "nothing is put into pages", "why": why}));
+        }
         let store = match options.lists.is_empty() {
-            true => Some(Arc::new(
-                Store::open(&dir.join("lists"), lists::defaults())?.choosing(dir.join("lists.json")),
-            )),
-            false => None,
+            true => {
+                let store = Store::open(&dir.join("lists"), lists::defaults())?;
+                Some(Arc::new(store.choosing(dir.join("lists.json")).with_ours(in_page.rules())))
+            }
+            false => {
+                options.lists.push(List { text: in_page.rules().to_owned(), kind: ListKind::Trusted });
+                None
+            }
         };
         let filters = Arc::new(Filters::new(store.as_ref().map_or(options.lists, |store| store.load())));
         // The control link also stops a second copy from starting. Not before the lists are read, which
@@ -127,6 +136,7 @@ impl Local {
             extensions: serves_all.then(|| extensions.clone()),
             pac: serves_all.then(|| Pac::new(port)),
             filters: filters.clone(),
+            in_page,
             authority,
             upstream: Upstream::new(options.trust_roots, Pins::chrome())?,
             callers,

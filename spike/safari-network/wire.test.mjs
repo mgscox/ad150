@@ -20,7 +20,7 @@ test("the app's line to the system extension", { timeout: 90_000 }, (t) => {
   const program = join(dir, "wire");
   execFileSync("swiftc", ["-swift-version", "5", "-suppress-warnings", join(import.meta.dirname, "wire/main.swift"),
     ...from("Extensions/Network", "Reception", "RootKey"), ...from("Extensions/Safari", "Link"),
-    ...from("Sources/Ad150Kit", "ListChoices", "Wire"), "-o", program,
+    ...from("Sources/Ad150Kit", "ListChoices", "PageScripts", "Wire"), "-o", program,
     "-import-objc-header", join(root, "mac/Sources/CAd150/include/ad150.h"), join(root, "app/target/release/libad150.a"),
     "-framework", "Security", "-framework", "CoreFoundation", "-framework", "SystemConfiguration"], { stdio: "inherit" });
   const { status, stdout, stderr } = spawnSync(program, [dir], { encoding: "utf8", timeout: 30_000 });

@@ -109,9 +109,12 @@ private final class Visitor: NSObject, Wire {
         // The certificate is the Mac's, and so for everyone.
         guard order == .certificate || Served.shared.claim(user, line: line) else { return reply(nil) }
         switch order {
-        case .report(let off, let isTrusted):
+        case .report(let off, let isTrusted, let pageScripts):
             Served.shared.set(user, off: off, isTrusted: isTrusted)
             guard reception.isBlocking else { return reply(Data()) }
+            if let choice = try? JSONEncoder().encode(pageScripts) {
+                _ = ad150_choose_page_scripts(String(decoding: choice, as: UTF8.self))
+            }
             var room = [UInt8](repeating: 0, count: 65536)
             let length = ad150_report(&room, room.count)
             reply(Data(room.prefix(length)))

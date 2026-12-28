@@ -34,7 +34,12 @@ listener.newConnectionHandler = { connection in
 listener.stateUpdateHandler = { if $0 == .ready { print(#"{"event":"listening","port":\#(listener.port!.rawValue)}"#) } }
 listener.start(queue: .main)
 DispatchQueue.global().async {
-  while readLine() != nil {
+  while let line = readLine() {
+    // As the app tells the network extension: `choose {"on":true,"off":[]}`.
+    if line.hasPrefix("choose ") {
+      print(#"{"event":"chosen","wrong":\#(ad150_choose_page_scripts(String(line.dropFirst(7))))}"#)
+      continue
+    }
     var room = [UInt8](repeating: 0, count: 65536)
     let length = ad150_report(&room, room.count)
     print(String(decoding: room.prefix(length), as: UTF8.self))

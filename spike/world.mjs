@@ -3,7 +3,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, X509Certificate } from "node:crypto";
 import { once } from "node:events";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import http2 from "node:http2";
 import https from "node:https";
@@ -56,10 +56,20 @@ function startApp(dir, args) {
   };
 }
 
+// The extension with nothing to run in pages: it only sends Chrome's connections to the app.
+export function routingOnly() {
+  const folder = mkdtempSync(join(tmpdir(), "ad150-routing-"));
+  process.once("exit", () => rmSync(folder, { recursive: true, force: true }));
+  cpSync(ownExtension, folder, { recursive: true });
+  const { content_scripts: _, ...manifest } = JSON.parse(readFileSync(join(ownExtension, "manifest.json"), "utf8"));
+  writeFileSync(join(folder, "manifest.json"), JSON.stringify(manifest));
+  return folder;
+}
+
 // Each app and Chrome is killed if the test process dies first.
 process.setMaxListeners(50);
 
-export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ads.test^\n/ads/*", pages = {}, hosts: aliases = {}, http2: useHttp2 = false, app: withApp = true, chrome: withChrome = true, extension = ownExtension } = {}) {
+export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ads.test^\n/ads/*", trustedRules = "", pages = {}, hosts: aliases = {}, http2: useHttp2 = false, app: withApp = true, chrome: withChrome = true, extension = ownExtension, inPage } = {}) {
   const cleanup = [];
   const dir = mkdtempSync(join(tmpdir(), "ad150-"));
   cleanup.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
@@ -100,6 +110,7 @@ export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ad
       response.setHeader("access-control-allow-credentials", "true");
       response.setHeader("access-control-allow-headers", "content-type");
       const page = pages[request.url];
+      if (typeof page === "function") return page(request, response);
       if (page) response.setHeader("cache-control", "max-age=600");
       for (const [name, value] of Object.entries(page?.headers ?? {})) response.appendHeader(name, value);
       if (page) return response.end(`<!doctype html>${page.body ?? page}`);
@@ -122,10 +133,16 @@ export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ad
     const portOf = (host) => (host === "bad.test" ? ports.bad : ports.https);
 
     writeFileSync(join(dir, "rules.txt"), rules);
+    // These may use the scripts that others may not, as uBlock's own lists do.
+    writeFileSync(join(dir, "trusted.txt"), trustedRules);
+    // The app's own settings for putting scripts into pages, with these changes. Without `inPage` it puts
+    // none in, so that what a test sees is the extension's doing.
+    const settings = JSON.parse(readFileSync(join(root, "app/data/in-page.json"), "utf8"));
+    writeFileSync(join(dir, "in-page.json"), JSON.stringify({ ...settings, ...(inPage ?? { enabled: false }) }));
     const resolveArgs = [...hosts, "bad.test"].flatMap((host) => ["--resolve", `${host}=127.0.0.1:${portOf(host)}${aliases[host] ? `=${aliases[host]}` : ""}`]);
     const plainArgs = ["--resolve", `plain.test=127.0.0.1:${ports.http}`];
     const launchApp = async (extra = []) => {
-      const app = startApp(dir, ["--filter-list", join(dir, "rules.txt"), "--trust-root", join(dir, "site-ca.pem"), ...resolveArgs, ...plainArgs, ...appArgs, ...extra]);
+      const app = startApp(dir, ["--filter-list", join(dir, "rules.txt"), "--trusted-list", join(dir, "trusted.txt"), "--trust-root", join(dir, "site-ca.pem"), ...resolveArgs, ...plainArgs, ...appArgs, ...extra]);
       cleanup.push(app.kill);
       app.port = (await app.logged(({ event }) => event === "listening")).port;
       return app;
@@ -134,7 +151,8 @@ export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ad
 
     const url = (host) => `https://${host}:${portOf(host)}/`;
     // For browsers other than Chrome, and apps other than ad150's.
-    if (!withChrome) return { app, dir, url, resolveArgs, destroy };
+    const trustArgs = ["--host-resolver-rules=MAP *.test 127.0.0.1", `--ignore-certificate-errors-spki-list=${trusted}`];
+    if (!withChrome) return { app, dir, url, resolveArgs, trustArgs, destroy };
 
     const profile = join(dir, "profile");
     mkdirSync(join(profile, "NativeMessagingHosts"), { recursive: true });
@@ -144,8 +162,7 @@ export async function createWorld({ appArgs = [], chromeArgs = [], rules = "||ad
     }));
     const chrome = await startChrome({
       profile, env: { AD150_DIR: dir },
-      args: ["--host-resolver-rules=MAP *.test 127.0.0.1",
-        `--ignore-certificate-errors-spki-list=${trusted}`, ...chromeArgs],
+      args: [...trustArgs, ...chromeArgs],
     });
     cleanup.push(chrome.close);
     const worker = await chrome.loadExtension(extension, extensionId);
