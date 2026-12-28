@@ -43,6 +43,14 @@ through, undecrypted, when:
 Chrome then sees the site's own certificate and shows its own warning. Traffic passed
 through like this is not filtered.
 
+## Apple's own sites
+
+macOS accepts only Apple's certificates for many Apple hosts, such as `www.apple.com` and
+`idmsa.apple.com`, even when the user trusts ad150's root. Safari then fails to load them,
+which broke signing in to App Store Connect. The Mac app's network extension therefore never
+decrypts Apple's domains, in any browser. The list is in `mac/data.mjs`, and a test compares
+it with the one macOS carries.
+
 ## Chrome's key pins
 
 `app/data/chrome-pins.json` holds Chrome's list, dated 17 December 2026: 301 hosts, nearly
