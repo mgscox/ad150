@@ -93,18 +93,19 @@ notarised also works, installed from a zip as a download.
 ## Which browsers
 
 `ad150-app` serves the browsers in `app/data/browsers.json`, each known by its developer's
-signature:
+signature, or on Linux by [where it is installed](windows-and-linux.md#linux-as-built):
 
-| | Mac | Windows |
-| --- | --- | --- |
-| Google Chrome, Microsoft Edge | All release channels | All release channels |
-| Brave | Release, Beta and Nightly | Release |
-| Vivaldi | Release | Release |
-| Arc | Release | No |
-| Firefox | Release | Release |
+| | Mac | Windows | Linux |
+| --- | --- | --- | --- |
+| Google Chrome, Microsoft Edge | All release channels | All release channels | All release channels |
+| Brave | Release, Beta and Nightly | Release | No |
+| Vivaldi | Release | Release | No |
+| Arc | Release | No | No |
+| Chromium | No | No | As a package, not a Snap |
+| Firefox | Release | Release | As a package, not a Snap |
 
-[Firefox](windows-and-linux.md#firefox-on-windows-and-on-a-mac) is the one not built on Chromium, and on
-Linux it is known by its path. To allow another one built on Chromium, put a `browsers.json` of the same shape in
+Firefox is the one not built on Chromium: see [on Linux](windows-and-linux.md#firefox) and
+[on Windows and on a Mac](windows-and-linux.md#firefox-on-windows-and-on-a-mac). To allow another one built on Chromium, put a `browsers.json` of the same shape in
 `~/Library/Application Support/ad150` and start ad150 again. A file with a mistake in it is
 ignored, and `ad150-app` prints why.
 

@@ -1,6 +1,7 @@
 # ad150
 
-Ad blocker for Chromium-based browsers including Chrome, Edge and Brave, and for Firefox, as a Mac app and a Windows app, and for Safari on a Mac.
+Ad blocker for Chromium-based browsers including Chrome, Edge and Brave, and for Firefox, as a Mac app, a Windows app and
+[a Linux version](#the-linux-version), and for Safari on a Mac.
 [Which browsers it knows](docs/milestone-4-product.md#which-browsers). It decrypts the browser's traffic on the computer itself, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
