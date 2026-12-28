@@ -1,0 +1,7 @@
+{
+  "name": "com.ad150.host",
+  "description": "ad150",
+  "type": "stdio",
+  "path": "@FOLDER@/host.sh",
+  "allowed_origins": ["chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl/"]
+}

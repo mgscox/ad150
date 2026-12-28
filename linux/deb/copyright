@@ -1,0 +1,12 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: ad150
+Source: https://github.com/mgscox/ad150
+Comment: The licences of everything that others wrote are in
+ /opt/ad150/Licences.txt and /opt/ad150/Licences-Rust.html, in full.
+
+Files: *
+Copyright: 2026 The ad150 authors, and those named in the files above
+License: GPL-3
+ ad150's own code is under the MIT licence. With uBlock Origin's scripts, it is
+ as a whole under the GNU General Public License, version 3. On Debian systems
+ that is in /usr/share/common-licenses/GPL-3.

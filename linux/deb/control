@@ -1,0 +1,22 @@
+Package: ad150
+Version: @VERSION@
+Architecture: amd64
+Maintainer: The ad150 authors <hello@ad150.app>
+Installed-Size: @SIZE@
+Depends: @LIBRARIES@, libnss3-tools, ca-certificates
+Enhances: google-chrome-stable, microsoft-edge-stable, chromium
+Section: web
+Priority: optional
+Homepage: https://ad150.app
+Description: ad blocker that reads the browser's encrypted traffic
+ Blocks ads and trackers in Chrome, Edge and Chromium. It decrypts the
+ browser's traffic on this computer, blocks by full address, and passes on
+ the rest. Banks, health and government sites on its list are never decrypted.
+ .
+ It works with browsers installed as normal packages, not from Snap or Flatpak:
+ Google Chrome, Microsoft Edge, and Chromium as Debian packages it. Ubuntu's own
+ Chromium is a Snap.
+ .
+ It runs for every user who logs in, each with a certificate of their own that
+ only their browsers accept. Each user has to add the extension by hand:
+ /opt/ad150/README.txt says how.

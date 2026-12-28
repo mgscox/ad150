@@ -15,21 +15,12 @@ case ${1:-} in
   *) stop "usage: uninstall.sh [--keep-data]" ;;
 esac
 
-# The trust goes first. Whatever fails after this, no browser accepts the certificate.
-trusted=
-while read -r database; do
-  [ -n "$database" ] || continue
-  if command -v certutil >/dev/null; then distrust "$database"; fi
-  if left=$(certutil -L -d "sql:$database" 2>/dev/null) && [ "${left#*"$nickname"}" = "$left" ]; then
-    say "Your browsers no longer accept its certificate ($database)"
-  else
-    trusted="$trusted
-  $database"
-  fi
-done <<END
-$(databases)
-END
+if [ ! -e "$lib" ] && [ -e "$packaged/ad150-app" ]; then
+  stop "ad150 is installed here for every user, as a package. To remove it:  sudo apt remove ad150"
+fi
 
+# The trust goes first. Whatever fails after this, no browser accepts the certificate.
+withdraw
 stop_programs
 if [ -f "$unit" ]; then
   if has_systemd; then systemctl --user --quiet disable ad150.service; fi

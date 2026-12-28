@@ -7,6 +7,13 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/common.sh"
 
 # First everything that could be in the way, so that a failure changes nothing.
+if [ -e "$packaged/ad150-app" ]; then
+  stop "ad150 is installed here for every user, as a package. Two copies would get in each other's way.
+To use this one instead, first run:  sudo apt remove ad150"
+fi
+case $HOME in
+  *[\"\\]*) stop "ad150 cannot be installed in a home folder with a quote or a backslash in its name." ;;
+esac
 case $("$here/ad150-app" --help 2>&1 || :) in
   *usage:*) ;;
   *) stop "ad150 does not run on this computer. It needs a 64-bit Intel or AMD processor and glibc 2.34 or later,
@@ -38,17 +45,10 @@ for file in ad150-app ad150-host app.sh host.sh common.sh uninstall.sh README.tx
 done
 say "Put ad150 in $lib"
 
+manifest=$(cat "$here/com.ad150.host.json")
 for folder in $found; do
   mkdir -p "$config/$folder/NativeMessagingHosts"
-  cat >"$config/$folder/NativeMessagingHosts/com.ad150.host.json" <<END
-{
-  "name": "com.ad150.host",
-  "description": "ad150",
-  "type": "stdio",
-  "path": "$lib/host.sh",
-  "allowed_origins": ["chrome-extension://pfedeoecjpfjgopomffknlahalchkbdl/"]
-}
-END
+  printf '%s\n' "${manifest%%@FOLDER@*}$lib${manifest#*@FOLDER@}" >"$config/$folder/NativeMessagingHosts/com.ad150.host.json"
   say "Told $folder where to find it"
 done
 
@@ -87,17 +87,7 @@ Run uninstall.sh to remove what was installed."; fi
   sleep 0.2
 done
 
-if [ -z "$(databases)" ]; then
-  # Chrome's older versions look only here, and newer ones look here first.
-  mkdir -p "$HOME/.pki/nssdb"
-  certutil -N -d "sql:$HOME/.pki/nssdb" --empty-password
-fi
-databases | while read -r database; do
-  distrust "$database"
-  # C: for websites. The two empty places are email and programs, which it may not vouch for.
-  certutil -A -d "sql:$database" -n "$nickname" -t "C,," -i "$data/root.pem"
-  say "Had your browsers accept its certificate, for websites only ($database)"
-done
+accept
 
 say ""
 if [ -n "$upgrade" ]; then
