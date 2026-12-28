@@ -29,9 +29,10 @@ fi
 found=$(printf '%s\n' "$browsers" | while read -r folder program; do
   if [ -x "$program" ]; then printf '%s\n' "$folder"; fi
 done | sort -u)
-if [ -z "$found" ]; then
-  stop "There is no Chrome, Edge or Chromium here that ad150 works with. It needs one installed as a normal package
-(.deb or .rpm), not from Snap or Flatpak: those shut the browser in, where ad150 cannot reach it."
+if [ -z "$found" ] && ! has_firefox; then
+  stop "There is no Chrome, Edge, Chromium or Firefox here that ad150 works with. It needs one installed as a normal
+package (.deb or .rpm), not from Snap or Flatpak: those shut the browser in, where ad150 cannot reach it.
+Ubuntu's own Firefox is a Snap; Mozilla has a .deb of it."
 fi
 
 upgrade=
@@ -39,7 +40,7 @@ if [ -f "$data/root-key.pem" ]; then upgrade=1; fi
 stop_programs
 
 mkdir -p "$lib"
-for file in ad150-app ad150-host app.sh host.sh common.sh uninstall.sh README.txt Licences.txt Licences-Rust.html extension; do
+for file in ad150-app ad150-host app.sh host.sh common.sh uninstall.sh README.txt Licences.txt Licences-Rust.html extension extension-firefox; do
   rm -rf "${lib:?}/${file:?}"
   cp -R "$here/$file" "$lib/$file"
 done
@@ -51,6 +52,12 @@ for folder in $found; do
   printf '%s\n' "${manifest%%@FOLDER@*}$lib${manifest#*@FOLDER@}" >"$config/$folder/NativeMessagingHosts/com.ad150.host.json"
   say "Told $folder where to find it"
 done
+if has_firefox; then
+  manifest=$(cat "$here/com.ad150.host.firefox.json")
+  mkdir -p "$firefox_hosts"
+  printf '%s\n' "${manifest%%@FOLDER@*}$lib${manifest#*@FOLDER@}" >"$firefox_hosts/com.ad150.host.json"
+  say "Told Firefox where to find it"
+fi
 
 if has_systemd; then
   rm -f "${autostart:?}"
@@ -67,7 +74,7 @@ else
 [Desktop Entry]
 Type=Application
 Name=ad150
-Comment=Blocks ads in Chrome, Edge and Chromium
+Comment=Blocks ads in Chrome, Edge, Chromium and Firefox
 Exec="$lib/app.sh"
 NoDisplay=true
 END
@@ -93,16 +100,34 @@ say ""
 if [ -n "$upgrade" ]; then
   say "ad150 was here already, so it kept its certificate. In each browser that has the extension, open
 chrome://extensions and press the round arrow on ad150, or in Edge edge://extensions and \"Reload\".
-Then you are done.
+Then you are done. Firefox has to be given the extension again, as below.
 "
 fi
-say "To add the extension, in each browser. This has to be done by hand, as it is not in the Web Store:
+if [ -n "$found" ]; then
+  say "To add the extension, in each browser. This has to be done by hand, as it is not in the Web Store:
   1. Close the browser if it is open, and open it again.
   2. Go to chrome://extensions, or edge://extensions in Edge.
   3. Turn on \"Developer mode\", and leave it on.
   4. Press \"Load unpacked\". In the window that opens, press Ctrl+L and paste this:
      $lib/extension
      Then press the button \"Open\" or \"Select\", not Enter, which may just close the window.
-
+"
+fi
+if has_firefox; then
+  if [ -z "$(firefox_profiles | while read -r profile; do if [ -f "$profile/cert9.db" ]; then say "$profile"; fi; done)" ]; then
+    say "Firefox has not been opened here yet, so it has nowhere to keep a certificate. Open it once, close it,
+and run this again.
+"
+  fi
+  say "To add the extension to Firefox. Mozilla has not signed it yet, so Firefox forgets it each time it closes,
+and this has to be done again:
+  1. Close Firefox if it is open, and open it again.
+  2. Go to about:debugging, and press \"This Firefox\".
+  3. Press \"Load Temporary Add-on\". In the window that opens, press Ctrl+L and paste this:
+     $lib/extension-firefox/manifest.json
+     Then press the button \"Open\" or \"Select\".
+"
+fi
+say "
 The first time, ad150 fetches its lists, 17 MB or more. Until it has them, it blocks nothing.
 To remove it all again:  $lib/uninstall.sh"

@@ -33,6 +33,9 @@ say "Stopped ad150. It no longer starts when you log in"
 printf '%s\n' "$browsers" | while read -r folder _; do
   rm -f "${config:?}/${folder:?}/NativeMessagingHosts/com.ad150.host.json"
 done
+rm -f "${firefox_hosts:?}/com.ad150.host.json"
+# Only if nothing else is in them.
+rmdir "$firefox_hosts" "${firefox_hosts%/*}" 2>/dev/null || :
 rm -rf "${HOME:?}/.local/lib/ad150" "${HOME:?}/.cache/ad150"
 say "Removed $lib and $cache"
 if [ -n "$keep" ]; then
@@ -44,7 +47,7 @@ fi
 
 say "
 One thing is left to do: in each browser, open chrome://extensions (edge://extensions in Edge) and
-remove ad150. It does nothing any more."
+remove ad150. It does nothing any more. Firefox drops it by itself when it closes."
 
 if [ -n "$trusted" ]; then
   stop "

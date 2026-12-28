@@ -1,6 +1,7 @@
 # ad150
 
 Ad blocker for Chromium-based browsers including Chrome, Edge and Brave, as a Mac app and a Windows app, and for Safari on a Mac.
+On Linux also for Firefox.
 [Which browsers it knows](docs/milestone-4-product.md#which-browsers). It decrypts the browser's traffic on the computer itself, blocks by
 full address, and passes on the rest. Sites on the never-decrypt list skip it entirely.
 
@@ -25,7 +26,7 @@ of uBlock Origin's code. [How the two differ](docs/lite.md).
 | `site/` | <https://ad150.app>: the front page and the privacy policy |
 | `vendor/ublock/` | uBlock Origin 1.78.2's script library, unmodified, GPLv3 |
 | `vendor/consent-o-matic/` | The engine and rules that answer cookie banners, unmodified, MIT |
-| `tools/` | Regenerate the page scripts, the cookie banner script and the pin list |
+| `tools/` | Regenerate the page scripts, the cookie banner script and the pin list. `build-firefox.mjs` makes the extension as Firefox takes it |
 | `spike/` | Tests that drive real Chrome with throwaway profiles |
 
 ## Releasing
@@ -119,7 +120,7 @@ optional, for cookie banners. The tests, which leave this PC's trusted certifica
 
 ## The Linux version
 
-For Chrome, Edge and Chromium on 64-bit Intel or AMD computers, without a window or an icon yet. This
+For Chrome, Edge, Chromium and [Firefox](docs/windows-and-linux.md#firefox) on 64-bit Intel or AMD computers, without a window or an icon yet. This
 builds `ad150-linux-x64.tar.gz`, for one user, and `ad150_VERSION_amd64.deb`, for everyone on a computer
 with Debian or Ubuntu, both in `linux/dist`. It needs such a computer, with Rust, cmake, clang, dpkg-dev and
 Node 20.11 or later. Build it on Debian 12, as a newer system makes programs that do not run on older ones:

@@ -1,7 +1,7 @@
 # The package has a link to this in default.target.wants, which starts it for every user who logs in.
 # So it needs no [Install] part, and whoever does not want it masks it.
 [Unit]
-Description=ad150, which blocks ads in Chrome, Edge and Chromium
+Description=ad150, which blocks ads in Chrome, Edge, Chromium and Firefox
 Documentation=file:///opt/ad150/README.txt
 ConditionUser=!@system
 

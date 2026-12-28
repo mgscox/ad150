@@ -38,6 +38,10 @@
     {
       "name": "Chromium",
       "paths": ["/usr/lib/chromium/chromium", "/usr/lib/chromium-browser/chromium-browser", "/usr/lib64/chromium/chromium", "/usr/lib64/chromium-browser/chromium-browser"]
+    },
+    {
+      "name": "Firefox",
+      "paths": ["/usr/lib/firefox/firefox-bin", "/usr/lib/firefox/firefox", "/usr/lib64/firefox/firefox", "/usr/lib/firefox-esr/firefox-esr", "/opt/firefox/firefox-bin"]
     }
   ],
   "windows": [

@@ -70,6 +70,49 @@ connection, but whether to let that process in is shared code.
 - With Chrome, 43 bad-certificate sites got no different verdict through ad150, and none was masked.
   Five answered only one side.
 
+### Firefox
+
+Works since 28 December 2026, on Linux only, and **only until Firefox is closed:** Mozilla has not signed the
+extension, so it can only be added for the time being, in `about:debugging`.
+
+- **It is the same extension with another manifest**, which `tools/build-firefox.mjs` makes. Firefox has no
+  service worker for an extension, and knows one by a name in its manifest, `ad150@ad150.app`, not by a key.
+  The installer has it as `extension-firefox`.
+- **Firefox takes no proxy script from an extension** without leave for private windows. It asks the
+  extension about each request instead, and the script's own function answers (`extension/pac.js`). If
+  ad150 is not there, the request goes direct, as in Chrome. Private windows are left alone.
+- **It needs Firefox 153 or later**, the first that can style one document of a tab.
+- **A browser is known by its path**, as the others: `/usr/lib/firefox/firefox-bin` is what runs from
+  Mozilla's own `.deb`. The other paths in `data/browsers.json`, for Fedora, Arch, Debian's ESR and Mozilla's
+  archive in `/opt`, are from their packaging and **have not been tried**.
+- **Ubuntu's own Firefox is a Snap, and is left out** as every Snap is. It starts the host through the
+  desktop's portal and not itself, so ad150 could not tell which browser asked.
+- **Firefox starts the host itself, as its direct child,** and makes its own connections. Its other
+  processes come from one child that only starts them.
+- **The host's file is another too**, `com.ad150.host.firefox.json`, as it names the extension Firefox's way.
+  It goes in `~/.mozilla/native-messaging-hosts`, or for everyone in `/usr/lib/mozilla/native-messaging-hosts`.
+  Making `~/.mozilla` does not move a profile that is in `~/.config/mozilla`: Firefox goes by
+  `~/.mozilla/firefox`. From Firefox 164 it also looks in `~/.config/mozilla`, after the first.
+- **Each profile has its own certificates**, in `cert9.db`. `certutil` adds ad150's there too, for websites
+  only. Profiles are looked for in `~/.mozilla/firefox` and `~/.config/mozilla/firefox`, and their `-esr`
+  twins. One kept elsewhere is missed.
+- **A profile made after ad150 was set up has no certificate yet.** The package adds it when the service
+  next starts, at login. With the archive, `install.sh` has to be run again.
+- **Chrome's pinned keys are what ad150 checks**, also for Firefox, which has a list of its own.
+- **Lists that ask whether the browser is Firefox** (`!#if env_firefox`) are still answered as for Chrome.
+
+**Tried on 28 December 2026** on Ubuntu 26.04 with Firefox 162.0.2 from Mozilla's `.deb`, without a window,
+driven over Marionette by `linux/test/firefox.py`. From the package: it paired, and the service put the
+certificate in the profile. Then with a copy of the same build beside the package: a page was decrypted, an
+ad's script was blocked and another script was not, an ad's element was hidden, the button counted, a
+government site was not decrypted, four sites with bad certificates were turned away, and it still filtered
+after 75 seconds of nothing. **Not tried:** by hand in a window, a second profile, removing, any other
+system or version, and the containers of `linux/test/test.sh`, which have no Firefox.
+
+**To have Firefox keep it**, Mozilla has to sign it, which needs an account there. It need not be listed.
+Debian, Fedora and Arch build a Firefox that takes an unsigned extension from a folder of the system;
+Mozilla's own does not.
+
 ### Its installer
 
 `linux/build.sh` makes an archive with everything in it, and `install.sh` in there sets it up for

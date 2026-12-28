@@ -108,9 +108,16 @@ mod tests {
             ("", "/opt/google/chrome/chrome"),
             ("", "/opt/microsoft/msedge/msedge"),
             ("", "/usr/lib/chromium/chromium"),
+            ("", "/usr/lib/firefox/firefox-bin"),
+            ("", "/usr/lib/firefox-esr/firefox-esr"),
         ];
-        // The first is a script, which is not what runs in the end.
-        pub const UNKNOWN: &[&str] = &["/usr/bin/google-chrome", "/snap/bin/chromium"];
+        // The first is a script, which is not what runs in the end. Nothing from Snap is known.
+        pub const UNKNOWN: &[&str] = &[
+            "/usr/bin/google-chrome",
+            "/snap/bin/chromium",
+            "/usr/bin/firefox",
+            "/snap/firefox/current/usr/lib/firefox/firefox",
+        ];
         pub const WRONG: [&str; 4] = [
             r#"{"paths": []}"#,
             r#"{"paths": ["opt/b"]}"#,
