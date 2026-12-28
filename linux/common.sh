@@ -1,4 +1,4 @@
-# What install.sh and uninstall.sh share. Each reads this; it does nothing by itself.
+# What install.sh, uninstall.sh and the package's user.sh share. Each reads this; it does nothing by itself.
 # shellcheck shell=sh disable=SC2034
 
 # Chrome keeps its profile, with bookmarks and passwords, in a folder that may be ours to make.
@@ -11,15 +11,16 @@ stop() {
 }
 
 if [ "$(id -u)" = 0 ]; then
-  stop "Run this as yourself, not as root or with sudo. ad150 is installed for one user, and needs no administrator."
+  stop "Run this as yourself, not as root or with sudo. ad150 runs for one user, and needs no administrator."
 fi
 case ${HOME:-} in
-  *[\"\\]*) stop "ad150 cannot be installed in a home folder with a quote or a backslash in its name." ;;
   /?*) ;;
   *) stop "HOME does not say where your home folder is." ;;
 esac
 
+# Where install.sh puts it. The package has it in /opt/ad150, and user.sh says so.
 lib="$HOME/.local/lib/ad150"
+packaged=/opt/ad150
 # Fixed here, not taken from XDG_DATA_HOME: the app and the browser may not see the same settings.
 # app.sh and host.sh say the same.
 data="$HOME/.local/share/ad150"
@@ -28,6 +29,9 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}
 unit="$config/systemd/user/ad150.service"
 autostart="$config/autostart/ad150.desktop"
 nickname="ad150 local root"
+# The databases that we put the certificate in, one on each line. Whoever removes it may not see the
+# same settings.
+record="$data/trusted-in"
 
 # Each browser's folder for settings, and its program. The programs are those that ad150 accepts
 # (app/data/browsers.json); build.sh checks that none is missing.
@@ -44,10 +48,13 @@ chromium /usr/lib/chromium-browser/chromium-browser
 chromium /usr/lib64/chromium/chromium
 chromium /usr/lib64/chromium-browser/chromium-browser"
 
-# The certificate databases of Chrome, Edge and Chromium that exist. They use the first of these
-# that there is; older versions know only the first.
+# The certificate databases of Chrome, Edge and Chromium that exist. They use ~/.pki/nssdb if there is
+# one, and otherwise the other; older versions know only the first.
 databases() {
-  for database in "$HOME/.pki/nssdb" "${XDG_DATA_HOME:-$HOME/.local/share}/pki/nssdb"; do
+  {
+    printf '%s\n' "$HOME/.pki/nssdb" "${XDG_DATA_HOME:-$HOME/.local/share}/pki/nssdb"
+    cat "$record" 2>/dev/null || :
+  } | sort -u | while read -r database; do
     if [ -f "$database/cert9.db" ]; then printf '%s\n' "$database"; fi
   done
 }
@@ -55,6 +62,46 @@ databases() {
 # Takes every certificate of ours out of a database, also one from an earlier installation.
 distrust() {
   while certutil -D -d "sql:$1" -n "$nickname" 2>/dev/null; do :; done
+}
+
+# Whether a database has our certificate as accept leaves it, and no other of ours.
+accepts() {
+  [ "$(certutil -L -d "sql:$1" -n "$nickname" -a 2>/dev/null | tr -d '\r\n')" = "$(tr -d '\r\n' <"$data/root.pem")" ] &&
+    certutil -L -d "sql:$1" | grep -q "^$nickname  *C,, *\$"
+}
+
+# Has the user's browsers accept our certificate. Changes nothing where they do.
+accept() {
+  if [ -z "$(databases)" ]; then
+    # Chrome's older versions look only here, and newer ones look here first.
+    mkdir -p "$HOME/.pki/nssdb"
+    certutil -N -d "sql:$HOME/.pki/nssdb" --empty-password
+  fi
+  databases | while read -r database; do
+    if accepts "$database"; then continue; fi
+    if ! grep -qxF "$database" "$record" 2>/dev/null; then printf '%s\n' "$database" >>"$record"; fi
+    distrust "$database"
+    # C: for websites. The two empty places are email and programs, which it may not vouch for.
+    certutil -A -d "sql:$database" -n "$nickname" -t "C,," -i "$data/root.pem"
+    say "Had your browsers accept its certificate, for websites only ($database)"
+  done
+}
+
+# Has them stop accepting it. Leaves the databases where that failed in $trusted, each after a line break.
+withdraw() {
+  trusted=
+  while read -r database; do
+    [ -n "$database" ] || continue
+    if command -v certutil >/dev/null; then distrust "$database"; fi
+    if left=$(certutil -L -d "sql:$database" 2>/dev/null) && [ "${left#*"$nickname"}" = "$left" ]; then
+      say "Your browsers no longer accept its certificate ($database)"
+    else
+      trusted="$trusted
+  $database"
+    fi
+  done <<END
+$(databases)
+END
 }
 
 has_systemd() { systemctl --user show-environment >/dev/null 2>&1; }

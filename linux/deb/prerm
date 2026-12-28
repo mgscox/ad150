@@ -1,0 +1,35 @@
+#!/bin/sh
+# Before the package is removed: takes back what ad150 has made for each user, as that user. A certificate
+# that browsers accept, with its key on the disk, is not to be left behind. This is done on `remove`, not
+# only on `purge`, as nobody would know of it otherwise. An upgrade changes nothing here.
+set -e
+[ "$1" = remove ] || exit 0
+# shellcheck source=linux/deb/users.sh
+. /opt/ad150/users.sh
+: >"$removing"
+
+failed=
+while IFS=: read -r name uid home shell; do
+  [ -n "$name" ] || continue
+  # The second is what Ubuntu's encrypted home folders have in them until the user logs in.
+  if [ ! -d "$home" ] || [ -e "$home/Access-Your-Private-Data.desktop" ]; then
+    case $shell in
+      */nologin | */false) ;;
+      *) echo "$name: $home is not there or is locked, so ad150 could not be taken out of it. When it is back,
+$name: delete .local/share/ad150 in it: the key to a certificate that the browsers accept may be there." ;;
+    esac
+    continue
+  fi
+  if as_user "$name" "$uid" "$home" /opt/ad150/user.sh remove; then continue; fi
+  # What matters is the key. If root cannot look, it may be there.
+  if [ ! -x "$home" ] || [ -e "$home/.local/share/ad150/root-key.pem" ]; then failed="$failed $name"; fi
+done <<END
+$(people)
+END
+
+if [ -n "$failed" ]; then
+  echo "ad150 stays installed, as its certificate could not be removed for:$failed
+Put right what is said above, or delete root-key.pem in .local/share/ad150 of that home folder. Then try again." >&2
+  exit 1
+fi
+echo "Everyone who added ad150's extension still has to remove it in the browser. It does nothing any more."

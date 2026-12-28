@@ -1,6 +1,7 @@
-// What a real browser makes of ad150 as install.sh leaves it. test.sh runs this in its container, for
-// each browser: before installing, after, and once uninstall.sh has run. Needs the internet.
+// What a real browser makes of ad150 as install.sh or the package leaves it. test.sh runs this in its
+// container, for each browser: before installing, after, and once it has been removed. Needs the internet.
 //   CHROME=/opt/google/chrome/chrome PROFILE=google-chrome PHASE=before|installed|removed node --test …
+// AD150 is the folder that it is installed in, if not install.sh's.
 //
 // Nothing here tells the browser to accept a certificate. Two things differ from use by hand:
 // the browser has no window, and the extension is loaded over DevTools, not in chrome://extensions.
@@ -15,11 +16,12 @@ import https from "node:https";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { startChrome } from "../../spike/chrome.mjs";
 
 const { PROFILE, PHASE } = process.env;
 const id = "pfedeoecjpfjgopomffknlahalchkbdl";
-const lib = join(homedir(), ".local/lib/ad150");
+const lib = process.env.AD150 ?? join(homedir(), ".local/lib/ad150");
 const data = join(homedir(), ".local/share/ad150");
 // What test.sh keeps of the certificate, to see whether a browser still accepts it afterwards.
 const kept = join(homedir(), "kept");
@@ -107,11 +109,14 @@ test("a site that ad150 never decrypts", { timeout: 60_000 }, async (t) => {
   assert.doesNotMatch(seen.issuer, ours);
 });
 
-test("sites with bad certificates are still turned away", { timeout: 180_000 }, async (t) => {
+test("sites with bad certificates are still turned away", { timeout: 900_000 }, async (t) => {
   for (const host of ["expired", "self-signed", "untrusted-root", "wrong.host"]) {
     let outcome;
-    // That server is often too busy to answer.
-    for (let tries = 0; tries < 5 && !/^net::ERR_CERT_/.test(outcome); tries++) ({ outcome } = await visit(`https://${host}.badssl.com/`));
+    // That server is often too busy to answer, for a minute or so at a time.
+    for (let tries = 0; tries < 15 && !/^net::ERR_CERT_/.test(outcome); tries++) {
+      if (tries) await sleep(5000);
+      ({ outcome } = await visit(`https://${host}.badssl.com/`));
+    }
     t.diagnostic(`${host}: ${outcome}`);
     assert.match(outcome, /^net::ERR_CERT_/);
   }
