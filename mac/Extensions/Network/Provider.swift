@@ -97,7 +97,9 @@ final class Provider: NETransparentProxyProvider {
     /// A browser's HTTP/3, which ad150 cannot read. Refused, it uses an ordinary connection.
     ///
     /// The replacement for this method drops what it declines, which would stop every other
-    /// app's HTTP/3. This one lets it go direct.
+    /// app's HTTP/3. This one lets it go direct. Marked deprecated itself, as it is, so that the
+    /// compiler does not warn about the types it has to name.
+    @available(macOS, deprecated: 15.0)
     override func handleNewUDPFlow(
         _ flow: NEAppProxyUDPFlow, initialRemoteEndpoint remote: NetworkExtension.NWEndpoint
     ) -> Bool {
