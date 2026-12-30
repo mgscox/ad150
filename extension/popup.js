@@ -21,6 +21,7 @@ let paused = false;
 function show(state) {
   paused = state.paused;
   element("site").textContent = host || "ad150";
+  element("where").hidden = !web;
   element("switch").hidden = !web;
   element("on").checked = state.on;
   element("on").disabled = paused || (!state.running && !state.rejectCookies);
