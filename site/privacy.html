@@ -23,6 +23,7 @@
   <nav aria-label="Main"><ul>
     <li><a href="/#mac">Mac</a></li>
     <li><a href="/#windows">Windows</a></li>
+    <li><a href="/#linux">Linux</a></li>
     <li><a href="/#lite">Lite</a></li>
     <li><a href="/#chrome">Chrome</a></li>
     <li><a href="/privacy">Privacy</a></li>
@@ -30,13 +31,14 @@
 </header>
 <main id="main" class="policy">
   <h1>Privacy policy</h1>
-  <p>Last changed: 28 December 2026</p>
+  <p>Last changed: 30 December 2026</p>
   <p>ad150 does its work on your computer. The developer receives nothing from any version of it: no browsing history, no page content, no usage figures. Nothing is sold, shared or passed to anyone.</p>
   <p>This policy has a section for each version. <a href="#lists">Filter lists</a> covers what the apps go online for by themselves, and <a href="#windows">ad150 for Windows</a> its check for a new version.</p>
   <ul class="toc">
     <li><a href="#chrome">ad150 for Chrome</a></li>
     <li><a href="#mac">ad150 for Mac</a></li>
     <li><a href="#windows">ad150 for Windows</a></li>
+    <li><a href="#linux">ad150 for Linux</a></li>
     <li><a href="#lite">ad150 Lite</a></li>
     <li><a href="#lists">Filter lists</a></li>
     <li><a href="#website">This website</a></li>
@@ -60,7 +62,7 @@
 
   <section id="mac">
     <h2>ad150 for Mac</h2>
-    <p>The full version blocks ads in Safari and in Chromium-based browsers including Chrome, Edge and Brave. To do that it decrypts their traffic, on your Mac and nowhere else. It does so only for browsers it knows, by who signed them: Safari, Chrome, Edge, Brave, Vivaldi and Arc.</p>
+    <p>The full version blocks ads in Safari, in Chromium-based browsers including Chrome, Edge and Brave, and in Firefox. To do that it decrypts their traffic, on your Mac and nowhere else. It does so only for browsers it knows, by who signed them: Safari, Chrome, Edge, Brave, Vivaldi, Arc and Firefox.</p>
     <h3>What it reads, on your Mac only</h3>
     <ul>
       <li><strong>The secure traffic of the browsers you leave switched on.</strong> It compares the address of each request with the filter lists. It then blocks the request, or passes it on to the site it was meant for. Neither addresses nor pages are saved, or sent anywhere else. Other apps’ connections are left alone.</li>
@@ -85,7 +87,7 @@
 
   <section id="windows">
     <h2>ad150 for Windows</h2>
-    <p>The Windows version blocks ads in Chromium-based browsers including Chrome, Edge and Brave. To do that it decrypts their traffic, on your PC and nowhere else. It does so only for browsers it knows, by who signed them: Chrome, Edge, Brave and Vivaldi. One that was installed for you only, and not for everyone on the PC, is not decrypted or filtered.</p>
+    <p>The Windows version blocks ads in Chromium-based browsers including Chrome, Edge and Brave, and in Firefox. To do that it decrypts their traffic, on your PC and nowhere else. It does so only for browsers it knows, by who signed them: Chrome, Edge, Brave, Vivaldi and Firefox. One that was installed for you only, and not for everyone on the PC, is not decrypted or filtered.</p>
     <h3>What it reads, on your PC only</h3>
     <ul>
       <li><strong>The secure traffic of those browsers.</strong> It compares the address of each request with the filter lists. It then blocks the request, or passes it on to the site it was meant for. Neither addresses nor pages are saved, or sent anywhere else.</li>
@@ -106,6 +108,30 @@
     </ul>
   </section>
 
+  <section id="linux">
+    <h2>ad150 for Linux</h2>
+    <p>The Linux version blocks ads in Chrome, Edge, Chromium and Firefox. To do that it decrypts their traffic, on your computer and nowhere else. It does so only for browsers it knows, by where they are installed, and only where nobody but an administrator can change them. One from Snap or Flatpak is not decrypted or filtered.</p>
+    <h3>What it reads, on your computer only</h3>
+    <ul>
+      <li><strong>The secure traffic of those browsers.</strong> It compares the address of each request with the filter lists. It then blocks the request, or passes it on to the site it was meant for. Neither addresses nor pages are saved, or sent anywhere else.</li>
+      <li><strong>The pages those browsers load.</strong> Some ads can’t be blocked by their address, such as those in YouTube videos. For those, ad150 adds uBlock Origin’s scripts to a page as it passes. They run in the page, on your computer, and take the ads out of what the site sends. Nothing they read is saved or sent anywhere.</li>
+      <li><strong>What its extension uses.</strong> You add the extension to each browser by hand. It sends that browser’s connections to ad150 on the same computer, and refuses cookie banners as <a href="#chrome">ad150 for Chrome</a> does, with what is listed there.</li>
+    </ul>
+    <h3>What it never decrypts</h3>
+    <p>The same built-in list of banking, health and government sites as on a Mac, which is not complete. If ad150 can’t confirm that a site’s own certificate is good, it does not decrypt that connection either, and your browser judges the site.</p>
+    <h3>The list of revoked certificates</h3>
+    <p>To know which sites’ certificates have been withdrawn, ad150 fetches the list that Firefox uses from <code>upki.rustls.dev</code>, when it starts and every two hours. The server sees an ordinary request, with your internet address. It says nothing about the sites you visit. Without a list from the last 14 days, ad150 decrypts nothing.</p>
+    <h3>The certificate</h3>
+    <p>Decrypting needs a certificate that your browsers trust. ad150 makes it on your computer, another for every user, and adds it to your browsers’ own certificate stores, for websites only. Its key is a file in your home folder that only your account can read. That includes every program you run, and whoever has the key can pose as any site to your browsers. Removing ad150 takes the certificate back and deletes the key and the filter lists it has fetched.</p>
+    <h3>What it keeps on your computer</h3>
+    <ul>
+      <li>Your settings, including any filter lists you add, and copies of the lists.</li>
+      <li>How many requests were blocked and cookie banners handled on each of up to 30 days. These are numbers only, never sites.</li>
+      <li>The list of revoked certificates.</li>
+    </ul>
+    <p>It does not look for new versions of itself.</p>
+  </section>
+
   <section id="lite">
     <h2>ad150 Lite</h2>
     <p>Lite blocks ads in Safari. It decrypts nothing and does not see your connections. Safari does the blocking, by rules that Lite writes from the filter lists.</p>
@@ -123,8 +149,8 @@
   </section>
 
   <section id="lists">
-    <h2>Filter lists, in all three apps</h2>
-    <p>The apps for Mac and Windows fetch their filter lists over HTTPS, and again when a list is due for an update or you press Update. The servers see an ordinary request: your internet address, which list is wanted, and that the program asking is called “ad150”. It says nothing about the sites you visit.</p>
+    <h2>Filter lists, in every app</h2>
+    <p>The apps for Mac, Windows and Linux fetch their filter lists over HTTPS, and again when a list is due for an update or you press Update. The servers see an ordinary request: your internet address, which list is wanted, and that the program asking is called “ad150”. It says nothing about the sites you visit.</p>
     <p>The included lists come from:</p>
     <ul>
       <li><code>ublockorigin.github.io</code>, or <code>ublockorigin.pages.dev</code> if that fails</li>
@@ -149,7 +175,7 @@
     <li><a href="mailto:hello@ad150.app">hello@ad150.app</a></li>
     <li><a href="/privacy">Privacy policy</a></li>
     <li><a href="/code-signing">Code signing policy</a></li>
-    <li><a href="https://github.com/mgscox/ad150/releases">All releases of ad150 for Mac</a></li>
+    <li><a href="https://github.com/mgscox/ad150/releases">All releases of ad150</a></li>
   </ul>
 </footer>
 </html>

@@ -1,5 +1,6 @@
 /coffee https://buymeacoffee.com/mattgscox 302
 /windows.json https://github.com/mgscox/ad150/releases/latest/download/windows.json 302
+/download/linux https://github.com/mgscox/ad150/releases/latest/download/ad150-linux-x64.tar.gz 302
 /download/windows https://github.com/mgscox/ad150/releases/latest/download/ad150-setup-x64.exe 302
 /download/ad150-setup-0.1.2-x64.exe https://github.com/mgscox/ad150/releases/download/v0.1.2/ad150-setup-0.1.2-x64.exe 302
 /download/:tag/:file https://github.com/mgscox/ad150/releases/download/:tag/:file 302
