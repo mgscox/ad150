@@ -177,7 +177,8 @@ libgtk-4-dev, libadwaita-1-dev and Node 20.11 or later. Build it on Debian 12, a
     linux/build.sh
 
 To install it, unpack the first and run `install.sh` as yourself, or run `sudo apt install` with the path to
-the second. [Its README](linux/README.txt) says what each puts where. The extension has to be added by hand.
+the second. [Its README](linux/README.txt) says what each puts where. The extension has to be added by hand. In Firefox it is a file that
+Mozilla has signed, from release 0.1.3, so Firefox keeps it.
 
 This installs, updates and removes both in containers, and tries them in all three browsers each time. It
 needs Docker and the internet, and takes about half an hour:
