@@ -43,8 +43,8 @@ release, run the workflow by hand on `main`. ad150 Lite is only built, as it goe
 
 The release also gets the Linux version, as `ad150-linux-x64.tar.gz` and `ad150_VERSION_amd64.deb`,
 `ad150-chrome-extension.zip`, which is the cookie banner extension to
-[add by hand](store/README.md#adding-it-by-hand-while-the-store-has-not-approved-it) while the Chrome Web
-Store has not approved it, and `SHA256SUMS`. If Linux does not build, there is no release. Its programs are not signed and a pull request has no secrets, so a pull
+[add by hand](store/README.md#manual-installation) while the Chrome Web
+Store has not approved its latest version, and `SHA256SUMS`. If Linux does not build, there is no release. Its programs are not signed and a pull request has no secrets, so a pull
 request that touches it builds the same files, and leaves them with the run. **Try the `.deb` on a real
 desktop before publishing:** the workflow only builds it. Windows has its place in the workflow, switched
 off until SignPath Foundation has agreed to sign it: [see below](#releasing-the-windows-app).

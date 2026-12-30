@@ -264,7 +264,7 @@ jobs:
           if-no-files-found: error
 
   # The Chrome extension for cookie banners, to add by hand while the Chrome Web Store has not approved
-  # a version (store/README.md). It has the key of extension/, and so the ID the apps know for a copy
+  # the latest version (store/README.md). It has the key of extension/, and so the ID the apps know for a copy
   # added by hand. The store's own upload has no key, and stays with the run.
   extension:
     name: Chrome extension

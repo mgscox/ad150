@@ -5,7 +5,10 @@ the proxy, the messaging host and uBlock's scripts that `extension/` has. The co
 shared with it. It is optional: the Mac and Windows apps block without it.
 
 It is [in the store](https://chromewebstore.google.com/detail/bfeppbdanakpgkkbpnhligglmhcjjnji), for
-Chrome 120 or later and other Chromium-based browsers. "Install Extension…" in the Mac app and
+Chrome 120 or later and other Chromium-based browsers. The store has version 1.0.0, published on
+30 December 2026, and `manifest.json` here is 1.0.1, which is [still to
+upload](#publishing-a-new-version). It is unlisted: the link opens it, and a search in the store does
+not find it. "Install Extension…" in the Mac app and
 Add Extension in the Windows app open that page in the browser it is for, and <https://ad150.app> links
 to it. Edge asks the user to allow other stores first. The Linux version does not use it: it has
 `extension/`, added by hand.
@@ -26,13 +29,13 @@ to it. Edge asks the user to allow other stores first. The Linux version does no
     node tools/store-pictures.mjs                       # takes listing/ again
 
 An upload has no key, as the store gives it one. With `--keyed` the folder gets the key of `extension/`,
-to [add it by hand](#adding-it-by-hand-while-the-store-has-not-approved-it). The tests build it this way
+to [add it by hand](#manual-installation). The tests build it this way
 too (`spike/consent.test.mjs`).
 
 ## Manual Installation
-***Needed until Chrome Extension Store has approved latest release***
+***Needed until the Chrome Web Store has approved the latest version***
 
-Until the store has approved a version, its page shows nothing, or an older version. Every release of
+Until the store has approved a version, its page shows an older one. Every release of
 ad150 has the same extension as a file, for Chrome, Edge, Brave and Vivaldi on a Mac, Windows or Linux:
 
 1. Download [`ad150-chrome-extension.zip`](https://github.com/mgscox/ad150/releases/latest/download/ad150-chrome-extension.zip)
@@ -60,7 +63,7 @@ workflow](../.github/workflows/release.yml) does the same, and a release is not 
 Without `--keyed` it still refuses banners, but the apps ignore it. The workflow also leaves that one
 with the run, as `chrome-web-store`: it is the `store.zip` to upload to the store.
 
-**Once the store has approved it,** press "Remove" on this copy and add
+**Once the store has the version you need,** press "Remove" on this copy and add
 [the store's](https://chromewebstore.google.com/detail/bfeppbdanakpgkkbpnhligglmhcjjnji), which updates
 by itself. Do not keep both: each would answer the same banner. The choice of sites does not carry over.
 
