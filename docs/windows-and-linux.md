@@ -316,7 +316,7 @@ turns that off. A silent uninstall cannot count on an answer. So:
 It refuses cookie banners in any version. Version 1.0.0 told only a Mac app that it is there:
 `store/background.js` asked for `os === "mac"`, so on Windows the app could not show it or count banners.
 From 1.0.1 it allows `"win"` too. Both worked in Chrome with a temporary copy that had the change. The
-app shows nothing of a copy older than that, so 1.0.1 has to be in the store:
+app shows nothing of a copy older than that, so 1.0.1 has to be in the store, which has 1.0.0:
 [how to publish it](../store/README.md#publishing-a-new-version).
 
 **Not there yet:**
