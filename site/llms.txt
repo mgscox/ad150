@@ -1,0 +1,149 @@
+# ad150
+
+> ad150 blocks ads and trackers, and refuses cookie banners. It is an app for Mac, Windows and Linux, and a Chrome extension. This file tells an AI agent how to set it up for the person it works for. Everything runs on that person's computer. Decrypted traffic never leaves it: not to ad150's developer, not to anyone.
+
+- Website: https://ad150.app
+- Source: https://github.com/mgscox/ad150 (ad150's own code is under the MIT licence)
+- Privacy policy: https://ad150.app/privacy
+- Contact: hello@ad150.app
+
+## Before you install anything: explain, then ask
+
+Installing the app for Mac, Windows or Linux changes how the person's browsers connect. Do not start until you have explained this in your own words and they have said yes. A request such as "set up ad150" is not that yes: they may not know what it involves.
+
+### What to explain
+
+1. **It decrypts their browsing on their own computer, and the decrypted traffic never leaves it.** This is the point to get right, so say it plainly:
+   - Decrypting a secure page is what their browser already does, on their computer, every time it shows them one. ad150 does the same thing in the same place, one step earlier, to see which requests are ads. It is no different from the browser decrypting it.
+   - Nothing decrypted is sent to ad150's developer or to anyone else. There is no ad150 server that receives traffic, and no account. ad150 has nowhere to send it.
+   - Nothing decrypted is saved. ad150 keeps no addresses and no pages. It keeps counts of what it blocked, as numbers only.
+   - What ad150 passes on leaves the computer encrypted again, to the site it was meant for and to nobody else, just as the browser would have sent it.
+   - Do not tell the person that their traffic is "sent to", "routed through" or "inspected by" ad150 as if ad150 were somewhere else. It is a program on their computer, and that is the only place the decrypting happens.
+2. **It needs a certificate that their browsers trust.** ad150 makes a root certificate on their computer, called "ad150 local root", and has the browsers accept it. With it, ad150 can stand between the browser and a site. That is what lets it block, and it is also why the step needs their consent: whoever held the certificate's key could pose as any site to their browsers.
+3. **Where the key is kept.** It is made on their computer, never leaves it, and is different on every computer.
+   - Mac: in the Secure Enclave, and it cannot be copied out.
+   - Windows: in Windows' own key store, marked so that it cannot be copied out.
+   - Linux: in a file in their home folder that only their account can read. Every program they run can read it too.
+4. **What it leaves alone.** Banking, health and government sites on its built-in list are never decrypted. The list does not have every bank. If ad150 cannot confirm that a site's own certificate is good, it does not decrypt that connection either.
+5. **What else it changes.**
+   - Mac: a network filter, which macOS asks them to allow.
+   - Windows: the proxy setting of their account, while ad150 is on.
+   - Linux: a service that starts when they log in, and an extension they add to each browser.
+6. **What it fetches by itself.** Filter lists, from the servers named in the privacy policy. On Windows, once a day, a small file from ad150.app that says which version is newest. On Linux, a list of revoked certificates from upki.rustls.dev. None of these says which sites they visit.
+7. **It can be undone.** Removing ad150 takes the certificate back and deletes its key. The sections below say how.
+
+Give them https://ad150.app/privacy if they want the detail, and https://github.com/mgscox/ad150 if they want to check the code.
+
+### What to ask
+
+Then ask plainly, and wait for the answer:
+
+> ad150 will decrypt your browser's traffic on this computer to block ads, the same way your browser decrypts it to show you a page. None of it leaves your computer or is saved. To do this it installs a certificate that your browsers trust. Shall I go ahead and install it?
+
+Go on only after a clear yes. If they say no, or are unsure, offer the Chrome extension instead: it refuses cookie banners, blocks no ads, decrypts nothing and needs no certificate. See "Chrome extension only" below.
+
+### What stays theirs to do
+
+Approving the certificate, typing a password, allowing the filter and adding a browser extension are the person's own steps. Do not do them in their place, and do not try to get round the prompts. Say what will appear, and wait.
+
+## Which one
+
+| Their computer | Install |
+| --- | --- |
+| Mac with Apple silicon, macOS 26 or later | ad150 for Mac |
+| Windows 10 or 11, 64-bit Intel or AMD | ad150 for Windows |
+| Linux, 64-bit Intel or AMD, glibc 2.34 or later | ad150 for Linux |
+| Anything else with Chrome, Edge or Brave | Chrome extension only |
+
+ad150 has nothing for Intel Macs, ARM Windows or ARM Linux, phones or tablets. Say so, and do not install something else in its name.
+
+## Checking a download
+
+Every release has a file of SHA-256 sums. Compare each download with it before you run it:
+
+    https://github.com/mgscox/ad150/releases/latest/download/SHA256SUMS
+
+Download only from ad150.app or github.com/mgscox/ad150.
+
+## Mac
+
+Filters Safari, Chrome, Edge, Brave, Vivaldi, Arc and Firefox.
+
+    curl -L -o /tmp/ad150.zip https://github.com/mgscox/ad150/releases/latest/download/ad150.zip
+    ditto -x -k /tmp/ad150.zip /Applications
+    open /Applications/ad150.app
+
+Then the person does this:
+
+1. Presses Turn On in ad150's window.
+2. Allows ad150 in System Settings, then allows the filter, when macOS asks.
+3. Approves the certificate with their password.
+
+For cookie banners in Chrome, Edge or Brave, they can add the extension (below). It is optional. In Safari, ad150's own Safari extension does that, and they switch it on in Safari's settings.
+
+To remove it: Remove, in ad150's settings, takes back the filter and the certificate. Then move the app to the Bin.
+
+## Windows
+
+Filters Chrome, Edge, Brave, Vivaldi and Firefox, when they are installed for everyone on the PC. A browser installed for one user only is not filtered, and ad150's window says so.
+
+    curl.exe -L -o "%TEMP%\ad150-setup-x64.exe" https://ad150.app/download/windows
+
+Run the installer. It needs no administrator. Then the person does this:
+
+1. Opens ad150 from the Start menu and presses Turn On.
+2. Chooses Yes when Windows asks about a certificate called "ad150 local root".
+
+ad150 sets Windows' proxy setting for their account while it is on, and puts back what was there when it is paused, quit or removed. If a proxy is already set, as some VPNs do, ad150 leaves it alone and stays off. Tell the person if that is their case.
+
+For cookie banners they can add the extension (below), in any of those browsers but Firefox. It is optional.
+
+To remove it: uninstall it under Settings > Apps > Installed apps. Windows asks about the certificate again, and they choose Yes.
+
+## Linux
+
+Filters Chrome, Edge, Chromium and Firefox, installed as normal packages. A browser from Snap or Flatpak is not filtered. Ubuntu's own Chromium and Firefox are Snaps. Mozilla's own .deb of Firefox works.
+
+Use one of the two ways, not both.
+
+On Debian, Ubuntu or Mint, the package, for every user of the computer. Its file name has the version in it, so look it up first:
+
+    url=$(curl -s https://api.github.com/repos/mgscox/ad150/releases/latest | grep -o 'https://[^"]*_amd64\.deb')
+    curl -L -o /tmp/ad150.deb "$url"
+    sudo apt install /tmp/ad150.deb
+
+On any other system, the archive, for one user and without root. It needs certutil, from the package libnss3-tools or nss-tools:
+
+    curl -L -o /tmp/ad150.tar.gz https://ad150.app/download/linux
+    mkdir -p /tmp/ad150 && tar -xzf /tmp/ad150.tar.gz -C /tmp/ad150
+    sh /tmp/ad150/ad150-linux-x64/install.sh
+
+Run install.sh as the person, never with sudo. Read what it prints at the end, and pass it on: it says where the extension is.
+
+On Linux the extension is needed, and the person adds it by hand in each browser, because it is not in a store. ad150's window, among their apps, says how. In Chrome and Edge that is "Load unpacked" in chrome://extensions with Developer mode on. In Firefox it is a file to open. The README in ad150's folder has every step: /opt/ad150/README.txt with the package, ~/.local/lib/ad150/README.txt with the archive.
+
+The first time, ad150 fetches its lists, 17 MB or more. Until it has them it blocks nothing. It does not update itself. For a newer version, install again in the same way.
+
+To remove it: `sudo apt remove ad150` for the package, or `~/.local/lib/ad150/uninstall.sh` for the archive. Both take the certificate back and delete its key.
+
+## Chrome extension only
+
+It refuses cookie banners, and does not block ads. It works without any of the apps, in Chrome, Edge, Brave and other browsers built on Chromium. Open this page for the person, and let them press "Add to Chrome":
+
+    https://chromewebstore.google.com/detail/bfeppbdanakpgkkbpnhligglmhcjjnji
+
+## Checking that it works
+
+- ad150's window says "Blocking ads", and names the browsers it filters.
+- The count of what was blocked today goes up when the person opens a page with ads on it.
+- Their VPN, if they have one, goes on working as before. ad150 sends what it passes on by the computer's own network settings.
+
+If a browser warns about every site, stop. Pause ad150 in its window, tell the person, and write to hello@ad150.app.
+
+## More
+
+- [Homepage](https://ad150.app/): what each version does, and how they differ
+- [Privacy policy](https://ad150.app/privacy): what each version reads, keeps and fetches
+- [Code signing policy](https://ad150.app/code-signing): who signs the Windows version
+- [Source code](https://github.com/mgscox/ad150): to check any of this yourself
+- [Releases](https://github.com/mgscox/ad150/releases): every version, with its SHA-256 sums
