@@ -56,10 +56,10 @@ For then:
 
 ### 2. The extension, which is optional
 
-- The cookie banner version (`store/`) is in the Chrome Web Store, as version 1.0.0 and unlisted: the
-  store published it on 30 December 2026. It has not been submitted to Edge Add-ons.
+- The cookie banner version (`store/`) is in the Chrome Web Store, as version 1.0.1 and unlisted. It
+  has not been submitted to Edge Add-ons.
 - Edge can add it from the Chrome Web Store, once the user allows other stores. The app says so.
-- It reports to the Windows app from version 1.0.1, which is not in the store yet and has to be for that:
+- It reports to the Windows app from version 1.0.1, which is the one in the store:
   [the store extension on Windows](windows-and-linux.md#the-store-extension-on-windows).
 - **Add Extension** in the app opens the store page in that browser, as on the Mac.
 
