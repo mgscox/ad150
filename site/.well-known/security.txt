@@ -1,0 +1,5 @@
+# Found a security problem in ad150, or on this site? Write to us.
+Contact: mailto:hello@ad150.app
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: en
+Canonical: https://ad150.app/.well-known/security.txt
