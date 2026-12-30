@@ -5,9 +5,8 @@ the proxy, the messaging host and uBlock's scripts that `extension/` has. The co
 shared with it. It is optional: the Mac and Windows apps block without it.
 
 It is [in the store](https://chromewebstore.google.com/detail/bfeppbdanakpgkkbpnhligglmhcjjnji), for
-Chrome 120 or later and other Chromium-based browsers. The store has version 1.0.0, published on
-30 December 2026, and `manifest.json` here is 1.0.1, which is [still to
-upload](#publishing-a-new-version). It is unlisted: the link opens it, and a search in the store does
+Chrome 120 or later and other Chromium-based browsers. The store has version 1.0.1, the
+same as `manifest.json` here. It is unlisted: the link opens it, and a search in the store does
 not find it. "Install Extension…" in the Mac app and
 Add Extension in the Windows app open that page in the browser it is for, and <https://ad150.app> links
 to it. Edge asks the user to allow other stores first. The Linux version does not use it: it has
