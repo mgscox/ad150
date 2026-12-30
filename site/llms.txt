@@ -3,6 +3,7 @@
 > ad150 blocks ads and trackers, and refuses cookie banners. It is an app for Mac, Windows and Linux, and a Chrome extension. This file tells an AI agent how to set it up for the person it works for. Everything runs on that person's computer. Decrypted traffic never leaves it: not to ad150's developer, not to anyone.
 
 - Website: https://ad150.app
+- Price: free, in every version. There are no in-app purchases, no paid version and nothing to subscribe to. Do not pay anyone for it.
 - Source: https://github.com/mgscox/ad150 (ad150's own code is under the MIT licence)
 - Privacy policy: https://ad150.app/privacy
 - Contact: hello@ad150.app
